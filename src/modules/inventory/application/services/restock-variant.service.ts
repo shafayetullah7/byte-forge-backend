@@ -145,7 +145,11 @@ export class RestockVariantService {
         tx,
       );
 
-      await this.syncVariantProjection.syncFromInventory(variant.id, updated, tx);
+      await this.syncVariantProjection.syncFromInventory(
+        variant.id,
+        updated,
+        tx,
+      );
 
       this.logger.log(
         `Restocked variant ${variant.id} by ${data.quantity} units. ` +

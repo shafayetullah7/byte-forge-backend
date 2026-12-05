@@ -9,10 +9,7 @@ import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { SubscriptionBillingProviderEnum } from '@/_db/drizzle/enum/subscription-billing-provider.enum';
 import { SubscriptionInvoiceStatusEnum } from '@/_db/drizzle/enum/subscription-invoice-status.enum';
 import { userTable } from '@/_db/drizzle/schema/user/user.schema';
-import {
-  assertCanRedeemCoupon,
-  SubscriptionDomainError,
-} from '../../domain';
+import { assertCanRedeemCoupon, SubscriptionDomainError } from '../../domain';
 import type { CreateSellerSubscriptionCheckoutDto } from '../../controllers/dto/create-seller-subscription-checkout.dto';
 import { StripeSubscriptionProvider } from '../../infrastructure/providers/stripe-subscription.provider';
 import {
@@ -162,17 +159,16 @@ export class CreateSellerSubscriptionCheckoutCommand {
   }
 
   private async assertNoIncompleteStripeSubscription(
-    existing: Awaited<
-      ReturnType<ShopSubscriptionRepository['findByShopId']>
-    >,
+    existing: Awaited<ReturnType<ShopSubscriptionRepository['findByShopId']>>,
   ): Promise<void> {
     if (!existing?.stripeSubscriptionId) {
       return;
     }
 
-    const subscription = await this.stripeSubscriptionProvider.retrieveSubscription(
-      existing.stripeSubscriptionId,
-    );
+    const subscription =
+      await this.stripeSubscriptionProvider.retrieveSubscription(
+        existing.stripeSubscriptionId,
+      );
 
     if (INCOMPLETE_STRIPE_SUBSCRIPTION_STATUSES.has(subscription.status)) {
       throw new ConflictException(

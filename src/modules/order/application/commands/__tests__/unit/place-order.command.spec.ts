@@ -83,7 +83,9 @@ describe('PlaceOrderCommand shop subscription gate', () => {
       ],
     ]);
 
-    await expect(assertShopsAcceptOrders(shopGroups, lang)).rejects.toMatchObject({
+    await expect(
+      assertShopsAcceptOrders(shopGroups, lang),
+    ).rejects.toMatchObject({
       statusCode: HttpStatus.BAD_REQUEST,
       errorCode: ErrorCode.SHOP_UNAVAILABLE,
     } satisfies Partial<CustomException>);

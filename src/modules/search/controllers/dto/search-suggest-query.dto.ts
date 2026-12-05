@@ -10,4 +10,6 @@ export const searchSuggestQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(20).optional().default(20),
 });
 
-export class SearchSuggestQueryDto extends createZodDto(searchSuggestQuerySchema) {}
+export class SearchSuggestQueryDto extends createZodDto(
+  searchSuggestQuerySchema,
+) {}

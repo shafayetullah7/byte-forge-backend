@@ -19,13 +19,17 @@ export class CreateSellerBillingPortalSessionCommand {
       await this.shopSubscriptionRepository.findByShopId(shopId);
 
     if (!subscription?.stripeCustomerId) {
-      if (subscription?.billingProvider === SubscriptionBillingProviderEnum.COUPON) {
+      if (
+        subscription?.billingProvider === SubscriptionBillingProviderEnum.COUPON
+      ) {
         throw new BadRequestException(
           'Billing portal is only available for Stripe subscriptions. Your shop is on a coupon plan.',
         );
       }
 
-      if (subscription?.billingProvider === SubscriptionBillingProviderEnum.ADMIN) {
+      if (
+        subscription?.billingProvider === SubscriptionBillingProviderEnum.ADMIN
+      ) {
         throw new BadRequestException(
           'Billing portal is only available for Stripe subscriptions. Contact support for admin-managed plans.',
         );
@@ -36,9 +40,10 @@ export class CreateSellerBillingPortalSessionCommand {
       );
     }
 
-    const session = await this.stripeSubscriptionProvider.createBillingPortalSession(
-      subscription.stripeCustomerId,
-    );
+    const session =
+      await this.stripeSubscriptionProvider.createBillingPortalSession(
+        subscription.stripeCustomerId,
+      );
 
     return toSellerBillingPortalResponse(session.url);
   }

@@ -1,13 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import {
-  and,
-  asc,
-  eq,
-  exists,
-  ilike,
-  inArray,
-  or,
-} from 'drizzle-orm';
+import { and, asc, eq, exists, ilike, inArray, or } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import {
   mediaTable,
@@ -53,11 +45,7 @@ export class SearchSuggestQuery {
       this.fetchShopCandidates(search, lang),
     ]);
 
-    const items = rankSearchSuggestItems(
-      search,
-      [...plants, ...shops],
-      limit,
-    );
+    const items = rankSearchSuggestItems(search, [...plants, ...shops], limit);
 
     return { items };
   }

@@ -48,12 +48,17 @@ export class ExtendShopSubscriptionCommand {
       return await this.db.transaction(async (tx) => {
         await this.shopSubscriptionRepository.acquireShopLock(shopId, tx);
 
-        const existing =
-          await this.shopSubscriptionRepository.findByShopId(shopId, tx);
+        const existing = await this.shopSubscriptionRepository.findByShopId(
+          shopId,
+          tx,
+        );
         const now = new Date();
         const previousEnd = existing?.currentPeriodEnd ?? null;
         const periodStart = new Date(
-          Math.max(previousEnd?.getTime() ?? Number.NEGATIVE_INFINITY, now.getTime()),
+          Math.max(
+            previousEnd?.getTime() ?? Number.NEGATIVE_INFINITY,
+            now.getTime(),
+          ),
         );
         const newPeriodEnd = extendPeriod(
           previousEnd,
@@ -62,21 +67,23 @@ export class ExtendShopSubscriptionCommand {
           now,
         );
         const status = computeStatus(newPeriodEnd, now);
-        const billingProvider = resolveBillingProviderAfterAdminExtend(existing);
+        const billingProvider =
+          resolveBillingProviderAfterAdminExtend(existing);
 
-        const subscription = await this.shopSubscriptionRepository.upsertByShopId(
-          shopId,
-          {
-            status,
-            currentPeriodEnd: newPeriodEnd,
-            billingProvider,
-            planId: existing?.planId ?? null,
-            stripeCustomerId: existing?.stripeCustomerId ?? null,
-            stripeSubscriptionId: existing?.stripeSubscriptionId ?? null,
-            cancelAtPeriodEnd: existing?.cancelAtPeriodEnd ?? false,
-          },
-          tx,
-        );
+        const subscription =
+          await this.shopSubscriptionRepository.upsertByShopId(
+            shopId,
+            {
+              status,
+              currentPeriodEnd: newPeriodEnd,
+              billingProvider,
+              planId: existing?.planId ?? null,
+              stripeCustomerId: existing?.stripeCustomerId ?? null,
+              stripeSubscriptionId: existing?.stripeSubscriptionId ?? null,
+              cancelAtPeriodEnd: existing?.cancelAtPeriodEnd ?? false,
+            },
+            tx,
+          );
 
         await this.subscriptionInvoiceRepository.create(
           {

@@ -127,10 +127,7 @@ export class InventoryRepository {
     data: Partial<
       Pick<
         TNewInventory,
-        | 'quantity'
-        | 'reservedQuantity'
-        | 'lowStockThreshold'
-        | 'trackInventory'
+        'quantity' | 'reservedQuantity' | 'lowStockThreshold' | 'trackInventory'
       >
     >,
     tx?: DrizzleTx,

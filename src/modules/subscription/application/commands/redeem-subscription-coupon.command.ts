@@ -51,10 +51,11 @@ export class RedeemSubscriptionCouponCommand {
       return await this.db.transaction(async (tx) => {
         await this.shopSubscriptionRepository.acquireShopLock(shopId, tx);
 
-        const coupon = await this.subscriptionCouponRepository.findByCodeForUpdate(
-          dto.code,
-          tx,
-        );
+        const coupon =
+          await this.subscriptionCouponRepository.findByCodeForUpdate(
+            dto.code,
+            tx,
+          );
         if (!coupon) {
           throw new NotFoundException('Subscription coupon not found');
         }
@@ -63,7 +64,10 @@ export class RedeemSubscriptionCouponCommand {
           await this.shopSubscriptionRepository.findByShopId(shopId, tx);
         const now = new Date();
 
-        assertCanRedeemCoupon(existingSubscription?.currentPeriodEnd ?? null, now);
+        assertCanRedeemCoupon(
+          existingSubscription?.currentPeriodEnd ?? null,
+          now,
+        );
         assertCouponDefinitionValid(coupon, now);
 
         const existingRedemption =
@@ -103,22 +107,23 @@ export class RedeemSubscriptionCouponCommand {
         );
         const status = computeStatus(newPeriodEnd, now);
 
-        const subscription = await this.shopSubscriptionRepository.upsertByShopId(
-          shopId,
-          {
-            status,
-            currentPeriodEnd: newPeriodEnd,
-            billingProvider: resolveBillingProviderAfterCouponRedeem(
-              existingSubscription,
-            ),
-            planId: existingSubscription?.planId ?? null,
-            stripeCustomerId: existingSubscription?.stripeCustomerId ?? null,
-            stripeSubscriptionId:
-              existingSubscription?.stripeSubscriptionId ?? null,
-            cancelAtPeriodEnd: existingSubscription?.cancelAtPeriodEnd ?? false,
-          },
-          tx,
-        );
+        const subscription =
+          await this.shopSubscriptionRepository.upsertByShopId(
+            shopId,
+            {
+              status,
+              currentPeriodEnd: newPeriodEnd,
+              billingProvider:
+                resolveBillingProviderAfterCouponRedeem(existingSubscription),
+              planId: existingSubscription?.planId ?? null,
+              stripeCustomerId: existingSubscription?.stripeCustomerId ?? null,
+              stripeSubscriptionId:
+                existingSubscription?.stripeSubscriptionId ?? null,
+              cancelAtPeriodEnd:
+                existingSubscription?.cancelAtPeriodEnd ?? false,
+            },
+            tx,
+          );
 
         await this.subscriptionCouponRepository.createRedemption(
           {
@@ -196,9 +201,7 @@ function toSubscriptionDurationUnit(
 }
 
 function resolveBillingProviderAfterCouponRedeem(
-  existing: Awaited<
-    ReturnType<ShopSubscriptionRepository['findByShopId']>
-  >,
+  existing: Awaited<ReturnType<ShopSubscriptionRepository['findByShopId']>>,
 ): (typeof SubscriptionBillingProviderEnum)[keyof typeof SubscriptionBillingProviderEnum] {
   if (existing?.stripeSubscriptionId) {
     return SubscriptionBillingProviderEnum.STRIPE;

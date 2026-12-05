@@ -39,7 +39,8 @@ export class UpdateSubscriptionCouponCommand {
 
     const patch: SubscriptionCouponUpdateInput = {};
     if (dto.code !== undefined) patch.code = dto.code;
-    if (dto.durationValue !== undefined) patch.durationValue = dto.durationValue;
+    if (dto.durationValue !== undefined)
+      patch.durationValue = dto.durationValue;
     if (dto.durationUnit !== undefined) patch.durationUnit = dto.durationUnit;
     if (dto.maxRedemptions !== undefined) {
       patch.maxRedemptions = dto.maxRedemptions;

@@ -41,11 +41,6 @@ export class GetSellerOrderQuery {
         shop.id,
       );
 
-    return mapSellerOrder(
-      order,
-      lang,
-      context,
-      productSummaries,
-    );
+    return mapSellerOrder(order, lang, context, productSummaries);
   }
 }

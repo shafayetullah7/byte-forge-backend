@@ -1,5 +1,8 @@
 export { SearchSuggestQuery } from './search-suggest.query';
-export type { SearchSuggestItem, SearchSuggestResult } from './search-suggest.query';
+export type {
+  SearchSuggestItem,
+  SearchSuggestResult,
+} from './search-suggest.query';
 export {
   rankSearchSuggestItems,
   scoreSearchMatch,

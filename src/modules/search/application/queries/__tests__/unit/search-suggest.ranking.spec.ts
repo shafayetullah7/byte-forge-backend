@@ -5,10 +5,7 @@ import {
 } from '../../search-suggest.ranking';
 
 describe('search-suggest.ranking', () => {
-  const plant = (
-    slug: string,
-    name: string,
-  ): SearchSuggestCandidate => ({
+  const plant = (slug: string, name: string): SearchSuggestCandidate => ({
     type: 'plant',
     slug,
     name,

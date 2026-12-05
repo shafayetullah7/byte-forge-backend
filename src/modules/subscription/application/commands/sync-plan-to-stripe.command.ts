@@ -29,7 +29,12 @@ export class SyncPlanToStripeCommand {
     }
 
     const productId = await this.ensureStripeProduct(stripe, plan);
-    const syncedPlan = await this.ensureStripePrice(stripe, planId, plan, productId);
+    const syncedPlan = await this.ensureStripePrice(
+      stripe,
+      planId,
+      plan,
+      productId,
+    );
 
     return toSubscriptionPlanResponse(syncedPlan);
   }
