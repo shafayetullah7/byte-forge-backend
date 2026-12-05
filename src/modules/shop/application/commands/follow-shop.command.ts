@@ -18,7 +18,10 @@ export class FollowShopCommand {
 
   async execute(userId: string, slug: string) {
     return this.db.transaction(async (tx) => {
-      const shop = await this.shopRepository.findShopBySlug(slug, { tx, lock: true });
+      const shop = await this.shopRepository.findShopBySlug(slug, {
+        tx,
+        lock: true,
+      });
       this.assertFollowableShop(shop, userId);
       const row = await this.shopFollowRepository.follow(shop.id, userId, tx);
 
@@ -34,7 +37,6 @@ export class FollowShopCommand {
     shop: Awaited<ReturnType<ShopRepository['findShopBySlug']>>,
     userId: string,
   ): asserts shop is NonNullable<typeof shop> {
-
     if (!shop || shop.status !== ShopStatusEnum.ACTIVE) {
       throw new NotFoundException('Shop not found');
     }

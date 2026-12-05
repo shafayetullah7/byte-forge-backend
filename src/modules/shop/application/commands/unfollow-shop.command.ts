@@ -13,7 +13,10 @@ export class UnfollowShopCommand {
 
   async execute(userId: string, slug: string) {
     return this.db.transaction(async (tx) => {
-      const shop = await this.shopRepository.findShopBySlug(slug, { tx, lock: true });
+      const shop = await this.shopRepository.findShopBySlug(slug, {
+        tx,
+        lock: true,
+      });
       if (!shop) {
         throw new NotFoundException('Shop not found');
       }

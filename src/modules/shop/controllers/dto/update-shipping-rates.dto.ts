@@ -6,18 +6,16 @@ export const bulkShippingRateItemSchema = z.object({
   cost: z
     .union([z.string(), z.number()])
     .transform((val) => String(val))
-    .refine(
-      isShippingCost,
-      { message: 'message.validation.invalidShippingCost' },
-    ),
+    .refine(isShippingCost, {
+      message: 'message.validation.invalidShippingCost',
+    }),
   costPerKg: z
     .union([z.string(), z.number()])
     .optional()
     .transform((val) => (val !== undefined ? String(val) : '0'))
-    .refine(
-      isShippingCost,
-      { message: 'message.validation.invalidShippingCostPerKg' },
-    ),
+    .refine(isShippingCost, {
+      message: 'message.validation.invalidShippingCostPerKg',
+    }),
 });
 
 export const bulkUpdateShippingRatesSchema = z.object({
