@@ -71,10 +71,10 @@ export class PlaceOrderCommand {
     }
 
     const result = await this.db.transaction(async (tx) => {
-      const lockedCart = await this.cartIntegration.getCartById(
-        params.cartId,
-        { tx, lock: true },
-      );
+      const lockedCart = await this.cartIntegration.getCartById(params.cartId, {
+        tx,
+        lock: true,
+      });
       if (!lockedCart || lockedCart.userId !== params.userId) {
         throw new NotFoundException('Cart not found');
       }
@@ -111,8 +111,10 @@ export class PlaceOrderCommand {
       }
 
       const variantIds = selectedItems.map((item) => item.variantId);
-      const inventories =
-        await this.cartIntegration.getInventoryByVariantIds(variantIds, tx);
+      const inventories = await this.cartIntegration.getInventoryByVariantIds(
+        variantIds,
+        tx,
+      );
       const inventoryMap = new Map(
         inventories.map((inv) => [inv.variantId, inv]),
       );
@@ -121,7 +123,9 @@ export class PlaceOrderCommand {
         const variant = item.variant;
         const product = variant?.product;
         const shop = product?.shop;
-        const translation = product?.translations?.find((t) => t.locale === lang);
+        const translation = product?.translations?.find(
+          (t) => t.locale === lang,
+        );
         const variantTranslation = variant?.translations?.find(
           (t) => t.locale === lang,
         );

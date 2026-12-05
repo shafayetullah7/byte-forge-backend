@@ -314,26 +314,33 @@ export class OrderRepository {
     return mapOrderGroupRowToEntity(group);
   }
 
-  async nextOrderNumber(transaction?: TLockTransaction): Promise<string> {
+  async nextOrderNumber(transaction: { tx: DrizzleTx }): Promise<string> {
     const now = new Date();
     const year = now.getFullYear();
     const month = String(now.getMonth() + 1).padStart(2, '0');
     const prefix = `BF-${year}-${month}-`;
 
-    const executor = this.db.getExecutor(transaction?.tx);
-    const lastOrder = await executor
-      .select({ orderNumber: ordersTable.orderNumber })
+    const executor = transaction.tx;
+    // Serialize allocation until the order is inserted and the transaction ends.
+    await executor.execute(
+      sql`SELECT pg_advisory_xact_lock(419073, hashtext(${prefix}))`,
+    );
+
+    const suffix = sql<string>`substring(${ordersTable.orderNumber} from ${prefix.length + 1})`;
+    const [row] = await executor
+      .select({
+        counter: sql<string>`coalesce(max(cast(${suffix} as numeric)), 0)`,
+      })
       .from(ordersTable)
-      .where(like(ordersTable.orderNumber, `${prefix}%`))
-      .orderBy(desc(ordersTable.orderNumber))
-      .limit(1)
+      .where(
+        and(
+          like(ordersTable.orderNumber, `${prefix}%`),
+          sql`${suffix} ~ '^[0-9]+$'`,
+        ),
+      )
       .execute();
 
-    const counter =
-      lastOrder.length > 0
-        ? parseInt(lastOrder[0].orderNumber.split('-').pop() ?? '0', 10) + 1
-        : 1;
-
+    const counter = BigInt(row?.counter ?? '0') + 1n;
     return `${prefix}${String(counter).padStart(4, '0')}`;
   }
 

@@ -1,0 +1,90 @@
+import { ProductStatusEnum } from '@/_db/drizzle/enum';
+import { PaymentMethodEnum } from '@/_db/drizzle/enum/payment-method.enum';
+import { PlaceOrderCommand } from '../../place-order.command';
+
+describe('PlaceOrderCommand checkout validation', () => {
+  function setup() {
+    const tx = {};
+    const cart = {
+      id: 'cart',
+      userId: 'buyer',
+      items: [
+        {
+          id: 'item',
+          variantId: 'variant',
+          quantity: 2,
+          variant: {
+            isActive: true,
+            product: { status: ProductStatusEnum.ACTIVE, shop: { id: 'shop' } },
+          },
+        },
+      ],
+    };
+    const integration = {
+      getCartById: jest.fn().mockResolvedValue(cart),
+      getCartWithItemsAndShopById: jest.fn().mockResolvedValue(cart),
+      getInventoryByVariantIds: jest.fn(),
+    };
+    const orderRepository = { createOrderGroup: jest.fn() };
+    const db = {
+      transaction: (callback: (value: typeof tx) => Promise<unknown>) =>
+        callback(tx),
+    };
+    const command = new PlaceOrderCommand(
+      integration as never,
+      {
+        findById: jest.fn().mockResolvedValue({ userId: 'buyer' }),
+      } as never,
+      orderRepository as never,
+      db as never,
+      { resolveActivePaymentMethod: jest.fn() } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+    const params = {
+      cartId: 'cart',
+      userId: 'buyer',
+      addressId: 'address',
+      itemIds: ['item'],
+      paymentMethod: PaymentMethodEnum.COD,
+    };
+    return { command, integration, params, orderRepository, cart, tx };
+  }
+
+  it('rejects a stale or partially invalid selection under the cart lock', async () => {
+    const { command, integration, params, orderRepository, tx } = setup();
+
+    await expect(
+      command.execute({ ...params, itemIds: ['item', 'missing'] }),
+    ).rejects.toThrow('No valid items selected for order');
+    expect(integration.getCartById).toHaveBeenCalledWith('cart', {
+      tx,
+      lock: true,
+    });
+    expect(integration.getCartWithItemsAndShopById).toHaveBeenCalledWith(
+      'cart',
+      tx,
+    );
+    expect(orderRepository.createOrderGroup).not.toHaveBeenCalled();
+  });
+
+  it('rejects a cart belonging to another buyer', async () => {
+    const { command, integration, params, cart } = setup();
+    cart.userId = 'other';
+
+    await expect(command.execute(params)).rejects.toThrow('Cart not found');
+    expect(integration.getCartWithItemsAndShopById).not.toHaveBeenCalled();
+  });
+
+  it('rejects an oversized saved cart quantity before writing orders', async () => {
+    const { command, params, cart, orderRepository } = setup();
+    cart.items[0].quantity = 1000;
+
+    await expect(command.execute(params)).rejects.toThrow(
+      'Quantity cannot exceed 999',
+    );
+    expect(orderRepository.createOrderGroup).not.toHaveBeenCalled();
+  });
+});
