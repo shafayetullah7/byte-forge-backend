@@ -207,25 +207,10 @@ jobs:
           trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; tail -n 100 "$RUNNER_TEMP/backend-smoke.log"' EXIT
           node scripts/verify-http-runtime.mjs
 
-  nestjs-candidate:
-    name: NestJS 12 dependency candidate
-    if: github.ref == 'refs/heads/refactor/backend-nestjs'
+  framework-peer-audit:
+    name: Framework peer compatibility inventory
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    services:
-      postgres:
-        image: postgres:15-alpine
-        env:
-          POSTGRES_USER: ci_backend
-          POSTGRES_PASSWORD: ci_backend
-          POSTGRES_DB: ci_backend
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U ci_backend -d ci_backend"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -233,83 +218,10 @@ jobs:
       - uses: actions/setup-node@v7.1.0
         with:
           node-version-file: .nvmrc
-      - name: Install pinned pnpm
-        run: npm install --global --allow-scripts=pnpm pnpm@12.27.0
-      - name: Resolve stable framework and HTTP dependencies
-        shell: bash
-        run: |
-          set -euo pipefail
-          runtime=(@nestjs/common @nestjs/core @nestjs/platform-express @nestjs/config @nestjs/event-emitter @nestjs/jwt @nestjs/mapped-types @nestjs/passport @nestjs/swagger nestjs-i18n nestjs-zod zod rxjs reflect-metadata cookie-parser morgan multer passport passport-local)
-          development=(@nestjs/cli @nestjs/schematics @nestjs/testing @types/express @types/cookie-parser @types/morgan @types/multer @types/passport-local)
-          specs=()
-          for package in "${runtime[@]}"; do
-            version="$(npm view "$package@latest" version)"
-            echo "$package@$version"
-            npm view "$package@$version" peerDependencies --json
-            specs+=("$package@$version")
-          done
-          pnpm add -E "${specs[@]}" --lockfile-only --no-frozen-lockfile
-          specs=()
-          for package in "${development[@]}"; do
-            version="$(npm view "$package@latest" version)"
-            echo "$package@$version"
-            npm view "$package@$version" peerDependencies --json
-            specs+=("$package@$version")
-          done
-          pnpm add -D -E "${specs[@]}" --lockfile-only --no-frozen-lockfile
-          node -e 'const p = require("./package.json"); for (const n of ["@nestjs/common","@nestjs/core","@nestjs/platform-express"]) if (!p.dependencies[n].startsWith("12.")) throw Error("Expected NestJS 12: " + n); if (!p.devDependencies["@nestjs/testing"].startsWith("12.")) throw Error("Expected NestJS 12 testing")'
-          echo 'BEGIN_NESTJS_CANDIDATE_PATCH'
-          git diff --no-ext-diff -- package.json pnpm-lock.yaml pnpm-workspace.yaml
-          echo 'END_NESTJS_CANDIDATE_PATCH'
-      - name: Upload candidate
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: nestjs-candidate
-          path: |
-            package.json
-            pnpm-lock.yaml
-            pnpm-workspace.yaml
-          retention-days: 7
-      - name: Install candidate
-        id: install
-        run: pnpm install --frozen-lockfile
-      - name: Native compiler typecheck
-        if: '!cancelled() && steps.install.outcome == ''success'''
-        run: pnpm typecheck
-      - name: Compatibility compiler typecheck
-        if: '!cancelled() && steps.install.outcome == ''success'''
-        run: pnpm exec tsc6 --noEmit
-      - name: Lint
-        if: '!cancelled() && steps.install.outcome == ''success'''
-        run: pnpm lint
-      - name: Unit tests
-        if: '!cancelled() && steps.install.outcome == ''success'''
-        run: pnpm test --runInBand
-      - name: Isolated HTTP contract tests
-        if: '!cancelled() && steps.install.outcome == ''success'''
-        run: pnpm test:e2e --runInBand
-      - name: Build and exercise full application
-        if: '!cancelled() && steps.install.outcome == ''success'''
-        shell: bash
-        env:
-          NODE_ENV: test
-          DB_HOST: 127.0.0.1
-          DB_PORT: '5432'
-          DB_USER: ci_backend
-          DB_PASSWORD: ci_backend
-          DB_NAME: ci_backend
-          APP_EXTERNAL_PORT: '38005'
-          PORT: '38005'
-          MAIL_PROVIDER: console
-          PLANT_AI_ENABLED: 'false'
-          OIDC_ISSUER: http://localhost:3010
-          OIDC_INTERNAL_ISSUER: http://localhost:3010
-          COOKIE_DOMAIN: localhost
-          ALLOWED_ORIGINS: http://localhost:3000
-        run: |
-          set -euo pipefail
-          pnpm build
-          node --env-file=.env.example dist/main.js > "$RUNNER_TEMP/backend-smoke.log" 2>&1 &
-          pid=$!
-          trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; tail -n 100 "$RUNNER_TEMP/backend-smoke.log"' EXIT
-          node scripts/verify-http-runtime.mjs
+      - run: npm install --global --allow-scripts=pnpm pnpm@12.27.0
+      - run: pnpm install --frozen-lockfile
+      - name: Report actual peer mismatches
+        run: pnpm peers check
+      - name: Inventory Zod adapter usage
+        if: always()
+        run: git grep -n "nestjs-zod" -- src tests
