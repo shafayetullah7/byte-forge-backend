@@ -94,10 +94,12 @@ describe('OidcIdentityProvisionerService', () => {
         ReturnType<UserQueryService['findByEmail']>,
         Parameters<UserQueryService['findByEmail']>
       >(),
-      findByUserName: jest.fn<
-        ReturnType<UserQueryService['findByUserName']>,
-        Parameters<UserQueryService['findByUserName']>
-      >().mockResolvedValue(null),
+      findByUserName: jest
+        .fn<
+          ReturnType<UserQueryService['findByUserName']>,
+          Parameters<UserQueryService['findByUserName']>
+        >()
+        .mockResolvedValue(null),
     };
 
     drizzle = {
