@@ -170,8 +170,8 @@ export class AdminAuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const refreshToken = req.cookies?.adminRefreshToken as string | undefined;
-    if (!refreshToken) {
+    const refreshToken: unknown = req.cookies?.adminRefreshToken;
+    if (typeof refreshToken !== 'string' || !refreshToken) {
       throw new UnauthorizedException('No refresh token provided');
     }
 

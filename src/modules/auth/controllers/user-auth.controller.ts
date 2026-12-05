@@ -53,8 +53,7 @@ export class UserAuthController {
   @UseGuards(UserCsrfGuard)
   @Post('logout')
   logout(@Res({ passthrough: true }) res: Response) {
-    const i18nContext = I18nContext.current();
-    const lang = i18nContext ? i18nContext.lang : 'en';
+    const lang = I18nContext.current()?.lang ?? 'en';
 
     this.oidcAuthService.endLocalSession(res);
 

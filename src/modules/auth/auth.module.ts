@@ -21,8 +21,6 @@ import {
 } from './application';
 import {
   AdminAuthController,
-  AdminProfileController,
-  AdminSessionController,
   UserAuthController,
   UserOidcController,
 } from './controllers';
@@ -47,13 +45,7 @@ import {
     JwtResourceGuardModule,
     JwtModule.register({}),
   ],
-  controllers: [
-    UserAuthController,
-    UserOidcController,
-    AdminAuthController,
-    AdminProfileController,
-    AdminSessionController,
-  ],
+  controllers: [UserAuthController, UserOidcController, AdminAuthController],
   providers: [
     SessionRepository,
     UserIdentityRepository,

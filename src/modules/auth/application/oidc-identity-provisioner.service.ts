@@ -149,12 +149,7 @@ export class OidcIdentityProvisionerService {
     tx?: DrizzleTx,
   ): Promise<OidcProvisionedUser> {
     const user = await this.resolveLinkedUserReadOnly(localUserId, email, tx);
-    const synced = await this.ensureUserEmail(
-      user,
-      email,
-      tx,
-      emailVerified,
-    );
+    const synced = await this.ensureUserEmail(user, email, tx, emailVerified);
     return { ...synced, email: synced.email ?? email };
   }
 
@@ -302,7 +297,9 @@ export class OidcIdentityProvisionerService {
       );
       if (linked) {
         if (linked.localUserId !== localUserId) {
-          throw new ConflictException('Identity already linked to another user');
+          throw new ConflictException(
+            'Identity already linked to another user',
+          );
         }
         return;
       }
