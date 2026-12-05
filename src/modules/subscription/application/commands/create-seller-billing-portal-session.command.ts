@@ -36,7 +36,7 @@ export class CreateSellerBillingPortalSessionCommand {
       }
 
       throw new BadRequestException(
-        'Billing portal requires an active Stripe subscription. Subscribe via Stripe checkout first.',
+        'Billing portal requires a Stripe customer. Subscribe via Stripe checkout first.',
       );
     }
 

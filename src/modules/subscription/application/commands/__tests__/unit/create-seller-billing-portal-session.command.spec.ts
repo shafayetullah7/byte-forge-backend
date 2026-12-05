@@ -60,4 +60,18 @@ describe('CreateSellerBillingPortalSessionCommand', () => {
       /Subscribe via Stripe checkout first/,
     );
   });
+
+  it('preserves billing history access for a local grant with a Stripe customer', async () => {
+    shopSubscriptionRepository.findByShopId.mockResolvedValue({
+      shopId,
+      stripeCustomerId: 'cus_historical',
+      billingProvider: SubscriptionBillingProviderEnum.ADMIN,
+    });
+    await expect(command.execute(shopId)).resolves.toMatchObject({
+      url: 'https://billing.stripe.com/session/test_123',
+    });
+    expect(
+      stripeSubscriptionProvider.createBillingPortalSession,
+    ).toHaveBeenCalledWith('cus_historical');
+  });
 });

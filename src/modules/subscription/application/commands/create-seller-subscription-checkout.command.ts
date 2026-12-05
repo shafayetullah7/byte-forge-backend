@@ -31,7 +31,6 @@ type PreparedCheckout =
   | { checkout: SellerSubscriptionCheckoutResponse }
   | { invoiceId: string };
 
-
 @Injectable()
 export class CreateSellerSubscriptionCheckoutCommand {
   constructor(

@@ -87,7 +87,9 @@ describe('CreateSellerSubscriptionCheckoutCommand', () => {
 
     let invoice: Record<string, unknown> | undefined;
     subscriptionInvoiceRepository = {
-      findPendingStripeCheckouts: jest.fn().mockResolvedValue([]),
+      findPendingStripeCheckouts: jest.fn(() =>
+        Promise.resolve(invoice ? [invoice] : []),
+      ),
       create: jest.fn((data: Record<string, unknown>) => {
         invoice = { ...data, id: 'invoice-1', createdAt: new Date() };
         return Promise.resolve(invoice);
@@ -254,4 +256,52 @@ describe('CreateSellerSubscriptionCheckoutCommand', () => {
       expect(subscriptionInvoiceRepository.create).not.toHaveBeenCalled();
     },
   );
+
+  it('retries the same durable attempt after a failed session-record write', async () => {
+    subscriptionInvoiceRepository.update.mockRejectedValueOnce(
+      new Error('Database unavailable'),
+    );
+    await expect(command.execute(shopId, userId, { planId })).rejects.toThrow(
+      'Database unavailable',
+    );
+
+    await expect(
+      command.execute(shopId, userId, { planId }),
+    ).resolves.toMatchObject({ sessionId: 'cs_test_123' });
+    expect(subscriptionInvoiceRepository.create).toHaveBeenCalledTimes(1);
+    expect(
+      stripeSubscriptionProvider.createSubscriptionCheckoutSession,
+    ).toHaveBeenCalledTimes(2);
+    expect(
+      stripeSubscriptionProvider.createSubscriptionCheckoutSession.mock.calls[0],
+    ).toEqual(
+      stripeSubscriptionProvider.createSubscriptionCheckoutSession.mock.calls[1],
+    );
+  });
+
+  it('rejects multiple unresolved pending checkouts', async () => {
+    subscriptionInvoiceRepository.findPendingStripeCheckouts.mockResolvedValue([
+      {
+        id: 'first',
+        planId,
+        externalId: 'cs_first',
+        metadata: { stripePriceId: 'price_1' },
+      },
+      {
+        id: 'second',
+        planId,
+        externalId: 'cs_second',
+        metadata: { stripePriceId: 'price_1' },
+      },
+    ]);
+    stripeSubscriptionProvider.retrieveCheckoutSession.mockResolvedValue({
+      status: 'open',
+      url: 'https://checkout.stripe.com/session',
+      id: 'cs_test',
+    });
+    await expect(command.execute(shopId, userId, { planId })).rejects.toThrow(
+      'Multiple Stripe checkouts require reconciliation',
+    );
+    expect(subscriptionInvoiceRepository.create).not.toHaveBeenCalled();
+  });
 });
