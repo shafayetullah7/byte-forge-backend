@@ -8,32 +8,37 @@ import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { wishlistItemsTable, wishlistsTable } from '@/_db/drizzle/schema/cart';
 import { productVariantsTable } from '@/_db/drizzle/schema';
 import { ProductStatusEnum } from '@/_db/drizzle/enum';
+import type { DrizzleTx } from '@/libs/db/types';
 
 @Injectable()
 export class WishlistRepository {
   constructor(private readonly db: DrizzleService) {}
 
-  async getOrCreateWishlist(userId: string) {
-    const existing = await this.db.client.query.wishlistsTable.findFirst({
-      where: eq(wishlistsTable.userId, userId),
-    });
+  private async findWishlist(userId: string, tx?: DrizzleTx) {
+    const executor = this.db.getExecutor(tx);
+    const query = executor
+      .select()
+      .from(wishlistsTable)
+      .where(eq(wishlistsTable.userId, userId));
+    const [wishlist] = await (tx ? query.for('update') : query);
+    return wishlist;
+  }
+
+  private async getOrCreateWishlist(userId: string, tx: DrizzleTx) {
+    const existing = await this.findWishlist(userId, tx);
     if (existing) return existing;
 
-    const [created] = await this.db.client
+    const [created] = await tx
       .insert(wishlistsTable)
       .values({ userId })
-      .onConflictDoNothing()
+      .onConflictDoNothing({ target: wishlistsTable.userId })
       .returning();
 
-    if (created) return created;
-
-    return this.db.client.query.wishlistsTable.findFirst({
-      where: eq(wishlistsTable.userId, userId),
-    });
+    return created ?? (await this.findWishlist(userId, tx));
   }
 
   async listItems(userId: string) {
-    const wishlist = await this.getOrCreateWishlist(userId);
+    const wishlist = await this.findWishlist(userId);
     if (!wishlist) return [];
 
     return this.db.client.query.wishlistItemsTable.findMany({
@@ -56,58 +61,66 @@ export class WishlistRepository {
   }
 
   async addItem(userId: string, variantId: string) {
-    const wishlist = await this.getOrCreateWishlist(userId);
-    if (!wishlist) throw new ConflictException('Wishlist unavailable');
-
-    const variantRow =
-      await this.db.client.query.productVariantsTable.findFirst({
+    return this.db.transaction(async (tx) => {
+      const variantRow = await tx.query.productVariantsTable.findFirst({
         where: eq(productVariantsTable.id, variantId),
         with: { product: true },
       });
 
-    if (!variantRow) {
-      throw new NotFoundException('Variant not found');
-    }
+      if (!variantRow) {
+        throw new NotFoundException('Variant not found');
+      }
 
-    if (variantRow.product.status === ProductStatusEnum.ARCHIVED) {
-      throw new ConflictException('Product is not available');
-    }
+      if (
+        !variantRow.product ||
+        variantRow.product.status === ProductStatusEnum.ARCHIVED
+      ) {
+        throw new ConflictException('Product is not available');
+      }
 
-    const [item] = await this.db.client
-      .insert(wishlistItemsTable)
-      .values({ wishlistId: wishlist.id, variantId })
-      .onConflictDoNothing()
-      .returning();
+      const wishlist = await this.getOrCreateWishlist(userId, tx);
+      if (!wishlist) throw new ConflictException('Wishlist unavailable');
 
-    if (!item) {
-      return this.db.client.query.wishlistItemsTable.findFirst({
+      const [item] = await tx
+        .insert(wishlistItemsTable)
+        .values({ wishlistId: wishlist.id, variantId })
+        .onConflictDoNothing({
+          target: [wishlistItemsTable.wishlistId, wishlistItemsTable.variantId],
+        })
+        .returning();
+
+      if (item) return item;
+
+      const existing = await tx.query.wishlistItemsTable.findFirst({
         where: and(
           eq(wishlistItemsTable.wishlistId, wishlist.id),
           eq(wishlistItemsTable.variantId, variantId),
         ),
       });
-    }
-
-    return item;
+      if (!existing) throw new ConflictException('Wishlist item unavailable');
+      return existing;
+    });
   }
 
   async removeItem(userId: string, variantId: string) {
-    const wishlist = await this.getOrCreateWishlist(userId);
-    if (!wishlist) return [];
+    return this.db.transaction(async (tx) => {
+      const wishlist = await this.findWishlist(userId, tx);
+      if (!wishlist) return [];
 
-    return this.db.client
-      .delete(wishlistItemsTable)
-      .where(
-        and(
-          eq(wishlistItemsTable.wishlistId, wishlist.id),
-          eq(wishlistItemsTable.variantId, variantId),
-        ),
-      )
-      .returning();
+      return tx
+        .delete(wishlistItemsTable)
+        .where(
+          and(
+            eq(wishlistItemsTable.wishlistId, wishlist.id),
+            eq(wishlistItemsTable.variantId, variantId),
+          ),
+        )
+        .returning();
+    });
   }
 
   async hasItem(userId: string, variantId: string) {
-    const wishlist = await this.getOrCreateWishlist(userId);
+    const wishlist = await this.findWishlist(userId);
     if (!wishlist) return false;
 
     const row = await this.db.client.query.wishlistItemsTable.findFirst({
