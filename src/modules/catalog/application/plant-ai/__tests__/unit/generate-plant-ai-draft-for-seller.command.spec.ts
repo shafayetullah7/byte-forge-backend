@@ -78,7 +78,10 @@ describe('GeneratePlantAiDraftForSellerCommand', () => {
       },
       { imageUrl: 'https://cdn.example/plant.jpg' },
     );
-    expect(usageRepository.recordOutcome).toHaveBeenCalledWith('shop-1', 'success');
+    expect(usageRepository.recordOutcome).toHaveBeenCalledWith(
+      'shop-1',
+      'success',
+    );
   });
 
   it('maps AiDisabledError to 503 CustomException', async () => {

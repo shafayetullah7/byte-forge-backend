@@ -2,13 +2,19 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { I18nService } from 'nestjs-i18n';
 import { ZodError } from 'zod';
 import { AiDisabledError, AiGenerationError } from '@/libs/ai/ai.errors';
-import { formatAiErrorForLog, plantAiDebugLog } from '@/libs/ai/ai-error-debug.util';
+import {
+  formatAiErrorForLog,
+  plantAiDebugLog,
+} from '@/libs/ai/ai-error-debug.util';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import { ErrorCode } from '@/libs/modules/response/dto/error.schema';
 import { PlantAiUsageRepository } from '../../repositories/plant-ai-usage.repository';
 import { GeneratePlantAiDraftCommand } from './generate-plant-ai-draft.command';
 import { PlantAiRateLimiterService } from './plant-ai-rate-limiter.service';
-import type { PlantAiDraftRequest, PlantAiDraftResponse } from './plant-ai-draft.schema';
+import type {
+  PlantAiDraftRequest,
+  PlantAiDraftResponse,
+} from './plant-ai-draft.schema';
 import { ValidatePlantAiThumbnailQuery } from './validate-plant-ai-thumbnail.query';
 
 export type GeneratePlantAiDraftForSellerInput = {
@@ -20,7 +26,9 @@ export type GeneratePlantAiDraftForSellerInput = {
 
 @Injectable()
 export class GeneratePlantAiDraftForSellerCommand {
-  private readonly logger = new Logger(GeneratePlantAiDraftForSellerCommand.name);
+  private readonly logger = new Logger(
+    GeneratePlantAiDraftForSellerCommand.name,
+  );
 
   constructor(
     private readonly rateLimiter: PlantAiRateLimiterService,
@@ -72,8 +80,8 @@ export class GeneratePlantAiDraftForSellerCommand {
           hasThumbnail: Boolean(input.request.thumbnailMediaId),
           photoOnly: Boolean(
             input.request.thumbnailMediaId &&
-              !input.request.plantName?.trim() &&
-              !input.request.scientificName?.trim(),
+            !input.request.plantName?.trim() &&
+            !input.request.scientificName?.trim(),
           ),
         }),
       );

@@ -49,7 +49,9 @@ describe('parsePlantAiDraftResponse', () => {
     expect(result.plantDetails.categoryId).toBe(CATEGORY_ID);
     expect(result.plantDetails.tagIds).toEqual([TAG_ID]);
     expect(result.defaultVariant?.growthStage).toBe('JUVENILE');
-    expect(result.defaultVariant?.translations.en.title).toContain('nursery pot');
+    expect(result.defaultVariant?.translations.en.title).toContain(
+      'nursery pot',
+    );
   });
 
   it('rejects categoryId not in allowlist', () => {
@@ -70,7 +72,9 @@ describe('parsePlantAiDraftResponse', () => {
       },
     };
 
-    expect(() => parsePlantAiDraftResponse(invalid, allowlists)).toThrow(/tagId/);
+    expect(() => parsePlantAiDraftResponse(invalid, allowlists)).toThrow(
+      /tagId/,
+    );
   });
 
   it('rejects invalid care enum', () => {

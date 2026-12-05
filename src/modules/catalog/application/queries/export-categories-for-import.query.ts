@@ -30,9 +30,13 @@ export class ExportCategoriesForImportQuery {
         categories.map((category) => category.id),
       );
 
-    const translationsByCategoryId = new Map<string, CategoryTranslationRow[]>();
+    const translationsByCategoryId = new Map<
+      string,
+      CategoryTranslationRow[]
+    >();
     for (const translation of translations) {
-      const existing = translationsByCategoryId.get(translation.categoryId) ?? [];
+      const existing =
+        translationsByCategoryId.get(translation.categoryId) ?? [];
       existing.push(translation);
       translationsByCategoryId.set(translation.categoryId, existing);
     }
@@ -63,7 +67,10 @@ export class ExportCategoriesForImportQuery {
     categories: CategoryExportRow[],
     translationsByCategoryId: Map<string, CategoryTranslationRow[]>,
   ): CategoryImportNode[] {
-    const nodeById = new Map<string, CategoryImportNode & { children: CategoryImportNode[] }>();
+    const nodeById = new Map<
+      string,
+      CategoryImportNode & { children: CategoryImportNode[] }
+    >();
 
     for (const category of categories) {
       nodeById.set(category.id, {
@@ -117,7 +124,9 @@ export class ExportCategoriesForImportQuery {
     node: CategoryImportNode & { children?: CategoryImportNode[] },
   ): CategoryImportNode {
     const children = node.children ?? [];
-    const prunedChildren = children.map((child) => this.pruneEmptyChildren(child));
+    const prunedChildren = children.map((child) =>
+      this.pruneEmptyChildren(child),
+    );
 
     return {
       slug: node.slug,

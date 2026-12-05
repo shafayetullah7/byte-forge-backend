@@ -102,7 +102,10 @@ describe('GeneratePlantAiDraftCommand', () => {
     } as unknown as GeminiClient;
 
     await expect(
-      command.execute({ scientificName: 'Monstera deliciosa' }, { geminiClient }),
+      command.execute(
+        { scientificName: 'Monstera deliciosa' },
+        { geminiClient },
+      ),
     ).rejects.toMatchObject({
       issues: [
         expect.objectContaining({
@@ -117,7 +120,11 @@ describe('GeneratePlantAiDraftCommand', () => {
       generateJson: jest
         .fn()
         .mockRejectedValueOnce(
-          new AiGenerationError('Gemini returned invalid JSON', undefined, 'INVALID_JSON'),
+          new AiGenerationError(
+            'Gemini returned invalid JSON',
+            undefined,
+            'INVALID_JSON',
+          ),
         )
         .mockResolvedValueOnce(monsteraFixture),
     } as unknown as GeminiClient;
@@ -136,12 +143,19 @@ describe('GeneratePlantAiDraftCommand', () => {
       generateJson: jest
         .fn()
         .mockRejectedValue(
-          new AiGenerationError('Gemini rate limit exceeded', undefined, 'RATE_LIMITED'),
+          new AiGenerationError(
+            'Gemini rate limit exceeded',
+            undefined,
+            'RATE_LIMITED',
+          ),
         ),
     } as unknown as GeminiClient;
 
     await expect(
-      command.execute({ scientificName: 'Monstera deliciosa' }, { geminiClient }),
+      command.execute(
+        { scientificName: 'Monstera deliciosa' },
+        { geminiClient },
+      ),
     ).rejects.toMatchObject({ code: 'RATE_LIMITED' });
 
     expect(geminiClient.generateJson).toHaveBeenCalledTimes(1);

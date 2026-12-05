@@ -36,9 +36,7 @@ function sleep(ms: number): Promise<void> {
 function isRetryablePlantAiError(error: unknown): boolean {
   if (error instanceof ZodError) return true;
   if (!(error instanceof AiGenerationError)) return false;
-  return (
-    error.code === 'INVALID_JSON' || error.code === 'MODEL_OVERLOADED'
-  );
+  return error.code === 'INVALID_JSON' || error.code === 'MODEL_OVERLOADED';
 }
 
 function retryReason(error: unknown): string {

@@ -8,7 +8,8 @@ export const PLANT_AI_ALLOWED_IMAGE_MIMES = [
   'image/gif',
 ] as const;
 
-export type PlantAiAllowedImageMime = (typeof PLANT_AI_ALLOWED_IMAGE_MIMES)[number];
+export type PlantAiAllowedImageMime =
+  (typeof PLANT_AI_ALLOWED_IMAGE_MIMES)[number];
 
 export function isAllowedPlantAiImageMime(mimeType: string): boolean {
   return PLANT_AI_ALLOWED_IMAGE_MIMES.includes(
@@ -16,10 +17,12 @@ export function isAllowedPlantAiImageMime(mimeType: string): boolean {
   );
 }
 
-export function isPhotoOnlyPlantAiRequest(request: PlantAiDraftRequest): boolean {
+export function isPhotoOnlyPlantAiRequest(
+  request: PlantAiDraftRequest,
+): boolean {
   return Boolean(
     request.thumbnailMediaId &&
-      !request.plantName?.trim() &&
-      !request.scientificName?.trim(),
+    !request.plantName?.trim() &&
+    !request.scientificName?.trim(),
   );
 }

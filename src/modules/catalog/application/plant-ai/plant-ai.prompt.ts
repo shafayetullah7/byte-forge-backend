@@ -52,7 +52,9 @@ export function buildPlantAiUserPrompt(
 
   return [
     '## Seller input',
-    sellerSignals.length > 0 ? sellerSignals.join('\n') : 'No text name provided.',
+    sellerSignals.length > 0
+      ? sellerSignals.join('\n')
+      : 'No text name provided.',
     '',
     '## Allowed categories (pick exactly one categoryId)',
     JSON.stringify(context.categories, null, 2),

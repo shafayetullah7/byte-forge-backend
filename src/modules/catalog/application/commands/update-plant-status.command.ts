@@ -54,9 +54,12 @@ export class UpdatePlantStatusCommand {
         const entitlement = await this.checkSellerSubscription.execute(shop.id);
         if (!entitlement.active) {
           throw new CustomException({
-            message: this.i18n.t('message.error.subscriptionRequiredToPublish', {
-              lang,
-            }),
+            message: this.i18n.t(
+              'message.error.subscriptionRequiredToPublish',
+              {
+                lang,
+              },
+            ),
             statusCode: HttpStatus.FORBIDDEN,
             errorCode: ErrorCode.SUBSCRIPTION_REQUIRED,
           });

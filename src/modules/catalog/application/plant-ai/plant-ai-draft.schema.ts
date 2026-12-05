@@ -126,8 +126,8 @@ export const plantAiDraftRequestSchema = z
     (data) =>
       Boolean(
         data.plantName?.trim() ||
-          data.scientificName?.trim() ||
-          data.thumbnailMediaId,
+        data.scientificName?.trim() ||
+        data.thumbnailMediaId,
       ),
     {
       message:

@@ -52,7 +52,9 @@ describe('ValidatePlantAiThumbnailQuery', () => {
       userUploadMedia: { userId: 'user-1' },
     });
 
-    await expect(query.execute('media-1', 'user-1', 'en')).rejects.toMatchObject({
+    await expect(
+      query.execute('media-1', 'user-1', 'en'),
+    ).rejects.toMatchObject({
       statusCode: HttpStatus.BAD_REQUEST,
     });
   });
@@ -67,8 +69,8 @@ describe('ValidatePlantAiThumbnailQuery', () => {
       userUploadMedia: { userId: 'user-1' },
     });
 
-    await expect(query.execute('media-1', 'user-1', 'en')).rejects.toBeInstanceOf(
-      CustomException,
-    );
+    await expect(
+      query.execute('media-1', 'user-1', 'en'),
+    ).rejects.toBeInstanceOf(CustomException);
   });
 });

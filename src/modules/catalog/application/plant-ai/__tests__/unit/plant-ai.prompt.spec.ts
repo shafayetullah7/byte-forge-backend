@@ -2,7 +2,9 @@ import { isPhotoOnlyPlantAiRequest } from '../../plant-ai-request.util';
 import { buildPlantAiUserPrompt } from '../../plant-ai.prompt';
 
 const context = {
-  categories: [{ id: 'cat-1', slug: 'indoor', nameEn: 'Indoor', nameBn: 'ইনডোর' }],
+  categories: [
+    { id: 'cat-1', slug: 'indoor', nameEn: 'Indoor', nameBn: 'ইনডোর' },
+  ],
   tags: [],
   enums: {
     lightRequirement: ['BRIGHT_INDIRECT'],

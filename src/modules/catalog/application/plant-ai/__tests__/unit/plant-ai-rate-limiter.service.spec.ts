@@ -33,8 +33,12 @@ describe('PlantAiRateLimiterService', () => {
       .mockResolvedValueOnce(1)
       .mockResolvedValueOnce(2);
 
-    await expect(limiter.assertWithinLimit('shop-1', 'en')).resolves.toBeUndefined();
-    await expect(limiter.assertWithinLimit('shop-1', 'en')).resolves.toBeUndefined();
+    await expect(
+      limiter.assertWithinLimit('shop-1', 'en'),
+    ).resolves.toBeUndefined();
+    await expect(
+      limiter.assertWithinLimit('shop-1', 'en'),
+    ).resolves.toBeUndefined();
   });
 
   it('throws when the daily limit is exceeded', async () => {
@@ -62,6 +66,8 @@ describe('PlantAiRateLimiterService', () => {
 
     await limiter.assertWithinLimit('shop-1', 'en');
     await limiter.assertWithinLimit('shop-1', 'en');
-    await expect(limiter.assertWithinLimit('shop-2', 'en')).resolves.toBeUndefined();
+    await expect(
+      limiter.assertWithinLimit('shop-2', 'en'),
+    ).resolves.toBeUndefined();
   });
 });

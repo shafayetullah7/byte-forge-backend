@@ -49,9 +49,12 @@ export class ValidatePlantAiThumbnailQuery {
 
     if (!isAllowedPlantAiImageMime(record.media.mimeType)) {
       throw new CustomException({
-        message: this.i18n.t('message.error.plantAiThumbnailUnsupportedFormat', {
-          lang,
-        }),
+        message: this.i18n.t(
+          'message.error.plantAiThumbnailUnsupportedFormat',
+          {
+            lang,
+          },
+        ),
         statusCode: HttpStatus.BAD_REQUEST,
         errorCode: ErrorCode.VALIDATION_ERROR,
       });
