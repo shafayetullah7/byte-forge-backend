@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [dev, refactor/backend-modernization, refactor/backend-runtime]
+    branches: [dev, refactor/backend-modernization, refactor/backend-runtime, refactor/backend-tooling]
   pull_request:
     branches: [main, dev]
   workflow_dispatch:
@@ -14,9 +14,6 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-
 jobs:
   ci:
     name: ${{ matrix.check }}
@@ -27,9 +24,9 @@ jobs:
       matrix:
         include:
           - check: Lint
-            command: pnpm exec eslint "{src,apps,libs,test}/**/*.ts"
+            command: pnpm lint
           - check: Typecheck
-            command: pnpm exec tsc --noEmit
+            command: pnpm typecheck
           - check: Test
             command: pnpm test --runInBand
           - check: HTTP contract smoke
@@ -39,12 +36,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7.1.0
         with:
           node-version-file: .nvmrc
 
@@ -68,11 +65,11 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7.1.0
         with:
           node-version-file: .nvmrc
       - name: Install pinned pnpm
@@ -87,7 +84,7 @@ jobs:
       - name: Capture read-only inventory
         run: node scripts/capture-modernization-baseline.mjs > modernization-inventory.json
       - name: Upload inventory
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v4.6.2
         with:
           name: backend-inventory-${{ github.sha }}
           path: modernization-inventory.json
@@ -100,7 +97,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - name: Check retired deployment and monitoring files
@@ -149,3 +146,63 @@ jobs:
           docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production build app
           docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production run --rm --no-deps --entrypoint sh app -ec 'test "$(id -u)" != 0; test -f dist/main.js; test ! -e .env.production; test "$(node --version)" = "v26.14.0"; test "$(pnpm --version)" = "12.27.0"; node -e "const bcrypt = require(\"bcrypt\"); if (!bcrypt.compareSync(\"test\", bcrypt.hashSync(\"test\", 4))) process.exit(1)"'
           docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production config --format json | python3 -c 'import json,sys; db=json.load(sys.stdin)["services"]["db"]; assert not db.get("ports"), "Production database must not publish a host port"'
+
+  tooling-candidate:
+    name: Development tooling candidate
+    if: github.ref == 'refs/heads/refactor/backend-tooling'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install pinned pnpm
+        run: npm install --global --allow-scripts=pnpm pnpm@12.27.0
+      - name: Resolve current stable tooling versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          packages=(@eslint/js eslint eslint-config-prettier eslint-plugin-prettier globals typescript-eslint prettier jest ts-jest @types/jest supertest @types/supertest @swc/core @swc/cli ts-loader ts-node tsconfig-paths @eslint/eslintrc)
+          specs=()
+          for package in "${packages[@]}"; do
+            version="$(npm view "$package@latest" version)"
+            echo "$package@$version"
+            specs+=("$package@$version")
+          done
+          # TS6 retains the compiler API used by Nest CLI, ESLint and ts-jest.
+          # TS7 compatibility is evaluated separately without forcing peer ranges.
+          pnpm add -D -E "${specs[@]}" typescript@6.0.3 --lockfile-only --no-frozen-lockfile
+          echo 'BEGIN_TOOLING_CANDIDATE_PATCH'
+          git diff --no-ext-diff -- package.json pnpm-lock.yaml pnpm-workspace.yaml
+          echo 'END_TOOLING_CANDIDATE_PATCH'
+      - name: Upload candidate before verification
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: tooling-candidate
+          path: |
+            package.json
+            pnpm-lock.yaml
+            pnpm-workspace.yaml
+          retention-days: 7
+      - name: Install candidate
+        run: pnpm install --frozen-lockfile
+      - name: Check peer dependencies
+        run: pnpm list --depth 0
+      - name: Typecheck
+        if: success()
+        run: pnpm exec tsc --noEmit
+      - name: Lint
+        if: success() || failure()
+        run: pnpm lint
+      - name: Unit tests
+        if: success() || failure()
+        run: pnpm test --runInBand
+      - name: HTTP smoke
+        if: success() || failure()
+        run: pnpm test:e2e --runInBand
+      - name: Build
+        if: success() || failure()
+        run: pnpm build

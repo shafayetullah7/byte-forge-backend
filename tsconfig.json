@@ -32,7 +32,5 @@
     "noFallthroughCasesInSwitch": false,
     "types": ["node", "multer", "jest", "supertest"],
     "typeRoots": ["./node_modules/@types", "./src/globalTypes"]
-  },
-  // Silence baseUrl deprecation warning (needed for paths resolution)
-  "ignoreDeprecations": "6.0"
+  }
 }
