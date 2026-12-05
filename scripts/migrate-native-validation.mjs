@@ -207,6 +207,10 @@ function replace(path, before, after) {
   assert.ok(old.includes(before), 'missing expected source in ' + path);
   writeFileSync(path, old.replace(before, after));
 }
+replace('src/modules/catalog/controllers/seller-plants.controller.ts',
+  "description: 'Comma-separated tag UUIDs'",
+  "description: 'Tag UUID array (repeat tagIds query key; maximum 10)'",
+);
 replace('src/app.module.ts', "import { ZodValidationPipe } from 'nestjs-zod';\n", '');
 replace('src/app.module.ts', '    {\n      provide: APP_PIPE,\n      useClass: ZodValidationPipe,\n    },\n', '');
 const filter = 'src/libs/exception-filters/all.exception.filter.ts';
