@@ -94,7 +94,9 @@ export class ResolveCartContextCommand {
         if (existingCart) {
           return { guestToken, cartId: existingCart.id };
         }
-        throw new Error('Failed to create or find guest cart', { cause: error });
+        throw new Error('Failed to create or find guest cart', {
+          cause: error,
+        });
       }
     });
   }

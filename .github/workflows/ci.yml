@@ -25,14 +25,16 @@ jobs:
         include:
           - check: Lint
             command: pnpm lint
-          - check: Typecheck
+          - check: Typecheck (TypeScript 7)
             command: pnpm typecheck
+          - check: Typecheck (TypeScript 6 compatibility API)
+            command: pnpm exec tsc6 --noEmit
           - check: Test
             command: pnpm test --runInBand
           - check: HTTP contract smoke
             command: pnpm test:e2e --runInBand
           - check: Build
-            command: pnpm build
+            command: pnpm build && test -f dist/main.js && test -d dist/i18n
 
     steps:
       - name: Checkout
@@ -56,6 +58,11 @@ jobs:
           pnpm install --frozen-lockfile
           git diff --exit-code -- package.json pnpm-lock.yaml pnpm-workspace.yaml
 
+      - name: Verify compiler identities
+        run: |
+          pnpm exec tsc --version | grep -Fx 'Version 7.0.2'
+          pnpm exec tsc6 --version | grep -E '^Version 6\.'
+          node -e 'const ts = require("typescript"); if (!ts.version.startsWith("6.")) throw Error("Expected TypeScript 6 compatibility API")'
       - name: Run ${{ matrix.check }}
         run: ${{ matrix.command }}
 
@@ -146,3 +153,33 @@ jobs:
           docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production build app
           docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production run --rm --no-deps --entrypoint sh app -ec 'test "$(id -u)" != 0; test -f dist/main.js; test ! -e .env.production; test "$(node --version)" = "v26.14.0"; test "$(pnpm --version)" = "12.27.0"; node -e "const bcrypt = require(\"bcrypt\"); if (!bcrypt.compareSync(\"test\", bcrypt.hashSync(\"test\", 4))) process.exit(1)"'
           docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production config --format json | python3 -c 'import json,sys; db=json.load(sys.stdin)["services"]["db"]; assert not db.get("ports"), "Production database must not publish a host port"'
+
+  strictness-inventory:
+    name: Strictness diagnostics (not a release gate yet)
+    if: github.ref == 'refs/heads/refactor/backend-tooling'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install pinned pnpm and dependencies
+        run: |
+          npm install --global --allow-scripts=pnpm pnpm@12.27.0
+          pnpm install --frozen-lockfile
+      - name: Inventory remaining strictness changes independently
+        shell: bash
+        run: |
+          set -euo pipefail
+          for flag in noImplicitAny strictFunctionTypes strictPropertyInitialization; do
+            echo "BEGIN_STRICTNESS_$flag"
+            if pnpm exec tsc --noEmit --incremental false --pretty false "--$flag" true; then
+              echo "$flag: no diagnostics"
+            else
+              echo "$flag: additional corrections required"
+            fi
+            echo "END_STRICTNESS_$flag"
+          done
