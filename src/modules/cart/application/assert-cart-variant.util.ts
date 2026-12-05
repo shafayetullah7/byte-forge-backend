@@ -1,3 +1,4 @@
+import { getCartQuantityError } from '@/libs/cart/quantity.util';
 import { ProductStatusEnum } from '@/_db/drizzle/enum';
 import type { TInventory } from '@/_db/drizzle/schema';
 import { CustomException } from '@/libs/exceptions/custom.exception';
@@ -33,17 +34,20 @@ export function assertVariantAvailableForPurchase(
   }
 }
 
+export function assertCartQuantity(quantity: number): void {
+  const message = getCartQuantityError(quantity);
+  if (message) {
+    throw CustomException.badRequest({ message });
+  }
+}
+
 export function assertSufficientStock(
   inventory: TInventory | null,
   quantity: number,
   options?: { message?: string; details?: string },
 ): void {
-  if (!inventory?.trackInventory) {
-    return;
-  }
-
-  const availableQuantity = inventory.quantity - inventory.reservedQuantity;
-  if (availableQuantity < quantity) {
+  const availableQuantity = getAvailableQuantity(inventory);
+  if (availableQuantity !== null && availableQuantity < quantity) {
     throw CustomException.badRequest({
       message: options?.message ?? 'Insufficient stock',
       details:

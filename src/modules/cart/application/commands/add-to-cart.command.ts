@@ -3,6 +3,7 @@ import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { assertCartOwner } from './assert-cart-owner';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import {
+  assertCartQuantity,
   assertSufficientStock,
   assertVariantAvailableForPurchase,
   assertVariantExists,
@@ -22,6 +23,7 @@ export class AddToCartCommand {
   ) {}
 
   async execute(params: AddToCartParams): Promise<AddToCartResult> {
+    assertCartQuantity(params.quantity);
     const locale = params.locale ?? 'en';
 
     try {
@@ -56,6 +58,7 @@ export class AddToCartCommand {
 
         if (existingItem) {
           const newQuantity = existingItem.quantity + params.quantity;
+          assertCartQuantity(newQuantity);
           const available = getAvailableQuantity(inventory);
           assertSufficientStock(inventory, newQuantity, {
             message: 'Insufficient stock for updated quantity',

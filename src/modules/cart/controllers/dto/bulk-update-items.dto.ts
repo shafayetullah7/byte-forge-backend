@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_CART_ITEM_QUANTITY } from '@/libs/cart/quantity.util';
 import { UUIDSchema } from './cart-item-id.params.dto';
 
 export const BulkUpdateCartItemSchema = z.object({
@@ -7,7 +8,7 @@ export const BulkUpdateCartItemSchema = z.object({
     .number()
     .int('Quantity must be a whole number')
     .min(0, 'Quantity must be at least 0')
-    .max(999, 'Quantity cannot exceed 999'),
+    .max(MAX_CART_ITEM_QUANTITY, 'Quantity cannot exceed 999'),
 });
 
 export const BulkUpdateCartItemsSchema = z.object({

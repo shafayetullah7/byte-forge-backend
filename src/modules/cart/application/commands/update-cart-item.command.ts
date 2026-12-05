@@ -3,6 +3,7 @@ import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { assertCartOwner } from './assert-cart-owner';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import {
+  assertCartQuantity,
   assertSufficientStock,
   assertVariantAvailableForPurchase,
   assertVariantExists,
@@ -24,6 +25,7 @@ export class UpdateCartItemCommand {
   ) {}
 
   async execute(params: UpdateCartItemParams): Promise<UpdateCartItemResult> {
+    assertCartQuantity(params.quantity);
     const locale = params.locale ?? 'en';
 
     try {

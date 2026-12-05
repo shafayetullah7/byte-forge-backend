@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { assertCartOwner } from './assert-cart-owner';
+import { getCartQuantityError } from '@/libs/cart/quantity.util';
 import { ProductStatusEnum } from '@/_db/drizzle/enum';
 import { getAvailableQuantity } from '../assert-cart-variant.util';
 import { mapCartWithItemsToResult } from '../../mappers/cart.mapper';
@@ -36,6 +37,8 @@ export class MergeCartCommand {
           try {
             const reason = await tx.transaction(async (itemTx) => {
               const itemLockTx = { tx: itemTx, lock: true };
+              const quantityError = getCartQuantityError(guestItem.quantity);
+              if (quantityError) return quantityError;
               const variant =
                 await this.cartRepository.getVariantForCartOperation(
                   guestItem.variantId,
@@ -69,18 +72,23 @@ export class MergeCartCommand {
                 itemLockTx,
               );
 
-              if (inventory?.trackInventory) {
-                const availableQuantity = getAvailableQuantity(inventory) ?? 0;
-                const currentQuantity = existingItem?.quantity ?? 0;
-                if (availableQuantity < currentQuantity + guestItem.quantity) {
-                  return `Insufficient stock. Only ${availableQuantity} available`;
-                }
+              const newQuantity =
+                (existingItem?.quantity ?? 0) + guestItem.quantity;
+              const totalQuantityError = getCartQuantityError(newQuantity);
+              if (totalQuantityError) return totalQuantityError;
+
+              const availableQuantity = getAvailableQuantity(inventory);
+              if (
+                availableQuantity !== null &&
+                availableQuantity < newQuantity
+              ) {
+                return `Insufficient stock. Only ${availableQuantity} available`;
               }
 
               if (existingItem) {
                 await this.cartCommandService.updateCartItem(
                   existingItem.id,
-                  { quantity: existingItem.quantity + guestItem.quantity },
+                  { quantity: newQuantity },
                   itemLockTx,
                 );
               } else {

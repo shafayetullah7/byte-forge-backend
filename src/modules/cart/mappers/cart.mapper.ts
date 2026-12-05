@@ -1,4 +1,5 @@
 import type { TInventory } from '@/_db/drizzle/schema';
+import { MAX_CART_ITEM_QUANTITY } from '@/libs/cart/quantity.util';
 import { computeLineTotal, computeStockStatus } from '@/libs/cart/stock.util';
 import { computeCartTotals } from '@/libs/cart/totals.util';
 import type { CartRepository } from '../repositories/cart.repository';
@@ -54,7 +55,7 @@ export function mapVariantRowToCartItemResult(
       : null,
     stockStatus: stockInfo.stockStatus,
     availableQuantity: stockInfo.availableQuantity,
-    maxQuantity: stockInfo.maxQuantity,
+    maxQuantity: Math.min(stockInfo.maxQuantity, MAX_CART_ITEM_QUANTITY),
     variantAttributes,
     variantTitle: variantTranslation?.title ?? undefined,
     sku: variant.sku ?? undefined,
@@ -103,7 +104,7 @@ export function mapCartItemToResult(
       : null,
     stockStatus: stockInfo.stockStatus,
     availableQuantity: stockInfo.availableQuantity,
-    maxQuantity: stockInfo.maxQuantity,
+    maxQuantity: Math.min(stockInfo.maxQuantity, MAX_CART_ITEM_QUANTITY),
     variantAttributes,
     variantTitle: variantTranslation?.title ?? undefined,
     sku: variant?.sku ?? undefined,

@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { assertCartOwner } from './assert-cart-owner';
 import { CustomException } from '@/libs/exceptions/custom.exception';
+import { getCartQuantityError } from '@/libs/cart/quantity.util';
 import { ProductStatusEnum } from '@/_db/drizzle/enum';
 import {
   assertSufficientStock,
@@ -52,6 +53,14 @@ export class BulkUpdateCartCommand {
 
               if (!cartItem || cartItem.cartId !== params.cartId) {
                 return { error: 'Cart item not found' };
+              }
+
+              const quantityError = getCartQuantityError(
+                updateItem.quantity,
+                true,
+              );
+              if (quantityError) {
+                return { error: quantityError };
               }
 
               if (updateItem.quantity === 0) {
