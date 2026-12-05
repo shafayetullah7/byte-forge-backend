@@ -5,7 +5,7 @@ import type { TNewShop, TShop } from '@/_db/drizzle/schema';
 import { MediaRepository } from '@/modules/media/repositories/media.repository';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import { ErrorCode } from '@/libs/modules/response/dto/error.schema';
-import type { ApplySellerDto } from '../../controllers/dto/apply-seller.dto';
+import { SlugSchema, type ApplySellerDto } from '../../controllers/dto/apply-seller.dto';
 import { ShopRepository } from '../../repositories/shop.repository';
 import { generateShopSlug } from '../utils/generate-shop-slug.util';
 
@@ -24,6 +24,7 @@ export class ApplyAsSellerCommand {
     lang: string,
   ): Promise<TShop> {
     return this.db.transaction(async (tx) => {
+      await this.shopRepository.lockShopRegistration(tx);
       const existingShop = await this.shopRepository.getShopByOwnerId(userId, {
         tx,
         lock: true,
@@ -95,18 +96,22 @@ export class ApplyAsSellerCommand {
 
       const slug = payload.slug || generateShopSlug(englishTranslation.name);
 
-      if (payload.slug) {
-        const existingSlugShop = await this.shopRepository.findShopBySlug(
-          slug,
-          { tx, lock: false },
-        );
-        if (existingSlugShop) {
-          throw new CustomException({
-            message: this.i18n.t('message.error.shopSlugTaken', { lang }),
-            statusCode: HttpStatus.BAD_REQUEST,
-            errorCode: ErrorCode.VALIDATION_ERROR,
-          });
-        }
+      if (!SlugSchema.safeParse(slug).success) {
+        throw new CustomException({
+          message: 'A valid shop slug is required',
+          statusCode: HttpStatus.BAD_REQUEST,
+          errorCode: ErrorCode.VALIDATION_ERROR,
+        });
+      }
+      const existingSlugShop = await this.shopRepository.findShopBySlug(slug, {
+        tx,
+      });
+      if (existingSlugShop) {
+        throw new CustomException({
+          message: this.i18n.t('message.error.shopSlugTaken', { lang }),
+          statusCode: HttpStatus.BAD_REQUEST,
+          errorCode: ErrorCode.VALIDATION_ERROR,
+        });
       }
 
       const shopPayload: TNewShop = {

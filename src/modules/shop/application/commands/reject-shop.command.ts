@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import {
@@ -27,10 +31,35 @@ export class RejectShopCommand {
 
   async execute(shopId: string, dto: AdminRejectShopDto) {
     const { ownerId, reason } = await this.db.transaction(async (tx) => {
+      const shop = await this.shopRepository.getShopEntityById(shopId, {
+        tx,
+        lock: true,
+      });
+
+      if (!shop) {
+        throw new NotFoundException('Shop not found');
+      }
+
+      try {
+        shop.rejectVerification();
+      } catch (error) {
+        throwIfShopDomainError(error);
+        throw error;
+      }
+
       const currentVerification = await this.shopVerificationRepository.findOne(
         { shopId },
         tx,
       );
+      if (!currentVerification) {
+        throw new NotFoundException('Verification record not found');
+      }
+      if (
+        currentVerification.status !== ShopVerificationStatusEnum.PENDING &&
+        currentVerification.status !== ShopVerificationStatusEnum.REVIEWING
+      ) {
+        throw new BadRequestException('Verification is not awaiting review');
+      }
 
       const verifications = await this.shopVerificationRepository.update(
         {
@@ -49,29 +78,13 @@ export class RejectShopCommand {
         throw new NotFoundException('Verification record not found');
       }
 
-      const shop = await this.shopRepository.getShopEntityById(shopId, {
-        tx,
-        lock: true,
-      });
-
-      if (!shop) {
-        throw new NotFoundException('Shop not found');
-      }
-
-      try {
-        shop.rejectVerification();
-      } catch (error) {
-        throwIfShopDomainError(error);
-        throw error;
-      }
-
       await this.shopRepository.updateShopEntity(shop, tx);
 
       await this.shopVerificationHistoryRepository.create(
         {
           shopId,
           action: ShopVerificationActionEnum.REJECTED,
-          previousStatus: currentVerification?.status,
+          previousStatus: currentVerification.status,
           newStatus: ShopVerificationStatusEnum.REJECTED,
           reason: dto.reason,
           changes: dto.adminNotes ? { adminNotes: dto.adminNotes } : undefined,

@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { Injectable } from '@nestjs/common';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import {
@@ -33,6 +33,10 @@ import { mapShopRowToEntity } from './shop.repository.mapper';
 @Injectable()
 export class ShopRepository {
   constructor(private readonly db: DrizzleService) {}
+
+  async lockShopRegistration(tx: DrizzleTx): Promise<void> {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(419075, 1)`);
+  }
 
   async getShopBySlug(slug: string) {
     const data = await this.db.client.query.shopTable

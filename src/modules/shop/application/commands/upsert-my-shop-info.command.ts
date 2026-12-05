@@ -26,6 +26,7 @@ export class UpsertMyShopInfoCommand {
     lang: string,
   ): Promise<LocalizedShopDetails> {
     return this.db.transaction(async (tx) => {
+      if (dto.slug) await this.shopRepository.lockShopRegistration(tx);
       const shop = await this.shopRepository.getShopById(shopId, {
         tx,
         lock: true,
@@ -76,7 +77,10 @@ export class UpsertMyShopInfoCommand {
       }
 
       if (dto.slug && dto.slug !== shop.slug) {
-        const existingShop = await this.shopRepository.getShopBySlug(dto.slug);
+        const existingShop = await this.shopRepository.findShopBySlug(
+          dto.slug,
+          { tx },
+        );
         if (existingShop && existingShop.id !== shop.id) {
           throw new CustomException({
             message: this.i18n.t('message.error.shopNameTaken', { lang }),
