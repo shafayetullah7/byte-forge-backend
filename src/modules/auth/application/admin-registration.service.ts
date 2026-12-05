@@ -96,11 +96,7 @@ export class AdminRegistrationService {
     const pending = await this.pendingRepository.findByEmail(payload.email);
 
     if (!pending) {
-      throw new CustomException({
-        message: this.i18n.t('message.error.invalidOtp', { lang }),
-        statusCode: HttpStatus.BAD_REQUEST,
-        errorCode: ErrorCode.INVALID_OTP,
-      });
+      throw this.invalidOtp(lang);
     }
 
     this.assertPayloadMatchesPending(payload, pending, lang);
@@ -111,25 +107,17 @@ export class AdminRegistrationService {
     );
 
     if (!passwordMatches) {
-      throw new CustomException({
-        message: this.i18n.t('message.error.invalidOtp', { lang }),
-        statusCode: HttpStatus.BAD_REQUEST,
-        errorCode: ErrorCode.INVALID_OTP,
-      });
+      throw this.invalidOtp(lang);
     }
 
-    const admin = await this.drizzle.transaction(async (tx) => {
+    return this.drizzle.transaction(async (tx) => {
       const lockedPending = await this.pendingRepository.findByEmail(
         payload.email,
         tx,
       );
 
       if (!lockedPending) {
-        throw new CustomException({
-          message: this.i18n.t('message.error.invalidOtp', { lang }),
-          statusCode: HttpStatus.BAD_REQUEST,
-          errorCode: ErrorCode.INVALID_OTP,
-        });
+        throw this.invalidOtp(lang);
       }
 
       await this.verifyPendingOtp(lockedPending, payload.otp, lang);
@@ -157,8 +145,14 @@ export class AdminRegistrationService {
 
       return createdAdmin;
     });
+  }
 
-    return admin;
+  private invalidOtp(lang: string): CustomException {
+    return new CustomException({
+      message: this.i18n.t('message.error.invalidOtp', { lang }),
+      statusCode: HttpStatus.BAD_REQUEST,
+      errorCode: ErrorCode.INVALID_OTP,
+    });
   }
 
   private async assertEmailAvailable(
@@ -225,11 +219,7 @@ export class AdminRegistrationService {
       payload.userName !== pending.userName;
 
     if (mismatch) {
-      throw new CustomException({
-        message: this.i18n.t('message.error.invalidOtp', { lang }),
-        statusCode: HttpStatus.BAD_REQUEST,
-        errorCode: ErrorCode.INVALID_OTP,
-      });
+      throw this.invalidOtp(lang);
     }
   }
 
@@ -239,29 +229,17 @@ export class AdminRegistrationService {
     lang: string,
   ): Promise<void> {
     if (!/^\d{6}$/.test(otp)) {
-      throw new CustomException({
-        message: this.i18n.t('message.error.invalidOtp', { lang }),
-        statusCode: HttpStatus.BAD_REQUEST,
-        errorCode: ErrorCode.INVALID_OTP,
-      });
+      throw this.invalidOtp(lang);
     }
 
     if (pending.expiresAt.getTime() <= Date.now()) {
-      throw new CustomException({
-        message: this.i18n.t('message.error.invalidOtp', { lang }),
-        statusCode: HttpStatus.BAD_REQUEST,
-        errorCode: ErrorCode.INVALID_OTP,
-      });
+      throw this.invalidOtp(lang);
     }
 
     const isValid = await this.hashingService.compare(otp, pending.hashedOtp);
 
     if (!isValid) {
-      throw new CustomException({
-        message: this.i18n.t('message.error.invalidOtp', { lang }),
-        statusCode: HttpStatus.BAD_REQUEST,
-        errorCode: ErrorCode.INVALID_OTP,
-      });
+      throw this.invalidOtp(lang);
     }
   }
 }

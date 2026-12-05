@@ -33,7 +33,7 @@ export class AdminSessionService {
       expiresAt,
     };
 
-    const result = await this.drizzle.client.transaction(async (tx) => {
+    return this.drizzle.client.transaction(async (tx) => {
       const newSession = await this.sessionRepository.create(sessionData, tx);
       const adminSessionData: TNewAdminSession = {
         adminId: admin.id,
@@ -44,8 +44,6 @@ export class AdminSessionService {
 
       return newSession;
     });
-
-    return result;
   }
 
   async getAdminSession(
@@ -65,7 +63,7 @@ export class AdminSessionService {
       .where(eq(sessionTable.id, sessionId))
       .execute();
 
-    return adminSession || null;
+    return adminSession ?? null;
   }
 
   async revokeSession(sessionId: string) {
