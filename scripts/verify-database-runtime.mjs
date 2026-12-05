@@ -1,6 +1,7 @@
 // Run only against the disposable CI databases. Test the actual compiled ORM
 // schema, not a separate approximation of the application's tables.
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 const require = createRequire(import.meta.url);
@@ -23,6 +24,13 @@ const pool = new Pool({
   database: process.env.DB_NAME,
 });
 const db = drizzle(pool, { schema });
+const { SubscriptionCouponRepository } = require('../dist/modules/subscription/repositories/subscription-coupon.repository');
+const { SubscriptionStripeWebhookEventRepository } = require('../dist/modules/subscription/repositories/subscription-stripe-webhook-event.repository');
+const { ShopSubscriptionRepository } = require('../dist/modules/subscription/repositories/shop-subscription.repository');
+const executor = { getExecutor: (tx) => tx ?? db };
+const coupons = new SubscriptionCouponRepository(executor);
+const events = new SubscriptionStripeWebhookEventRepository(executor);
+const subscriptions = new ShopSubscriptionRepository(executor);
 const categoryId = 'a3df0d77-6872-49d8-8a45-7fc255920001';
 const translationId = 'a3df0d77-6872-49d8-8a45-7fc255920002';
 const userId = 'a3df0d77-6872-49d8-8a45-7fc255920003';
@@ -73,6 +81,57 @@ try {
     db.insert(categoryTranslationsTable).values({ categoryId: 'a3df0d77-6872-49d8-8a45-7fc255920099', locale: 'en', name: 'Orphan' }),
     (error) => error?.code === '23503' || error?.cause?.code === '23503',
   );
+  // Exercise the real subscription repositories with independent PostgreSQL
+  // transactions. Random fixture identifiers also allow repeated verification.
+  const couponCode = 'CI-' + randomUUID();
+  const coupon = await coupons.create({
+    code: couponCode, durationValue: 1, durationUnit: 'DAY', maxRedemptions: 1,
+  });
+  const eventId = 'evt_ci_' + randomUUID();
+  const rollbackEventId = 'evt_ci_' + randomUUID();
+  try {
+    const increments = await Promise.all(Array.from({ length: 4 }, () =>
+      db.transaction((tx) => coupons.tryIncrementRedemptionCount(coupon.id, tx)),
+    ));
+    assert.equal(increments.filter(Boolean).length, 1);
+    assert.equal((await coupons.findById(coupon.id)).redemptionCount, 1);
+    await db.transaction((tx) => coupons.update(coupon.id, { maxRedemptions: 2 }, tx));
+    await assert.rejects(db.transaction(async (tx) => {
+      assert.equal(await coupons.tryIncrementRedemptionCount(coupon.id, tx), true);
+      throw Error('intentional coupon rollback');
+    }), /intentional coupon rollback/);
+    assert.equal((await coupons.findById(coupon.id)).redemptionCount, 1);
+
+    const deliveries = await Promise.all(Array.from({ length: 4 }, () =>
+      db.transaction((tx) => events.tryInsertEvent(eventId, 'invoice.paid', tx)),
+    ));
+    assert.equal(deliveries.filter(Boolean).length, 1);
+    await assert.rejects(db.transaction(async (tx) => {
+      assert.equal(await events.tryInsertEvent(rollbackEventId, 'invoice.paid', tx), true);
+      throw Error('intentional webhook rollback');
+    }), /intentional webhook rollback/);
+    assert.equal(await events.findByStripeEventId(rollbackEventId), null);
+    assert.equal(await db.transaction((tx) =>
+      events.tryInsertEvent(rollbackEventId, 'invoice.paid', tx)), true);
+
+    // Hold the actual shop advisory lock in one connection and verify that a
+    // second connection cannot acquire its normalized equivalent.
+    const lockShop = randomUUID();
+    const { sql } = require('drizzle-orm');
+    await db.transaction(async (tx) => {
+      await subscriptions.acquireShopLock(lockShop, tx);
+      await assert.rejects(db.transaction(async (other) => {
+        await other.execute(sql`SET LOCAL lock_timeout = '200ms'`);
+        await subscriptions.acquireShopLock(lockShop.toUpperCase(), other);
+      }), (error) => error?.code === '55P03' || error?.cause?.code === '55P03');
+    });
+    await db.transaction((tx) => subscriptions.acquireShopLock(lockShop, tx));
+    console.log('Subscription database regression: concurrent coupon cap, rollback, webhook deduplication and normalized advisory lock verified.');
+  } finally {
+    await db.delete(schema.subscriptionCouponsTable).where(eq(schema.subscriptionCouponsTable.id, coupon.id));
+    await db.delete(schema.subscriptionStripeWebhookEventsTable).where(eq(schema.subscriptionStripeWebhookEventsTable.stripeEventId, eventId));
+    await db.delete(schema.subscriptionStripeWebhookEventsTable).where(eq(schema.subscriptionStripeWebhookEventsTable.stripeEventId, rollbackEventId));
+  }
   console.log('Database fixture verified: relations, decimal precision, timestamps, generated columns, unique/FK constraints, rollback and preserved data.');
 } finally {
   await pool.end();

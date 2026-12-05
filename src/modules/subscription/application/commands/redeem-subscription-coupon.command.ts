@@ -99,13 +99,16 @@ export class RedeemSubscriptionCouponCommand {
           throw new ConflictException('Coupon redemption limit reached');
         }
 
-        const { periodStart, periodEnd: newPeriodEnd, status } =
-          calculateGrantPeriod(
-            existingSubscription?.currentPeriodEnd,
-            coupon.durationValue,
-            coupon.durationUnit,
-            now,
-          );
+        const {
+          periodStart,
+          periodEnd: newPeriodEnd,
+          status,
+        } = calculateGrantPeriod(
+          existingSubscription?.currentPeriodEnd,
+          coupon.durationValue,
+          coupon.durationUnit,
+          now,
+        );
 
         const subscription =
           await this.shopSubscriptionRepository.upsertByShopId(

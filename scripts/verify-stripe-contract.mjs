@@ -51,6 +51,7 @@ const replies = new Map([
 ]);
 const requests = [];
 const unexpected = [];
+const checkoutKeys = [];
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://127.0.0.1');
@@ -61,6 +62,7 @@ const server = createServer(async (req, res) => {
     const key = req.method + ' ' + url.pathname;
     requests.push({ method: req.method, path: url.pathname, query: fields(url.searchParams), body: fields(body) });
     assert.equal(req.headers['stripe-version'], expectedVersion);
+    if (key === 'POST /v1/checkout/sessions') checkoutKeys.push(req.headers['idempotency-key']);
     assert.ok(!body.has('payment_method_types') && ![...body.keys()].some((k) => k.startsWith('payment_method_types[')));
     const reply = replies.get(key);
     assert.ok(reply, 'Unexpected Stripe request: ' + key);
@@ -162,6 +164,20 @@ try {
   const contract = { requests, mapped, bounds, newCustomerCheckout };
   if (mode === 'capture') writeFileSync(fixturePath, JSON.stringify(contract, null, 2) + '\n');
   else assert.deepEqual(contract, JSON.parse(readFileSync(fixturePath, 'utf8')), 'Stripe request or mapping behavior changed');
+  // Keep the historical SDK snapshot intact and assert the new retry wire
+  // contract separately. No provider request escapes the loopback server.
+  const retryInput = { ...createInput, checkoutAttemptId: 'attempt_fixture' };
+  await provider.createSubscriptionCheckoutSession(retryInput);
+  await provider.createSubscriptionCheckoutSession(retryInput);
+  assert.deepEqual(checkoutKeys.slice(-2), [
+    'subscription-checkout-attempt_fixture', 'subscription-checkout-attempt_fixture',
+  ]);
+  for (const request of requests.slice(-2)) {
+    const body = new Map(request.body);
+    assert.equal(body.get('metadata[checkoutAttemptId]'), 'attempt_fixture');
+    assert.equal(body.get('subscription_data[metadata][checkoutAttemptId]'), 'attempt_fixture');
+  }
+  assert.deepEqual(unexpected, []);
   console.log('Stripe ' + expectedVersion + ': ' + requests.length + ' loopback requests and ' + mapped.length + ' signed webhook mappings verified.');
 } finally {
   server.closeAllConnections();

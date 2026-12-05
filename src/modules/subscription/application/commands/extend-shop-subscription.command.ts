@@ -65,13 +65,16 @@ export class ExtendShopSubscriptionCommand {
           tx,
         );
         const now = new Date();
-        const { periodStart, periodEnd: newPeriodEnd, status } =
-          calculateGrantPeriod(
-            existing?.currentPeriodEnd,
-            durationValue,
-            durationUnit,
-            now,
-          );
+        const {
+          periodStart,
+          periodEnd: newPeriodEnd,
+          status,
+        } = calculateGrantPeriod(
+          existing?.currentPeriodEnd,
+          durationValue,
+          durationUnit,
+          now,
+        );
 
         const subscription =
           await this.shopSubscriptionRepository.upsertByShopId(

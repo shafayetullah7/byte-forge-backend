@@ -245,3 +245,7 @@ cannot replace the local grant. Non-terminal Stripe agreements must be resolved
 through Stripe before manual grants are made.
 
 Webhook entitlement updates retrieve the current Stripe subscription while holding the shop lock. Only active or trialing agreements provide access; unpaid, incomplete, paused, past-due or canceled agreements do not. Historical agreements cannot replace a current subscription; a verified pending checkout can establish a replacement after the prior entitlement expires. Paid initial invoices carrying a checkout attempt ID are reconciled into the same checkout record. Configure asynchronous checkout success events if asynchronous payment methods are enabled.
+
+### Regression checks
+
+The disposable CI database exercises the actual coupon, webhook-event and shop subscription repositories with concurrent transactions: redemption caps, rollback, webhook deduplication and advisory-lock normalization. The offline Stripe SDK contract also checks durable checkout attempt metadata and identical idempotency headers on retries. These are not live Stripe payment tests; historical invoice reconciliation and provider-side recovery for expired idempotency keys still require operational verification.
