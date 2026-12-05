@@ -1,7 +1,8 @@
-import { TSession, TUser } from '@/_db/drizzle/schema';
+import type { AuthSession } from '@/modules/auth/contracts/admin-session.type';
+import type { UserProfile } from '@/modules/user/contracts/user-profile.type';
 
 export type TAuthenticUser = {
-  user: TUser;
+  user: UserProfile;
   /** Legacy user sessions removed (OIDC-only); always null for buyers. */
-  session: TSession | null;
+  session: AuthSession | null;
 };

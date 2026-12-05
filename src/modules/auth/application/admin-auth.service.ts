@@ -4,7 +4,8 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { DeviceInfo, TAdmin, TSession } from '@/_db/drizzle/schema';
+import type { DeviceInfo } from '@/libs/types/device-info.type';
+import type { AdminProfile, AuthSession } from '../contracts/admin-session.type';
 import { AppConfigService } from '@/libs/modules/app-config/app-config.service';
 import { HashingService } from '@/libs/modules/hashing/hashing.service';
 import { JwtService } from '@nestjs/jwt';
@@ -76,7 +77,7 @@ export class AdminAuthService {
     };
   }
 
-  async generateAccessToken(admin: TAdmin, session: TSession) {
+  async generateAccessToken(admin: AdminProfile, session: AuthSession) {
     const payload = {
       sub: admin.id,
       sessionId: session.id,
@@ -89,7 +90,7 @@ export class AdminAuthService {
     });
   }
 
-  async generateRefreshToken(admin: TAdmin, session: TSession) {
+  async generateRefreshToken(admin: AdminProfile, session: AuthSession) {
     const payload = {
       sub: admin.id,
       sessionId: session.id,

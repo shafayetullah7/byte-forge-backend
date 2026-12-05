@@ -1,3 +1,3 @@
-import { TAdmin } from '@/_db/drizzle/schema';
+import type { AdminProfile } from '../../contracts/admin-session.type';
 
-export type AdminAuth = { admin: TAdmin };
+export type AdminAuth = { admin: AdminProfile };
