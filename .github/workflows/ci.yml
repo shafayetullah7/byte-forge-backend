@@ -55,7 +55,9 @@ jobs:
           test "$(pnpm --version)" = "12.27.0"
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: |
+          pnpm install --frozen-lockfile
+          git diff --exit-code -- package.json pnpm-lock.yaml pnpm-workspace.yaml
 
       - name: Run ${{ matrix.check }}
         run: ${{ matrix.command }}
@@ -79,7 +81,9 @@ jobs:
           test "$(node --version)" = "v26.14.0"
           test "$(pnpm --version)" = "12.27.0"
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: |
+          pnpm install --frozen-lockfile
+          git diff --exit-code -- package.json pnpm-lock.yaml pnpm-workspace.yaml
       - name: Capture read-only inventory
         run: node scripts/capture-modernization-baseline.mjs > modernization-inventory.json
       - name: Upload inventory
@@ -110,6 +114,13 @@ jobs:
             echo "Review remaining active infrastructure references"
             exit 1
           fi
+      - name: Verify optional validation peers are not directly imported
+        shell: bash
+        run: |
+          if git grep -nE "from ['\"](class-validator|class-transformer)['\"]|require\(['\"](class-validator|class-transformer)['\"]\)|import\(['\"](class-validator|class-transformer)['\"]\)" -- src tests; then
+            echo "Declare any directly used validation library explicitly."
+            exit 1
+          fi
       - name: Validate Compose templates
         shell: bash
         run: |
@@ -126,7 +137,7 @@ jobs:
           set -euo pipefail
           export NODE_ENV=development APP_UID="$(id -u)" APP_GID="$(id -g)"
           docker compose --env-file .env.development build app
-          docker compose --env-file .env.development run --rm --no-deps --entrypoint sh app -ec 'test "$(id -u)" != 0; test "$(node --version)" = "v26.14.0"; test "$(pnpm --version)" = "12.27.0"; touch /app/.phase1-ownership-check'
+          docker compose --env-file .env.development run --rm --no-deps --entrypoint sh app -ec 'test "$(id -u)" != 0; test "$(node --version)" = "v26.14.0"; test "$(pnpm --version)" = "12.27.0"; touch /app/.phase1-ownership-check; node -e "const bcrypt = require(\"bcrypt\"); if (!bcrypt.compareSync(\"test\", bcrypt.hashSync(\"test\", 4))) process.exit(1)"; node -e "require(\"@swc/core\").transformSync(\"const x: number = 1;\", { jsc: { parser: { syntax: \"typescript\" } } })"'
           test "$(stat -c %u .phase1-ownership-check)" = "$APP_UID"
           test "$(stat -c %g .phase1-ownership-check)" = "$APP_GID"
           rm .phase1-ownership-check
@@ -136,40 +147,5 @@ jobs:
           set -euo pipefail
           export NODE_ENV=production DOCKER_BUILD_TARGET=production
           docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production build app
-          docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production run --rm --no-deps --entrypoint sh app -ec 'test "$(id -u)" != 0; test -f dist/main.js; test ! -e .env.production; test "$(node --version)" = "v26.14.0"; test "$(pnpm --version)" = "12.27.0"'
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production run --rm --no-deps --entrypoint sh app -ec 'test "$(id -u)" != 0; test -f dist/main.js; test ! -e .env.production; test "$(node --version)" = "v26.14.0"; test "$(pnpm --version)" = "12.27.0"; node -e "const bcrypt = require(\"bcrypt\"); if (!bcrypt.compareSync(\"test\", bcrypt.hashSync(\"test\", 4))) process.exit(1)"'
           docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production config --format json | python3 -c 'import json,sys; db=json.load(sys.stdin)["services"]["db"]; assert not db.get("ports"), "Production database must not publish a host port"'
-
-  lockfile-migration:
-    name: Runtime lockfile candidate
-    if: github.ref == 'refs/heads/refactor/backend-runtime'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Generate candidate in clean Alpine build context
-        shell: bash
-        run: |
-          set -euo pipefail
-          candidate="$(mktemp -d)"
-          cp package.json pnpm-lock.yaml pnpm-workspace.yaml .nvmrc "$candidate/"
-          docker run --rm -v "$candidate:/app" -w /app node:26.14.0-alpine sh -ec '
-            npm install --global --allow-scripts=pnpm pnpm@12.27.0
-            pnpm add -D -E @types/node@26.6.11 --lockfile-only --no-frozen-lockfile
-            pnpm install --frozen-lockfile
-            node -e "const bcrypt = require(\"bcrypt\"); if (!bcrypt.compareSync(\"test\", bcrypt.hashSync(\"test\", 4))) process.exit(1); require(\"@swc/core\").transformSync(\"const x: number = 1;\", { jsc: { parser: { syntax: \"typescript\" } } })"
-          '
-          cp "$candidate/package.json" "$candidate/pnpm-lock.yaml" "$candidate/pnpm-workspace.yaml" .
-          echo 'BEGIN_RUNTIME_LOCKFILE_PATCH'
-          git diff --no-ext-diff -- package.json pnpm-lock.yaml pnpm-workspace.yaml
-          echo 'END_RUNTIME_LOCKFILE_PATCH'
-      - name: Upload generated candidate
-        uses: actions/upload-artifact@v4
-        with:
-          name: runtime-lockfile-candidate
-          path: |
-            package.json
-            pnpm-lock.yaml
-            pnpm-workspace.yaml
-          retention-days: 7

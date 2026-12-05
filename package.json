@@ -96,7 +96,7 @@
     "@types/jest": "^30.0.0",
     "@types/morgan": "^1.9.10",
     "@types/multer": "^2.0.0",
-    "@types/node": "^24.10.0",
+    "@types/node": "26.6.11",
     "@types/nodemailer": "^7.0.3",
     "@types/passport-local": "^1.0.38",
     "@types/pg": "^8.15.6",
