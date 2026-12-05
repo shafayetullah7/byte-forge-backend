@@ -33,9 +33,9 @@ describe('assertCartOwner', () => {
     expect(() =>
       assertCartOwner(transferredCart, { userId: 'user' }),
     ).not.toThrow();
-    expect(() =>
-      assertCartOwner(transferredCart, { userId: 'other' }),
-    ).toThrow(CustomException);
+    expect(() => assertCartOwner(transferredCart, { userId: 'other' })).toThrow(
+      CustomException,
+    );
   });
 
   it('rejects missing carts', () => {

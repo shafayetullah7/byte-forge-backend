@@ -43,94 +43,88 @@ export class BulkUpdateCartCommand {
 
         for (const updateItem of params.items) {
           try {
-            const cartItem = await this.cartRepository.getCartItemById(
-              updateItem.itemId,
-              lockTx,
-            );
-
-            if (!cartItem || cartItem.cartId !== params.cartId) {
-              errors.push({
-                itemId: updateItem.itemId,
-                error: 'Cart item not found',
-              });
-              continue;
-            }
-
-            if (updateItem.quantity === 0) {
-              await this.cartCommandService.deleteCartItem(updateItem.itemId, {
-                tx,
-              });
-              removed.push({
-                itemId: updateItem.itemId,
-                variantId: cartItem.variantId,
-              });
-              continue;
-            }
-
-            const variant =
-              await this.cartRepository.getVariantForCartOperation(
-                cartItem.variantId,
-                tx,
+            const result = await tx.transaction(async (itemTx) => {
+              const itemLockTx = { tx: itemTx, lock: true };
+              const cartItem = await this.cartRepository.getCartItemById(
+                updateItem.itemId,
+                itemLockTx,
               );
 
-            if (!variant) {
-              errors.push({
-                itemId: updateItem.itemId,
-                error: 'Product variant not found',
-              });
-              continue;
+              if (!cartItem || cartItem.cartId !== params.cartId) {
+                return { error: 'Cart item not found' };
+              }
+
+              if (updateItem.quantity === 0) {
+                await this.cartCommandService.deleteCartItem(updateItem.itemId, {
+                  tx: itemTx,
+                });
+                return {
+                  removed: {
+                    itemId: updateItem.itemId,
+                    variantId: cartItem.variantId,
+                  },
+                };
+              }
+
+              const variant =
+                await this.cartRepository.getVariantForCartOperation(
+                  cartItem.variantId,
+                  itemTx,
+                );
+
+              if (!variant) {
+                return { error: 'Product variant not found' };
+              }
+
+              if (!variant.isActive) {
+                return { error: 'Product variant is not available' };
+              }
+
+              if (
+                !variant.product ||
+                variant.product.status !== ProductStatusEnum.ACTIVE
+              ) {
+                return { error: 'Product is not available for purchase' };
+              }
+
+              const inventory =
+                (await this.cartRepository.getInventoryByVariantIdLocked(
+                  cartItem.variantId,
+                  itemLockTx,
+                )) ?? null;
+
+              try {
+                assertSufficientStock(inventory, updateItem.quantity);
+              } catch {
+                const available = getAvailableQuantity(inventory);
+                return {
+                  error: `Insufficient stock. Only ${available ?? 0} available`,
+                };
+              }
+
+              const updatedItem = await this.cartCommandService.updateCartItem(
+                updateItem.itemId,
+                { quantity: updateItem.quantity },
+                itemLockTx,
+              );
+
+              return {
+                updated: mapVariantRowToCartItemResult(
+                  updatedItem,
+                  variant,
+                  inventory,
+                  locale,
+                ),
+              };
+            });
+
+            if (result.error !== undefined) {
+              errors.push({ itemId: updateItem.itemId, error: result.error });
+            } else if (result.removed) {
+              removed.push(result.removed);
+            } else if (result.updated) {
+              updated.push(result.updated);
             }
-
-            if (!variant.isActive) {
-              errors.push({
-                itemId: updateItem.itemId,
-                error: 'Product variant is not available',
-              });
-              continue;
-            }
-
-            if (
-              !variant.product ||
-              variant.product.status !== ProductStatusEnum.ACTIVE
-            ) {
-              errors.push({
-                itemId: updateItem.itemId,
-                error: 'Product is not available for purchase',
-              });
-              continue;
-            }
-
-            const inventory =
-              (await this.cartRepository.getInventoryByVariantIdLocked(
-                cartItem.variantId,
-                lockTx,
-              )) ?? null;
-
-            try {
-              assertSufficientStock(inventory, updateItem.quantity);
-            } catch {
-              const available = getAvailableQuantity(inventory);
-              errors.push({
-                itemId: updateItem.itemId,
-                error: `Insufficient stock. Only ${available ?? 0} available`,
-              });
-              continue;
-            }
-
-            const updatedItem = await this.cartCommandService.updateCartItem(
-              updateItem.itemId,
-              { quantity: updateItem.quantity },
-              lockTx,
-            );
-
-            updated.push(
-              mapVariantRowToCartItemResult(
-                updatedItem,
-                variant,
-                inventory,
-                locale,
-              ),
-            );
           } catch {
             errors.push({
               itemId: updateItem.itemId,

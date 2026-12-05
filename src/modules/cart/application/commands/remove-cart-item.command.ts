@@ -22,10 +22,7 @@ export class RemoveCartItemCommand {
     try {
       return await this.db.transaction(async (tx) => {
         const lockTx = { tx, lock: true };
-        const cart = await this.cartRepository.getCartById(
-          cartId,
-          lockTx,
-        );
+        const cart = await this.cartRepository.getCartById(cartId, lockTx);
         assertCartOwner(cart, owner);
         const cartItem = await this.cartRepository.getCartItemById(
           itemId,

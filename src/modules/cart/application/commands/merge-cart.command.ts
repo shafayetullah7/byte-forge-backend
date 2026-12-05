@@ -34,78 +34,69 @@ export class MergeCartCommand {
 
         for (const guestItem of params.guestItems) {
           try {
-            const variant =
-              await this.cartRepository.getVariantForCartOperation(
-                guestItem.variantId,
-                tx,
-              );
+            const reason = await tx.transaction(async (itemTx) => {
+              const itemLockTx = { tx: itemTx, lock: true };
+              const variant =
+                await this.cartRepository.getVariantForCartOperation(
+                  guestItem.variantId,
+                  itemTx,
+                );
 
-            if (!variant) {
-              failedItems.push({
-                variantId: guestItem.variantId,
-                reason: 'Product variant not found',
-              });
-              continue;
-            }
-
-            if (!variant.isActive) {
-              failedItems.push({
-                variantId: guestItem.variantId,
-                reason: 'Product variant is not available',
-              });
-              continue;
-            }
-
-            if (
-              !variant.product ||
-              variant.product.status !== ProductStatusEnum.ACTIVE
-            ) {
-              failedItems.push({
-                variantId: guestItem.variantId,
-                reason: 'Product is not available for purchase',
-              });
-              continue;
-            }
-
-            const inventory =
-              (await this.cartRepository.getInventoryByVariantIdLocked(
-                guestItem.variantId,
-                lockTx,
-              )) ?? null;
-
-            const existingItem = await this.cartRepository.getCartItem(
-              cart.id,
-              guestItem.variantId,
-              lockTx,
-            );
-
-            if (inventory?.trackInventory) {
-              const availableQuantity = getAvailableQuantity(inventory) ?? 0;
-              const currentQuantity = existingItem?.quantity ?? 0;
-              if (availableQuantity < currentQuantity + guestItem.quantity) {
-                failedItems.push({
-                  variantId: guestItem.variantId,
-                  reason: `Insufficient stock. Only ${availableQuantity} available`,
-                });
-                continue;
+              if (!variant) {
+                return 'Product variant not found';
               }
-            }
 
-            if (existingItem) {
-              await this.cartCommandService.updateCartItem(
-                existingItem.id,
-                { quantity: existingItem.quantity + guestItem.quantity },
-                lockTx,
+              if (!variant.isActive) {
+                return 'Product variant is not available';
+              }
+
+              if (
+                !variant.product ||
+                variant.product.status !== ProductStatusEnum.ACTIVE
+              ) {
+                return 'Product is not available for purchase';
+              }
+
+              const inventory =
+                (await this.cartRepository.getInventoryByVariantIdLocked(
+                  guestItem.variantId,
+                  itemLockTx,
+                )) ?? null;
+
+              const existingItem = await this.cartRepository.getCartItem(
+                cart.id,
+                guestItem.variantId,
+                itemLockTx,
               );
-            } else {
-              await this.cartCommandService.createCartItem(
-                {
-                  cartId: cart.id,
-                  variantId: guestItem.variantId,
-                  quantity: guestItem.quantity,
-                },
-                { tx },
-              );
+
+              if (inventory?.trackInventory) {
+                const availableQuantity = getAvailableQuantity(inventory) ?? 0;
+                const currentQuantity = existingItem?.quantity ?? 0;
+                if (availableQuantity < currentQuantity + guestItem.quantity) {
+                  return `Insufficient stock. Only ${availableQuantity} available`;
+                }
+              }
+
+              if (existingItem) {
+                await this.cartCommandService.updateCartItem(
+                  existingItem.id,
+                  { quantity: existingItem.quantity + guestItem.quantity },
+                  itemLockTx,
+                );
+              } else {
+                await this.cartCommandService.createCartItem(
+                  {
+                    cartId: cart.id,
+                    variantId: guestItem.variantId,
+                    quantity: guestItem.quantity,
+                  },
+                  { tx: itemTx },
+                );
+              }
+              return undefined;
+            });
+            if (reason !== undefined) {
+              failedItems.push({ variantId: guestItem.variantId, reason });
             }
           } catch {
             failedItems.push({
