@@ -1,0 +1,77 @@
+name: TypeScript 7 compatibility candidate
+
+on:
+  push:
+    branches: [refactor/backend-typescript7]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: typescript7-candidate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install pinned pnpm
+        run: npm install --global --allow-scripts=pnpm pnpm@12.27.0
+      - name: Resolve official side-by-side compiler packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          compat="$(npm view @typescript/typescript6@latest version)"
+          native="$(npm view typescript@latest version)"
+          echo "Compatibility API: $compat; native compiler: $native"
+          [[ "$compat" == 6.* && "$native" == 7.* ]]
+          pnpm add -D -E "typescript@npm:@typescript/typescript6@$compat" "@typescript/native@npm:typescript@$native" --lockfile-only --no-frozen-lockfile
+          echo 'BEGIN_TYPESCRIPT7_CANDIDATE_PATCH'
+          git diff --no-ext-diff -- package.json pnpm-lock.yaml pnpm-workspace.yaml
+          echo 'END_TYPESCRIPT7_CANDIDATE_PATCH'
+      - name: Upload generated candidate
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: typescript7-candidate
+          path: |
+            package.json
+            pnpm-lock.yaml
+            pnpm-workspace.yaml
+          retention-days: 7
+      - name: Install candidate
+        id: install
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec tsc --version
+          pnpm exec tsc6 --version
+          node -e 'const ts = require("typescript"); if (!ts.version.startsWith("6.")) throw Error("Expected TS6 API"); console.log(ts.version)'
+      - name: Native compiler typecheck
+        if: '!cancelled() && steps.install.outcome == ''success'''
+        run: pnpm typecheck
+      - name: API compiler typecheck
+        if: '!cancelled() && steps.install.outcome == ''success'''
+        run: pnpm exec tsc6 --noEmit
+      - name: Lint
+        if: '!cancelled() && steps.install.outcome == ''success'''
+        run: pnpm lint
+      - name: Unit tests
+        if: '!cancelled() && steps.install.outcome == ''success'''
+        run: pnpm test --runInBand
+      - name: HTTP smoke
+        if: '!cancelled() && steps.install.outcome == ''success'''
+        run: pnpm test:e2e --runInBand
+      - name: Nest build
+        if: '!cancelled() && steps.install.outcome == ''success'''
+        run: |
+          pnpm build
+          test -f dist/main.js
+      - name: Baseline inventory compatibility
+        if: '!cancelled() && steps.install.outcome == ''success'''
+        run: node scripts/capture-modernization-baseline.mjs > /tmp/inventory.json
