@@ -31,7 +31,11 @@ describe('OidcIdentityProvisionerService', () => {
   let createUserCommand: CreateUserMock;
   let userQueryService: UserQueryMock;
   let drizzle: { client: { transaction: jest.Mock; update: jest.Mock } };
+  const mockSavepoint = {};
   const mockTx = {
+    transaction: jest.fn((fn: (tx: typeof mockSavepoint) => Promise<unknown>) =>
+      fn(mockSavepoint),
+    ),
     update: jest.fn().mockReturnValue({
       set: jest.fn().mockReturnValue({
         where: jest.fn().mockResolvedValue(undefined),
@@ -63,6 +67,7 @@ describe('OidcIdentityProvisionerService', () => {
   };
 
   beforeEach(() => {
+    mockTx.transaction.mockClear();
     userIdentityRepository = {
       findByAuthSub: jest.fn<
         ReturnType<UserIdentityRepository['findByAuthSub']>,
@@ -193,6 +198,19 @@ describe('OidcIdentityProvisionerService', () => {
       expect.anything(),
     );
     expect(result.id).toBe(newUser.id);
+    expect(userQueryService.findById).toHaveBeenCalledWith(newUser.id, {
+      tx: mockTx,
+      lock: false,
+    });
+    expect(userQueryService.findByUserName).toHaveBeenCalledWith('buyer', {
+      tx: mockTx,
+      lock: false,
+    });
+    expect(mockTx.transaction).toHaveBeenCalledTimes(1);
+    expect(userIdentityRepository.create).toHaveBeenCalledWith(
+      { authSub: token.sub, localUserId: newUser.id },
+      mockSavepoint,
+    );
   });
 
   it('updates local email when IdP email is verified and different', async () => {
@@ -375,6 +393,26 @@ describe('OidcIdentityProvisionerService', () => {
 
     expect(result.id).toBe(newUser.id);
     expect(userIdentityRepository.findByAuthSub).toHaveBeenCalledTimes(3);
+  });
+
+  it('rejects recovery when the subject belongs to a different local user', async () => {
+    userIdentityRepository.findByAuthSub
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        id: 'race-link',
+        authSub: token.sub,
+        localUserId: 'another-user',
+        createdAt: new Date(),
+      });
+    userQueryService.findByEmail.mockResolvedValue(existingUser);
+    userIdentityRepository.findByLocalUserId.mockResolvedValue(null);
+    userIdentityRepository.create.mockRejectedValue({ code: '23505' });
+
+    await expect(service.provisionFromToken(token)).rejects.toThrow(
+      ConflictException,
+    );
+    expect(mockTx.transaction).toHaveBeenCalledTimes(1);
   });
 
   it('recovers from local_user_id unique violation when authSub matches', async () => {

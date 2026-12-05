@@ -90,6 +90,7 @@ export class OidcIdentityProvisionerService {
           linked.localUserId,
           email,
           token.email_verified === true,
+          tx,
         );
       }
 
@@ -125,8 +126,12 @@ export class OidcIdentityProvisionerService {
   private async resolveLinkedUserReadOnly(
     localUserId: string,
     email: string,
+    tx?: DrizzleTx,
   ): Promise<OidcProvisionedUser> {
-    const user = await this.userQueryService.findById(localUserId);
+    const user = await this.userQueryService.findById(
+      localUserId,
+      tx ? { tx, lock: false } : undefined,
+    );
     if (!user) {
       throw new UnauthorizedException('Linked user not found');
     }
@@ -141,12 +146,13 @@ export class OidcIdentityProvisionerService {
     localUserId: string,
     email: string,
     emailVerified: boolean,
+    tx?: DrizzleTx,
   ): Promise<OidcProvisionedUser> {
-    const user = await this.resolveLinkedUserReadOnly(localUserId, email);
+    const user = await this.resolveLinkedUserReadOnly(localUserId, email, tx);
     const synced = await this.ensureUserEmail(
       user,
       email,
-      undefined,
+      tx,
       emailVerified,
     );
     return { ...synced, email: synced.email ?? email };
@@ -186,7 +192,10 @@ export class OidcIdentityProvisionerService {
         .where(eq(userTable.id, user.id));
     }
 
-    const refreshed = await this.userQueryService.findById(user.id);
+    const refreshed = await this.userQueryService.findById(user.id, {
+      tx,
+      lock: false,
+    });
     const verified = token.email_verified === true;
     const synced = refreshed
       ? await this.ensureUserEmail(refreshed, email, tx, verified)
@@ -199,7 +208,7 @@ export class OidcIdentityProvisionerService {
     email: string,
     tx: DrizzleTx,
   ): Promise<OidcProvisionedUser> {
-    const userName = await this.allocateUserName(email);
+    const userName = await this.allocateUserName(email, tx);
     const [firstName, ...rest] = email.split('@')[0].split(/[._+-]/);
     const lastName = rest.join('_') || 'User';
 
@@ -222,7 +231,10 @@ export class OidcIdentityProvisionerService {
 
     await this.createIdentityWithRaceRecovery(token.sub, user.id, tx);
 
-    const refreshed = await this.userQueryService.findById(user.id);
+    const refreshed = await this.userQueryService.findById(user.id, {
+      tx,
+      lock: false,
+    });
     return { ...(refreshed ?? user), email };
   }
 
@@ -272,7 +284,13 @@ export class OidcIdentityProvisionerService {
     tx: DrizzleTx,
   ): Promise<void> {
     try {
-      await this.userIdentityRepository.create({ authSub, localUserId }, tx);
+      // A failed insert must roll back to a savepoint before recovery queries.
+      await tx.transaction(async (savepoint) => {
+        await this.userIdentityRepository.create(
+          { authSub, localUserId },
+          savepoint,
+        );
+      });
     } catch (error) {
       if (!isPostgresUniqueViolation(error)) {
         throw error;
@@ -283,6 +301,9 @@ export class OidcIdentityProvisionerService {
         tx,
       );
       if (linked) {
+        if (linked.localUserId !== localUserId) {
+          throw new ConflictException('Identity already linked to another user');
+        }
         return;
       }
 
@@ -307,7 +328,10 @@ export class OidcIdentityProvisionerService {
     return cleaned.slice(0, 50);
   }
 
-  private async allocateUserName(email: string): Promise<string> {
+  private async allocateUserName(
+    email: string,
+    tx: DrizzleTx,
+  ): Promise<string> {
     const base = email
       .split('@')[0]
       .toLowerCase()
@@ -321,7 +345,10 @@ export class OidcIdentityProvisionerService {
     let attempt = 0;
 
     while (attempt < 20) {
-      const existing = await this.userQueryService.findByUserName(candidate);
+      const existing = await this.userQueryService.findByUserName(candidate, {
+        tx,
+        lock: false,
+      });
       if (!existing) {
         return candidate;
       }

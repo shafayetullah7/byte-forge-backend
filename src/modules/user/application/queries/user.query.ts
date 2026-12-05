@@ -19,8 +19,11 @@ export class UserQueryService {
     return this.userRepository.findSummariesByIds(ids);
   }
 
-  findByUserName(userName: string) {
-    return this.userRepository.findOne({ userName });
+  findByUserName(
+    userName: string,
+    transaction?: Parameters<UserRepository['findOne']>[1],
+  ) {
+    return this.userRepository.findOne({ userName }, transaction);
   }
 
   findById(
