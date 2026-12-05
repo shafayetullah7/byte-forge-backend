@@ -8,10 +8,8 @@ import { I18nService } from 'nestjs-i18n';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { OrderStatusEnum } from '@/_db/drizzle/enum/order-status.enum';
 import { ShippingStatusEnum } from '@/_db/drizzle/enum/shipping-status.enum';
-import {
-  NotificationEventNames,
-  OrderStatusChangedEvent,
-} from '@/libs/modules/events/events';
+import { OrderStatusChangedEvent } from '@/libs/modules/events/events';
+import { emitOrderStatusChanged } from '../utils/emit-order-status-changed';
 import type { TAuthorizedShop } from '@/libs/types';
 import { CatalogQueryService } from '@/modules/catalog/application/queries';
 import { InventoryCommandService } from '@/modules/inventory/application/commands/inventory.command';
@@ -46,14 +44,14 @@ export class ShipSellerOrderCommand {
     params: ShipSellerOrderParams,
     lang: string,
   ) {
-    await assertSellerSubscriptionAllowsFulfillment(
-      this.checkSellerSubscription,
-      shop.id,
-      lang,
-      this.i18n,
-    );
-
     const { result, emitPayload } = await this.db.transaction(async (tx) => {
+      await assertSellerSubscriptionAllowsFulfillment(
+        this.checkSellerSubscription,
+        shop.id,
+        lang,
+        this.i18n,
+        tx,
+      );
       const order = await this.orderRepository.getOrderByIdAndShopId(
         orderId,
         shop.id,
@@ -171,8 +169,8 @@ export class ShipSellerOrderCommand {
       };
     });
 
-    this.eventEmitter.emit(
-      NotificationEventNames.ORDER_STATUS_CHANGED,
+    emitOrderStatusChanged(
+      this.eventEmitter,
       new OrderStatusChangedEvent(emitPayload),
     );
 

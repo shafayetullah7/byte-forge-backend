@@ -3,6 +3,7 @@ import {
   HttpStatus,
   NotFoundException,
 } from '@nestjs/common';
+import type { DrizzleTx } from '@/libs/db/types';
 import { I18nService } from 'nestjs-i18n';
 import type { CatalogQueryService } from '@/modules/catalog/application/queries';
 import type { TAuthorizedShop } from '@/libs/types';
@@ -56,8 +57,13 @@ export async function assertSellerSubscriptionAllowsFulfillment(
   shopId: string,
   lang: string,
   i18n: I18nService,
+  tx?: DrizzleTx,
 ): Promise<void> {
-  const entitlement = await checkSellerSubscription.execute(shopId);
+  const entitlement = await checkSellerSubscription.execute(
+    shopId,
+    new Date(),
+    tx,
+  );
   if (entitlement.active) {
     return;
   }

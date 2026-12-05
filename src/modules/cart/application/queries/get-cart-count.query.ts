@@ -9,32 +9,13 @@ export class GetCartCountQuery {
 
   async execute(context: CartContext): Promise<CartCountResult> {
     if (context.userId) {
-      return this.getCountForCart(
-        await this.cartQueryService.getCartByUserId(context.userId),
-      );
+      return this.cartQueryService.getCountForOwner({ userId: context.userId });
     }
-
     if (context.guestToken) {
-      return this.getCountForCart(
-        await this.cartQueryService.getCartByGuestToken(context.guestToken),
-      );
+      return this.cartQueryService.getCountForOwner({
+        guestToken: context.guestToken,
+      });
     }
-
     return { itemsCount: 0, totalQuantity: 0 };
-  }
-
-  private async getCountForCart(
-    cart: { id: string } | undefined,
-  ): Promise<CartCountResult> {
-    if (!cart) {
-      return { itemsCount: 0, totalQuantity: 0 };
-    }
-
-    const [itemsCount, totalQuantity] = await Promise.all([
-      this.cartQueryService.getCartItemsCount(cart.id),
-      this.cartQueryService.getCartTotalQuantity(cart.id),
-    ]);
-
-    return { itemsCount, totalQuantity };
   }
 }

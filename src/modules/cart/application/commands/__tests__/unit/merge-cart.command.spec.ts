@@ -19,7 +19,7 @@ describe('MergeCartCommand regression', () => {
         isActive: true,
         product: { status: ProductStatusEnum.ACTIVE },
       }),
-      getInventoryByVariantIdLocked: jest.fn().mockResolvedValue(null),
+      getInventoryByVariantId: jest.fn().mockResolvedValue(null),
       getCartItem: jest
         .fn()
         .mockResolvedValueOnce(undefined)
@@ -60,6 +60,11 @@ describe('MergeCartCommand regression', () => {
       { variantId: 'third', reason: 'Quantity cannot exceed 999' },
     ]);
     expect(tx.transaction).toHaveBeenCalledTimes(3);
+    expect(repository.getInventoryByVariantId).toHaveBeenNthCalledWith(
+      1,
+      'first',
+      first,
+    );
     expect(commands.createCartItem).toHaveBeenNthCalledWith(
       2,
       { cartId: 'cart', variantId: 'second', quantity: 2 },

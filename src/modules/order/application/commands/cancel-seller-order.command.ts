@@ -2,10 +2,8 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { OrderStatusEnum } from '@/_db/drizzle/enum/order-status.enum';
-import {
-  NotificationEventNames,
-  OrderStatusChangedEvent,
-} from '@/libs/modules/events/events';
+import { OrderStatusChangedEvent } from '@/libs/modules/events/events';
+import { emitOrderStatusChanged } from '../utils/emit-order-status-changed';
 import type { TAuthorizedShop } from '@/libs/types';
 import { CatalogQueryService } from '@/modules/catalog/application/queries';
 import { InventoryCommandService } from '@/modules/inventory/application/commands/inventory.command';
@@ -137,8 +135,8 @@ export class CancelSellerOrderCommand {
     });
 
     if (emitPayload) {
-      this.eventEmitter.emit(
-        NotificationEventNames.ORDER_STATUS_CHANGED,
+      emitOrderStatusChanged(
+        this.eventEmitter,
         new OrderStatusChangedEvent(emitPayload),
       );
     }

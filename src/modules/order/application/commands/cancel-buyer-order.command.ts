@@ -6,10 +6,8 @@ import {
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { OrderStatusEnum } from '@/_db/drizzle/enum/order-status.enum';
-import {
-  NotificationEventNames,
-  OrderStatusChangedEvent,
-} from '@/libs/modules/events/events';
+import { OrderStatusChangedEvent } from '@/libs/modules/events/events';
+import { emitOrderStatusChanged } from '../utils/emit-order-status-changed';
 import { InventoryCommandService } from '@/modules/inventory/application/commands/inventory.command';
 import { OrderDomainError } from '../../domain/order.errors';
 import { OrderPaymentService } from '@/modules/payment/application/order-payment.service';
@@ -101,8 +99,8 @@ export class CancelBuyerOrderCommand {
     });
 
     if (emitPayload) {
-      this.eventEmitter.emit(
-        NotificationEventNames.ORDER_STATUS_CHANGED,
+      emitOrderStatusChanged(
+        this.eventEmitter,
         new OrderStatusChangedEvent({
           orderId: emitPayload.orderId,
           orderNumber: emitPayload.orderNumber,

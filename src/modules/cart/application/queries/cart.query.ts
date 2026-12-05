@@ -54,6 +54,10 @@ export class CartQueryService {
     return this.cartRepository.getCartItemsByCartId(cartId, transaction);
   }
 
+  getCountForOwner(owner: { userId: string } | { guestToken: string }) {
+    return this.cartRepository.getCountForOwner(owner);
+  }
+
   getCartItemsCount(cartId: string) {
     return this.cartRepository.getCartItemsCount(cartId);
   }

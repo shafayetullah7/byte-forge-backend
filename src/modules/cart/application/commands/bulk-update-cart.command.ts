@@ -98,9 +98,9 @@ export class BulkUpdateCartCommand {
               }
 
               const inventory =
-                (await this.cartRepository.getInventoryByVariantIdLocked(
+                (await this.cartRepository.getInventoryByVariantId(
                   cartItem.variantId,
-                  itemLockTx,
+                  itemTx,
                 )) ?? null;
 
               try {

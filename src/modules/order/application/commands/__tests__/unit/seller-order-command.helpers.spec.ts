@@ -34,4 +34,17 @@ describe('assertSellerSubscriptionAllowsFulfillment', () => {
       errorCode: ErrorCode.SUBSCRIPTION_REQUIRED,
     } satisfies Partial<CustomException>);
   });
+
+  it('checks entitlement using the active mutation transaction', async () => {
+    const execute = jest.fn().mockResolvedValue({ active: true });
+    const tx = {} as never;
+    await assertSellerSubscriptionAllowsFulfillment(
+      { execute } as never,
+      shopId,
+      lang,
+      {} as never,
+      tx,
+    );
+    expect(execute).toHaveBeenCalledWith(shopId, expect.any(Date), tx);
+  });
 });

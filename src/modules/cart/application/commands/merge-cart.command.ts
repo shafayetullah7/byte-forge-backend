@@ -61,9 +61,9 @@ export class MergeCartCommand {
               }
 
               const inventory =
-                (await this.cartRepository.getInventoryByVariantIdLocked(
+                (await this.cartRepository.getInventoryByVariantId(
                   guestItem.variantId,
-                  itemLockTx,
+                  itemTx,
                 )) ?? null;
 
               const existingItem = await this.cartRepository.getCartItem(

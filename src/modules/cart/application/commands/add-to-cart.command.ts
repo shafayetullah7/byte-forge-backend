@@ -43,9 +43,9 @@ export class AddToCartCommand {
         assertVariantAvailableForPurchase(variant);
 
         const inventory =
-          (await this.cartRepository.getInventoryByVariantIdLocked(
+          (await this.cartRepository.getInventoryByVariantId(
             params.variantId,
-            lockTx,
+            tx,
           )) ?? null;
 
         assertSufficientStock(inventory, params.quantity);

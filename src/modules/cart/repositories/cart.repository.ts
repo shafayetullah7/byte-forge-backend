@@ -1,4 +1,4 @@
-import { eq, and, count, inArray, sum } from 'drizzle-orm';
+import { eq, and, count, inArray, isNull, sum } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import {
   cartsTable,
@@ -192,6 +192,34 @@ export class CartRepository {
     return Number(total);
   }
 
+  async getCountForOwner(
+    owner: { userId: string } | { guestToken: string },
+  ): Promise<{ itemsCount: number; totalQuantity: number }> {
+    const condition =
+      'userId' in owner
+        ? eq(cartsTable.userId, owner.userId)
+        : and(
+            eq(cartsTable.guestToken, owner.guestToken),
+            isNull(cartsTable.userId),
+          );
+    const selectedCart = this.db.client
+      .select({ id: cartsTable.id })
+      .from(cartsTable)
+      .where(condition)
+      .limit(1);
+    const [result] = await this.db.client
+      .select({
+        itemsCount: count(),
+        totalQuantity: sum(cartItemsTable.quantity),
+      })
+      .from(cartItemsTable)
+      .where(inArray(cartItemsTable.cartId, selectedCart));
+    return {
+      itemsCount: Number(result?.itemsCount ?? 0),
+      totalQuantity: Number(result?.totalQuantity ?? 0),
+    };
+  }
+
   async getCartTotalQuantity(cartId: string): Promise<number> {
     const result = await this.db.client
       .select({ total: sum(cartItemsTable.quantity) })
@@ -278,8 +306,10 @@ export class CartRepository {
 
   async getInventoryByVariantId(
     variantId: string,
+    tx?: DrizzleTx,
   ): Promise<TInventory | undefined> {
-    const [inventory] = await this.db.client
+    const [inventory] = await this.db
+      .getExecutor(tx)
       .select()
       .from(inventoryTable)
       .where(eq(inventoryTable.variantId, variantId))
