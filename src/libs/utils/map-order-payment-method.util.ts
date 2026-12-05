@@ -1,11 +1,10 @@
-import type { TMedia } from '@/_db/drizzle/schema/media/media.schema';
 import type { TPaymentMethod } from '@/_db/drizzle/enum/payment-method.enum';
 
 export type PaymentMethodCatalogInput =
   | {
       key: string;
       displayName: string;
-      logo?: TMedia | null;
+      logo?: { url: string } | null;
     }
   | null
   | undefined;
