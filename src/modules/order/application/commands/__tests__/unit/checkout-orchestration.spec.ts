@@ -93,6 +93,7 @@ describe('checkout orchestration regression', () => {
         displayName: 'Cash on delivery',
       }),
     };
+    const orderPayments = { createPending: jest.fn() };
     const command = new PlaceOrderCommand(
       integration as never,
       address as never,
@@ -110,7 +111,7 @@ describe('checkout orchestration regression', () => {
         ),
       } as never,
       {} as never,
-      { createPending: jest.fn() } as never,
+      orderPayments as never,
     );
     const preview = new CalculatePriceBreakdownQuery(
       integration as never,
@@ -129,6 +130,7 @@ describe('checkout orchestration regression', () => {
       events,
       committed,
       payment,
+      orderPayments,
       address,
     };
   }
@@ -155,6 +157,20 @@ describe('checkout orchestration regression', () => {
       s.tx,
     );
     expect(s.inventory.reserveForOrder).toHaveBeenCalledTimes(2);
+    expect(s.orderPayments.createPending).toHaveBeenNthCalledWith(
+      1,
+      'order-a',
+      '1.59',
+      PaymentMethodEnum.COD,
+      s.tx,
+    );
+    expect(s.orderPayments.createPending).toHaveBeenNthCalledWith(
+      2,
+      'order-b',
+      '2.61',
+      PaymentMethodEnum.COD,
+      s.tx,
+    );
     expect(s.integration.removeOrderedItems).toHaveBeenCalledWith(
       s.params.itemIds,
       { tx: s.tx },
@@ -189,6 +205,7 @@ describe('checkout orchestration regression', () => {
     expect(s.payment.resolveActivePaymentMethod).not.toHaveBeenCalled();
     expect(s.address.findById).not.toHaveBeenCalled();
     expect(s.repository.createOrderGroup).not.toHaveBeenCalled();
+    expect(s.orderPayments.createPending).not.toHaveBeenCalled();
     expect(s.inventory.reserveForOrder).not.toHaveBeenCalled();
     expect(s.integration.removeOrderedItems).not.toHaveBeenCalled();
     expect(s.events.emit).not.toHaveBeenCalled();

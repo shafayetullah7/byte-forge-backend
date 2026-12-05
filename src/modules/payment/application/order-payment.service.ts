@@ -74,6 +74,26 @@ export class OrderPaymentService {
     const unpaid =
       previous === PaymentStatusEnum.PENDING ||
       previous === PaymentStatusEnum.PROCESSING;
+    if (
+      action === 'cancel' &&
+      (previous === PaymentStatusEnum.COMPLETED ||
+        previous === PaymentStatusEnum.PARTIALLY_REFUNDED ||
+        (method !== PaymentMethodEnum.COD &&
+          previous === PaymentStatusEnum.PROCESSING))
+    ) {
+      throw new ConflictException(
+        'Payment must be resolved before cancellation',
+      );
+    }
+    if (
+      action === 'complete' &&
+      previous !== PaymentStatusEnum.COMPLETED &&
+      !(method === PaymentMethodEnum.COD && unpaid)
+    ) {
+      throw new ConflictException(
+        'Payment must be collected before completion',
+      );
+    }
     const next =
       action === 'cancel' && unpaid
         ? PaymentStatusEnum.FAILED
