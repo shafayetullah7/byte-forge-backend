@@ -9,3 +9,7 @@ TypeScript 7 is the current target, but the JS compiler API remains required by 
 Lint now includes the actual tests/ directory, uses a non-mutating default command, and exposes lint:fix separately. Preserve current architecture warning policy until Phase 8. Keep all existing test cases.
 
 Checkpoints: resolve and review dependency candidate, fix compiler resolution/rootDir issues while retaining CommonJS and decorator metadata, verify new ESLint rules, tighten existing compiler flags independently, validate unit/HTTP tests, build and container compatibility, then consolidate. No runtime package upgrades in this first group.
+
+## Candidate applied
+
+CI run 47497736951 resolved the latest tooling versions, with TypeScript 6.0.3 as the compatibility checkpoint. Its initial installation stopped at the native @parcel/watcher 2.6.0 build script. Approve this reviewed version explicitly. The generated version-specific release-age exceptions are confined to SWC 1.16.30 and its matching platform binaries; review before consolidation. Application dependency declarations are unchanged. The generated manifest and lockfile were verified against CI-produced Git blob hashes. Compiler configuration preserves CommonJS output and dist/main.js, removes deprecated baseUrl, and uses supported TS6 bundler resolution; runtime alias and Nest/Jest compatibility require testing.

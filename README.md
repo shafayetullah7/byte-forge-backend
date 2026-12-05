@@ -21,8 +21,8 @@ Docker development uses the host UID/GID (default 1000:1000); export APP_UID and
 ## Checks
 
 ```bash
-pnpm exec eslint "{src,apps,libs,test}/**/*.ts"
-pnpm exec tsc --noEmit
+pnpm lint
+pnpm typecheck
 pnpm test --runInBand
 pnpm build
 ```
