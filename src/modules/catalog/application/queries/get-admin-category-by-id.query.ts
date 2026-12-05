@@ -12,7 +12,10 @@ export class GetAdminCategoryByIdQuery {
   ) {}
 
   async execute(id: string, lang: string, tx?: DrizzleTx) {
-    const category = await this.categoryRepository.findOne(id, tx ? { tx } : undefined);
+    const category = await this.categoryRepository.findOne(
+      id,
+      tx ? { tx } : undefined,
+    );
     if (!category) throw new NotFoundException(`Category ${id} not found.`);
 
     const parentId = await this.categoryAdminRepository.getImmediateParentId(
@@ -30,11 +33,13 @@ export class GetAdminCategoryByIdQuery {
 
     const translations = await this.categoryAdminRepository.listTranslations(
       category.id,
+      tx,
     );
     const translation = resolveTranslation(translations, lang);
 
     const childrenQuery = await this.categoryAdminRepository.listChildren(
       category.id,
+      tx,
     );
     const childIds = childrenQuery.map((c) => c.id);
     const childTranslations =
