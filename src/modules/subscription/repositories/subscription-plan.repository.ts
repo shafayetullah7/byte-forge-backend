@@ -101,11 +101,7 @@ export class SubscriptionPlanRepository {
   }
 
   async retire(id: string, tx?: DrizzleTx): Promise<TSubscriptionPlan | null> {
-    return this.update(
-      id,
-      { isActiveForNew: false, isRetired: true },
-      tx,
-    );
+    return this.update(id, { isActiveForNew: false, isRetired: true }, tx);
   }
 
   async appendPreviousStripePriceId(

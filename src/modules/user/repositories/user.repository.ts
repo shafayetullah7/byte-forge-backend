@@ -11,12 +11,7 @@ import {
   or,
 } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import {
-  ordersTable,
-  userTable,
-  TNewUser,
-  TUser,
-} from '@/_db/drizzle/schema';
+import { ordersTable, userTable, TNewUser, TUser } from '@/_db/drizzle/schema';
 import { Injectable } from '@nestjs/common';
 import type { DrizzleTx } from '@/libs/db/types';
 import type { TLockTransaction } from '@/libs/db/types';
