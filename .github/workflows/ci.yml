@@ -306,9 +306,8 @@ jobs:
           git diff --exit-code -- src/_db/drizzle/migrations
           test -z "$(git ls-files --others --exclude-standard src/_db/drizzle/migrations)"
 
-  integrations-candidate:
-    name: Stable external dependency candidate
-    if: github.ref == 'refs/heads/refactor/backend-integrations'
+  integrations-regression:
+    name: Offline integration regression
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -320,67 +319,7 @@ jobs:
           node-version-file: .nvmrc
       - run: npm install --global --allow-scripts=pnpm pnpm@12.27.0
       - run: pnpm install --frozen-lockfile
-      - name: Capture existing offline integration contracts
+      - name: Verify offline integration contracts
         run: |
           pnpm build
           node scripts/verify-integrations-runtime.mjs capture "$RUNNER_TEMP/integrations-fixture.json"
-      - name: Resolve stable remaining dependencies
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Gemini and Stripe major upgrades are separate compatibility gates.
-          runtime=(bcrypt cloudinary dotenv jose nodemailer ua-parser-js winston winston-daily-rotate-file)
-          development=(@types/bcrypt @types/nodemailer source-map-support)
-          for group in runtime development; do
-            declare -n packages="$group"
-            specs=()
-            for package in "${packages[@]}"; do
-              version="$(npm view "$package@latest" version)"
-              [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a stable version: $package@$version"; exit 1; }
-              echo "$package@$version"
-              npm view "$package@$version" peerDependencies --json
-              specs+=("$package@$version")
-            done
-            flags=(-E)
-            if [ "$group" = development ]; then flags+=(-D); fi
-            pnpm add "${flags[@]}" "${specs[@]}" --lockfile-only --no-frozen-lockfile
-            unset -n packages
-          done
-          # Keep exactly the currently locked Stripe SDK and its API version.
-          pnpm add -E stripe@22.5.0 --lockfile-only --no-frozen-lockfile
-          echo 'BEGIN_INTEGRATIONS_CANDIDATE_PATCH'
-          git diff --no-ext-diff -- package.json pnpm-lock.yaml pnpm-workspace.yaml
-          echo 'END_INTEGRATIONS_CANDIDATE_PATCH'
-      - name: Upload candidate dependency files
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: integrations-candidate
-          path: |
-            package.json
-            pnpm-lock.yaml
-            pnpm-workspace.yaml
-          retention-days: 7
-      - name: Install candidate
-        id: install
-        run: pnpm install --frozen-lockfile
-      - name: Require compatible peers
-        if: '!cancelled() && steps.install.outcome == ''success'''
-        run: pnpm peers check
-      - name: Typecheck with both compilers
-        if: '!cancelled() && steps.install.outcome == ''success'''
-        run: |
-          pnpm typecheck
-          pnpm exec tsc6 --noEmit
-      - name: Lint
-        if: '!cancelled() && steps.install.outcome == ''success'''
-        run: pnpm lint
-      - name: Unit and HTTP tests
-        if: '!cancelled() && steps.install.outcome == ''success'''
-        run: |
-          pnpm test --runInBand
-          pnpm test:e2e --runInBand
-      - name: Build and verify offline compatibility
-        if: '!cancelled() && steps.install.outcome == ''success'''
-        run: |
-          pnpm build
-          node scripts/verify-integrations-runtime.mjs verify "$RUNNER_TEMP/integrations-fixture.json"

@@ -25,7 +25,7 @@ const stripe = createStripeClient('sk_test_offline_fixture');
 // A changed default requires an explicit API compatibility decision.
 const stripeApiVersion = stripe.getApiField('version');
 assert.equal(typeof stripeApiVersion, 'string');
-assert.ok(stripeApiVersion.length > 0);
+assert.equal(stripeApiVersion, '2026-07-29.dahlia', 'Preserve the reviewed Stripe API version');
 const fixture = mode === 'capture'
   ? { bcryptHash: await bcrypt.hash(password, 4), stripeApiVersion }
   : JSON.parse(readFileSync(fixturePath, 'utf8'));
