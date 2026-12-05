@@ -51,7 +51,8 @@ export class CheckoutSessionCompletedHandler {
       );
 
     const paidAt = new Date();
-    const { periodStart, periodEnd } = getSubscriptionPeriodBounds(subscription);
+    const { periodStart, periodEnd } =
+      getSubscriptionPeriodBounds(subscription);
     const periodStartDate = stripeUnixToDate(periodStart);
     const periodEndDate = stripeUnixToDate(periodEnd);
 

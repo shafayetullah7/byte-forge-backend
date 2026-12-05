@@ -35,7 +35,9 @@ export class SellerSubscriptionController {
   ) {}
 
   @ApiAuth()
-  @ApiOperation({ summary: 'Get seller subscription status and available plans' })
+  @ApiOperation({
+    summary: 'Get seller subscription status and available plans',
+  })
   @ApiResponse({ status: 200, description: 'Subscription status retrieved' })
   @Get()
   @UseGuards(VerifiedUserAuthGuard, SellerShopGuard)
@@ -93,7 +95,9 @@ export class SellerSubscriptionController {
   }
 
   @ApiAuth()
-  @ApiOperation({ summary: 'Open Stripe billing portal for subscription management' })
+  @ApiOperation({
+    summary: 'Open Stripe billing portal for subscription management',
+  })
   @ApiResponse({ status: 200, description: 'Billing portal session created' })
   @ApiBadRequestResponse()
   @Post('billing-portal')

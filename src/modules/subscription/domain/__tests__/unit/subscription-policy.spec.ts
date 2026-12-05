@@ -17,7 +17,9 @@ describe('subscription-policy', () => {
   describe('computeStatus', () => {
     it('returns NONE when period end is missing', () => {
       expect(computeStatus(null, jan31_2026)).toBe(SubscriptionStatus.NONE);
-      expect(computeStatus(undefined, jan31_2026)).toBe(SubscriptionStatus.NONE);
+      expect(computeStatus(undefined, jan31_2026)).toBe(
+        SubscriptionStatus.NONE,
+      );
     });
 
     it('returns ACTIVE before period end', () => {
@@ -94,18 +96,16 @@ describe('subscription-policy', () => {
   describe('assertCanRedeemCoupon', () => {
     it('allows redeem when there is no active period', () => {
       expect(() => assertCanRedeemCoupon(null, jan31_2026)).not.toThrow();
-      expect(() =>
-        assertCanRedeemCoupon(feb15_2026, mar1_2026),
-      ).not.toThrow();
+      expect(() => assertCanRedeemCoupon(feb15_2026, mar1_2026)).not.toThrow();
     });
 
     it('blocks redeem while subscription is active (no stacking)', () => {
-      expect(() =>
-        assertCanRedeemCoupon(mar1_2026, feb15_2026),
-      ).toThrow(SubscriptionDomainError);
-      expect(() =>
-        assertCanRedeemCoupon(mar1_2026, feb15_2026),
-      ).toThrow(/already active until/);
+      expect(() => assertCanRedeemCoupon(mar1_2026, feb15_2026)).toThrow(
+        SubscriptionDomainError,
+      );
+      expect(() => assertCanRedeemCoupon(mar1_2026, feb15_2026)).toThrow(
+        /already active until/,
+      );
     });
   });
 

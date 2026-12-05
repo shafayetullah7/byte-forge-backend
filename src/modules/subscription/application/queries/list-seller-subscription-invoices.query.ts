@@ -26,11 +26,6 @@ export class ListSellerSubscriptionInvoicesQuery {
         limit,
       );
 
-    return paginate(
-      rows.map(toSubscriptionInvoiceSummary),
-      total,
-      page,
-      limit,
-    );
+    return paginate(rows.map(toSubscriptionInvoiceSummary), total, page, limit);
   }
 }

@@ -117,16 +117,16 @@ describe('CheckSellerSubscriptionQuery', () => {
       },
     ] as Awaited<ReturnType<ShopSubscriptionRepository['findByShopIds']>>);
 
-    const entitled = await query.filterEntitledShopIds(
-      [shopId, shopId2],
-      now,
-    );
+    const entitled = await query.filterEntitledShopIds([shopId, shopId2], now);
 
     expect(entitled).toEqual([shopId]);
   });
 
   it('shopHasActiveEntitlement builds inArray subquery filter', () => {
-    const filter = query.shopHasActiveEntitlement('shop-id-column' as never, now);
+    const filter = query.shopHasActiveEntitlement(
+      'shop-id-column' as never,
+      now,
+    );
 
     expect(filter).toBeDefined();
     expect(db.client.select).toHaveBeenCalled();

@@ -27,10 +27,7 @@ export class CheckSellerSubscriptionQuery {
    * Uses IN + subquery (not correlated EXISTS) so Drizzle relational queries that
    * alias the shops table as "shopTable" still generate valid SQL.
    */
-  shopHasActiveEntitlement(
-    shopIdColumn: SQLWrapper,
-    now: Date = new Date(),
-  ) {
+  shopHasActiveEntitlement(shopIdColumn: SQLWrapper, now: Date = new Date()) {
     return inArray(
       shopIdColumn,
       this.db.client
@@ -59,11 +56,15 @@ export class CheckSellerSubscriptionQuery {
       return result;
     }
 
-    const rows = await this.shopSubscriptionRepository.findByShopIds(uniqueShopIds);
+    const rows =
+      await this.shopSubscriptionRepository.findByShopIds(uniqueShopIds);
     const rowByShopId = new Map(rows.map((row) => [row.shopId, row]));
 
     for (const shopId of uniqueShopIds) {
-      result.set(shopId, this.toEntitlement(rowByShopId.get(shopId) ?? null, now));
+      result.set(
+        shopId,
+        this.toEntitlement(rowByShopId.get(shopId) ?? null, now),
+      );
     }
 
     return result;
@@ -74,7 +75,9 @@ export class CheckSellerSubscriptionQuery {
     now: Date = new Date(),
   ): Promise<string[]> {
     const entitlements = await this.executeMany(shopIds, now);
-    return shopIds.filter((shopId) => entitlements.get(shopId)?.active === true);
+    return shopIds.filter(
+      (shopId) => entitlements.get(shopId)?.active === true,
+    );
   }
 
   private toEntitlement(

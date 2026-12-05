@@ -18,7 +18,11 @@ describe('stripe-webhook.util', () => {
         id: 'sub_123',
         customer: 'cus_123',
         cancel_at_period_end: true,
-        metadata: { domain: 'subscription', shopId: 'shop-1', planId: 'plan-1' },
+        metadata: {
+          domain: 'subscription',
+          shopId: 'shop-1',
+          planId: 'plan-1',
+        },
         items: {
           data: [
             {

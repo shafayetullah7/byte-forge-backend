@@ -2,6 +2,8 @@ export type SellerBillingPortalResponse = {
   url: string;
 };
 
-export function toSellerBillingPortalResponse(url: string): SellerBillingPortalResponse {
+export function toSellerBillingPortalResponse(
+  url: string,
+): SellerBillingPortalResponse {
   return { url };
 }

@@ -9,12 +9,13 @@ const intervalSchema = z.enum([
 
 const priceBdtSchema = z
   .union([
-    z.string().trim().regex(/^\d+(\.\d{1,2})?$/),
+    z
+      .string()
+      .trim()
+      .regex(/^\d+(\.\d{1,2})?$/),
     z.number().nonnegative(),
   ])
-  .transform((value) =>
-    typeof value === 'number' ? value.toFixed(2) : value,
-  );
+  .transform((value) => (typeof value === 'number' ? value.toFixed(2) : value));
 
 const createSubscriptionPlanSchema = z.object({
   name: z.string().trim().min(1).max(255),

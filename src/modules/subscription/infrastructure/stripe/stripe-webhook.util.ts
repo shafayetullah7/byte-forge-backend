@@ -37,7 +37,9 @@ export function resolveStripeId(
   return typeof value === 'string' ? value : (value.id ?? null);
 }
 
-export function getSubscriptionPeriodBounds(subscription: Stripe.Subscription): {
+export function getSubscriptionPeriodBounds(
+  subscription: Stripe.Subscription,
+): {
   periodStart: number;
   periodEnd: number;
 } {

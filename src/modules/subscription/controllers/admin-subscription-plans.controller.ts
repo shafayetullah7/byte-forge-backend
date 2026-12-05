@@ -103,7 +103,10 @@ export class AdminSubscriptionPlansController {
   }
 
   @ApiOperation({ summary: 'Sync subscription plan to Stripe Product/Price' })
-  @ApiResponse({ status: 200, description: 'Subscription plan synced to Stripe' })
+  @ApiResponse({
+    status: 200,
+    description: 'Subscription plan synced to Stripe',
+  })
   @ApiBadRequestResponse()
   @ApiNotFoundResponse('Subscription plan')
   @Post(':id/sync-stripe')

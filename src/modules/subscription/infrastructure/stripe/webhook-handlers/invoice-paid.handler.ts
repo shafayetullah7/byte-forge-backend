@@ -60,7 +60,8 @@ export class InvoicePaidHandler {
     const paidAt = invoice.status_transitions?.paid_at
       ? stripeUnixToDate(invoice.status_transitions.paid_at)
       : new Date();
-    const { periodStart, periodEnd } = getSubscriptionPeriodBounds(subscription);
+    const { periodStart, periodEnd } =
+      getSubscriptionPeriodBounds(subscription);
 
     await this.subscriptionInvoiceRepository.create(
       {
