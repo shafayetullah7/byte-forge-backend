@@ -10,6 +10,7 @@ describe('BulkImportTagGroupsCommand', () => {
   let tagGroupRepository: jest.Mocked<
     Pick<
       TagGroupRepository,
+      | 'lockTaxonomy'
       | 'findBySlug'
       | 'create'
       | 'createTranslations'
@@ -37,6 +38,7 @@ describe('BulkImportTagGroupsCommand', () => {
       ),
     };
     tagGroupRepository = {
+      lockTaxonomy: jest.fn().mockResolvedValue(undefined),
       findBySlug: jest.fn(),
       create: jest.fn(),
       createTranslations: jest.fn(),
@@ -123,6 +125,10 @@ describe('BulkImportTagGroupsCommand', () => {
     expect(result.success).toBe(true);
     expect(tagGroupRepository.create).toHaveBeenCalled();
     expect(tagRepository.createMany).toHaveBeenCalled();
+    expect(tagGroupRepository.lockTaxonomy).toHaveBeenCalledTimes(1);
+    expect(
+      tagGroupRepository.lockTaxonomy.mock.invocationCallOrder[0],
+    ).toBeLessThan(tagRepository.findBySlugs.mock.invocationCallOrder[0]);
     expect(tagGroupRepository.incrementTagCount).toHaveBeenCalledWith(
       groupId,
       1,
@@ -145,15 +151,24 @@ describe('BulkImportTagGroupsCommand', () => {
       groups: [
         {
           slug: 'light-requirement',
-          translations: { en: { name: 'Light requirement' } },
+          translations: {
+            en: { name: 'Light requirement' },
+            bn: { name: 'Light requirement BN' },
+          },
           tags: [
             {
               slug: 'low-light',
-              translations: { en: { name: 'Low light' } },
+              translations: {
+                en: { name: 'Low light' },
+                bn: { name: 'Low light BN' },
+              },
             },
             {
               slug: 'high-light',
-              translations: { en: { name: 'High light' } },
+              translations: {
+                en: { name: 'High light' },
+                bn: { name: 'High light BN' },
+              },
             },
           ],
         },
@@ -170,9 +185,21 @@ describe('BulkImportTagGroupsCommand', () => {
           description: undefined,
         },
         {
+          tagId: 'tag-high',
+          locale: 'bn',
+          name: 'High light BN',
+          description: undefined,
+        },
+        {
           tagId: 'tag-low',
           locale: 'en',
           name: 'Low light',
+          description: undefined,
+        },
+        {
+          tagId: 'tag-low',
+          locale: 'bn',
+          name: 'Low light BN',
           description: undefined,
         },
       ],
@@ -352,6 +379,6 @@ describe('BulkImportTagGroupsCommand', () => {
     expect(result.success).toBe(false);
     expect(result.summary.errors).toBe(1);
     expect(tagRepository.update).not.toHaveBeenCalled();
-    expect(db.transaction).not.toHaveBeenCalled();
+    expect(db.transaction).toHaveBeenCalledTimes(1);
   });
 });

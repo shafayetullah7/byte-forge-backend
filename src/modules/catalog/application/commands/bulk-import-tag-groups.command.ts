@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
+import type { DrizzleTx } from '@/libs/db/types';
 import type { TNewTagTranslation } from '@/_db/drizzle/schema/taxonomy';
 import type { BulkImportTagGroupsDto } from '../../controllers/dto/bulk-import-tag-groups.dto';
 import { TagGroupRepository } from '../../repositories/tag-group.repository';
@@ -22,6 +23,29 @@ export class BulkImportTagGroupsCommand {
   async execute(
     dto: BulkImportTagGroupsDto,
   ): Promise<BulkImportTagGroupsResult> {
+    if (dto.options?.dryRun) {
+      return this.importTagGroups(dto);
+    }
+
+    try {
+      return await this.db.transaction(async (tx) => {
+        await this.tagGroupRepository.lockTaxonomy(tx);
+        return this.importTagGroups(dto, tx);
+      });
+    } catch (error: unknown) {
+      if ((error as { code?: string })?.code === '23505') {
+        throw new BadRequestException(
+          'A slug conflict occurred during import. No changes were saved.',
+        );
+      }
+      throw error;
+    }
+  }
+
+  private async importTagGroups(
+    dto: BulkImportTagGroupsDto,
+    tx?: DrizzleTx,
+  ): Promise<BulkImportTagGroupsResult> {
     const options = {
       dryRun: dto.options?.dryRun ?? false,
       onDuplicate: dto.options?.onDuplicate ?? 'skip',
@@ -36,7 +60,10 @@ export class BulkImportTagGroupsCommand {
     const allTagSlugs = groups.flatMap((group) =>
       group.tags.map((tag) => tag.slug),
     );
-    const existingTags = await this.tagRepository.findBySlugs(allTagSlugs);
+    const existingTags = await this.tagRepository.findBySlugs(
+      allTagSlugs,
+      tx ? { tx } : undefined,
+    );
     const existingTagBySlug = new Map(
       existingTags.map((tag) => [tag.slug, tag]),
     );
@@ -46,7 +73,10 @@ export class BulkImportTagGroupsCommand {
     const existingGroups = await Promise.all(
       [...groupSlugSet].map(async (slug) => ({
         slug,
-        row: await this.tagGroupRepository.findBySlug(slug),
+        row: await this.tagGroupRepository.findBySlug(
+          slug,
+          tx ? { tx } : undefined,
+        ),
       })),
     );
     const existingGroupBySlug = new Map(
@@ -202,195 +232,188 @@ export class BulkImportTagGroupsCommand {
       return this.buildResult(true, true, results);
     }
 
-    try {
-      await this.db.transaction(async (tx) => {
-        for (let groupIndex = 0; groupIndex < groups.length; groupIndex++) {
-          const group = groups[groupIndex];
-          const groupRef = `groups[${groupIndex}]`;
-          let groupId = existingGroupBySlug.get(group.slug)?.id;
+    if (!tx) {
+      throw new Error('Tag import requires a transaction');
+    }
 
-          if (!groupId) {
-            const createdGroup = await this.tagGroupRepository.create(
-              {
-                slug: group.slug,
-                isActive: group.isActive ?? true,
-              },
-              tx,
-            );
-            groupId = createdGroup.id;
+    for (let groupIndex = 0; groupIndex < groups.length; groupIndex++) {
+      const group = groups[groupIndex];
+      const groupRef = `groups[${groupIndex}]`;
+      let groupId = existingGroupBySlug.get(group.slug)?.id;
 
-            await this.tagGroupRepository.createTranslations(
-              groupId,
-              group.translations!.map((translation) => ({
-                locale: translation.locale,
-                name: translation.name,
-                description: translation.description ?? undefined,
-              })),
-              tx,
-            );
+      if (!groupId) {
+        const createdGroup = await this.tagGroupRepository.create(
+          {
+            slug: group.slug,
+            isActive: group.isActive ?? true,
+          },
+          tx,
+        );
+        groupId = createdGroup.id;
 
-            results.push({
-              ref: groupRef,
-              entity: 'tag_group',
-              slug: group.slug,
-              status: 'created',
-              id: groupId,
-            });
-          } else if (options.onDuplicate === 'upsert') {
-            const groupUpdatePayload: { isActive?: boolean } = {};
-            if (group.isActive !== undefined) {
-              groupUpdatePayload.isActive = group.isActive;
-            }
-            if (Object.keys(groupUpdatePayload).length > 0) {
-              await this.tagGroupRepository.update(
-                groupId,
-                groupUpdatePayload,
-                tx,
-              );
-            }
-            if (group.translations?.length) {
-              await this.tagGroupRepository.upsertTranslations(
-                groupId,
-                group.translations.map((translation) => ({
-                  locale: translation.locale,
-                  name: translation.name,
-                  description: translation.description ?? undefined,
-                })),
-                tx,
-              );
-            }
+        await this.tagGroupRepository.createTranslations(
+          groupId,
+          group.translations!.map((translation) => ({
+            locale: translation.locale,
+            name: translation.name,
+            description: translation.description ?? undefined,
+          })),
+          tx,
+        );
 
-            const groupResult = results.find(
-              (row) => row.ref === groupRef && row.entity === 'tag_group',
-            );
-            if (groupResult) {
-              delete groupResult.message;
-            }
-          } else if (
-            !results.some(
-              (row) =>
-                row.ref === groupRef &&
-                row.entity === 'tag_group' &&
-                row.status === 'skipped',
-            )
-          ) {
-            results.push({
-              ref: groupRef,
-              entity: 'tag_group',
-              slug: group.slug,
-              status: 'skipped',
-              id: groupId,
-              message: 'Group already exists',
-            });
-          }
-
-          const tagsToCreate = group.tags.filter(
-            (tag) => !existingTagSlugs.has(tag.slug),
-          );
-          const tagsToUpdate = group.tags.filter((tag) =>
-            existingTagSlugs.has(tag.slug),
-          );
-
-          for (const tag of tagsToUpdate) {
-            if (options.onDuplicate !== 'upsert') continue;
-
-            const existingTag = existingTagBySlug.get(tag.slug)!;
-            const tagUpdatePayload: { isActive?: boolean } = {};
-            if (tag.isActive !== undefined) {
-              tagUpdatePayload.isActive = tag.isActive;
-            }
-            if (Object.keys(tagUpdatePayload).length > 0) {
-              await this.tagRepository.update(
-                existingTag.id,
-                tagUpdatePayload,
-                tx,
-              );
-            }
-            await this.tagRepository.upsertTranslations(
-              existingTag.id,
-              tag.translations.map((translation) => ({
-                locale: translation.locale,
-                name: translation.name,
-                description: translation.description ?? undefined,
-              })),
-              tx,
-            );
-
-            const tagIndex = group.tags.findIndex(
-              (groupTag) => groupTag.slug === tag.slug,
-            );
-            const tagResult = results.find(
-              (row) => row.ref === `${groupRef}.tags[${tagIndex}]`,
-            );
-            if (tagResult) {
-              delete tagResult.message;
-            }
-          }
-
-          if (tagsToCreate.length === 0) {
-            continue;
-          }
-
-          const insertedTags = await this.tagRepository.createMany(
-            tagsToCreate.map((tag) => ({
-              groupId,
-              slug: tag.slug,
-              isActive: tag.isActive ?? true,
-            })),
-            tx,
-          );
-
-          const tagTranslationsData: TNewTagTranslation[] = [];
-          const tagsBySlug = new Map(
-            tagsToCreate.map((tag) => [tag.slug, tag]),
-          );
-          for (const insertedTag of insertedTags) {
-            const tagDto = tagsBySlug.get(insertedTag.slug);
-            if (!tagDto) {
-              throw new Error('Unexpected tag returned from insert');
-            }
-            for (const translation of tagDto.translations) {
-              tagTranslationsData.push({
-                tagId: insertedTag.id,
-                locale: translation.locale,
-                name: translation.name,
-                description: translation.description ?? undefined,
-              });
-            }
-
-            const tagIndex = group.tags.findIndex(
-              (tag) => tag.slug === tagDto.slug,
-            );
-            results.push({
-              ref: `${groupRef}.tags[${tagIndex}]`,
-              entity: 'tag',
-              slug: tagDto.slug,
-              status: 'created',
-              id: insertedTag.id,
-            });
-          }
-
-          if (tagTranslationsData.length > 0) {
-            await this.tagRepository.createManyTranslations(
-              tagTranslationsData,
-              tx,
-            );
-          }
-
-          await this.tagGroupRepository.incrementTagCount(
+        results.push({
+          ref: groupRef,
+          entity: 'tag_group',
+          slug: group.slug,
+          status: 'created',
+          id: groupId,
+        });
+      } else if (options.onDuplicate === 'upsert') {
+        const groupUpdatePayload: { isActive?: boolean } = {};
+        if (group.isActive !== undefined) {
+          groupUpdatePayload.isActive = group.isActive;
+        }
+        if (Object.keys(groupUpdatePayload).length > 0) {
+          await this.tagGroupRepository.update(
             groupId,
-            insertedTags.length,
+            groupUpdatePayload,
             tx,
           );
         }
-      });
-    } catch (error: unknown) {
-      if ((error as { code?: string }).code === '23505') {
-        throw new BadRequestException(
-          'A slug conflict occurred during import. No changes were saved.',
+        if (group.translations?.length) {
+          await this.tagGroupRepository.upsertTranslations(
+            groupId,
+            group.translations.map((translation) => ({
+              locale: translation.locale,
+              name: translation.name,
+              description: translation.description ?? undefined,
+            })),
+            tx,
+          );
+        }
+
+        const groupResult = results.find(
+          (row) => row.ref === groupRef && row.entity === 'tag_group',
+        );
+        if (groupResult) {
+          delete groupResult.message;
+        }
+      } else if (
+        !results.some(
+          (row) =>
+            row.ref === groupRef &&
+            row.entity === 'tag_group' &&
+            row.status === 'skipped',
+        )
+      ) {
+        results.push({
+          ref: groupRef,
+          entity: 'tag_group',
+          slug: group.slug,
+          status: 'skipped',
+          id: groupId,
+          message: 'Group already exists',
+        });
+      }
+
+      const tagsToCreate = group.tags.filter(
+        (tag) => !existingTagSlugs.has(tag.slug),
+      );
+      const tagsToUpdate = group.tags.filter((tag) =>
+        existingTagSlugs.has(tag.slug),
+      );
+
+      for (const tag of tagsToUpdate) {
+        if (options.onDuplicate !== 'upsert') continue;
+
+        const existingTag = existingTagBySlug.get(tag.slug)!;
+        const tagUpdatePayload: { isActive?: boolean } = {};
+        if (tag.isActive !== undefined) {
+          tagUpdatePayload.isActive = tag.isActive;
+        }
+        if (Object.keys(tagUpdatePayload).length > 0) {
+          await this.tagRepository.update(
+            existingTag.id,
+            tagUpdatePayload,
+            tx,
+          );
+        }
+        await this.tagRepository.upsertTranslations(
+          existingTag.id,
+          tag.translations.map((translation) => ({
+            locale: translation.locale,
+            name: translation.name,
+            description: translation.description ?? undefined,
+          })),
+          tx,
+        );
+
+        const tagIndex = group.tags.findIndex(
+          (groupTag) => groupTag.slug === tag.slug,
+        );
+        const tagResult = results.find(
+          (row) => row.ref === `${groupRef}.tags[${tagIndex}]`,
+        );
+        if (tagResult) {
+          delete tagResult.message;
+        }
+      }
+
+      if (tagsToCreate.length === 0) {
+        continue;
+      }
+
+      const insertedTags = await this.tagRepository.createMany(
+        tagsToCreate.map((tag) => ({
+          groupId,
+          slug: tag.slug,
+          isActive: tag.isActive ?? true,
+        })),
+        tx,
+      );
+
+      const tagTranslationsData: TNewTagTranslation[] = [];
+      const tagsBySlug = new Map(
+        tagsToCreate.map((tag) => [tag.slug, tag]),
+      );
+      for (const insertedTag of insertedTags) {
+        const tagDto = tagsBySlug.get(insertedTag.slug);
+        if (!tagDto) {
+          throw new Error('Unexpected tag returned from insert');
+        }
+        for (const translation of tagDto.translations) {
+          tagTranslationsData.push({
+            tagId: insertedTag.id,
+            locale: translation.locale,
+            name: translation.name,
+            description: translation.description ?? undefined,
+          });
+        }
+
+        const tagIndex = group.tags.findIndex(
+          (tag) => tag.slug === tagDto.slug,
+        );
+        results.push({
+          ref: `${groupRef}.tags[${tagIndex}]`,
+          entity: 'tag',
+          slug: tagDto.slug,
+          status: 'created',
+          id: insertedTag.id,
+        });
+      }
+
+      if (tagTranslationsData.length > 0) {
+        await this.tagRepository.createManyTranslations(
+          tagTranslationsData,
+          tx,
         );
       }
-      throw error;
+
+      await this.tagGroupRepository.incrementTagCount(
+        groupId,
+        insertedTags.length,
+        tx,
+      );
     }
 
     return this.buildResult(false, true, results);

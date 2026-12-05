@@ -14,28 +14,33 @@ export class CreateTagGroupCommand {
   ) {}
 
   async execute(createTagGroupDto: CreateTagGroupDto) {
-    const existingGroup = await this.tagGroupRepository.findBySlug(
-      createTagGroupDto.slug,
-    );
-    if (existingGroup) {
-      throw new BadRequestException(
-        `Tag Group with slug '${createTagGroupDto.slug}' already exists.`,
-      );
-    }
-
-    if (createTagGroupDto.tags && createTagGroupDto.tags.length > 0) {
-      const tagSlugs = createTagGroupDto.tags.map((t) => t.slug);
-      const existingTags = await this.tagRepository.findBySlugs(tagSlugs);
-      if (existingTags.length > 0) {
-        const duplicateSlugs = existingTags.map((t) => t.slug).join(', ');
-        throw new BadRequestException(
-          `The following tag slugs already exist: ${duplicateSlugs}`,
-        );
-      }
-    }
-
     try {
       return await this.db.transaction(async (tx) => {
+        await this.tagGroupRepository.lockTaxonomy(tx);
+
+        const existingGroup = await this.tagGroupRepository.findBySlug(
+          createTagGroupDto.slug,
+          { tx },
+        );
+        if (existingGroup) {
+          throw new BadRequestException(
+            `Tag Group with slug '${createTagGroupDto.slug}' already exists.`,
+          );
+        }
+
+        if (createTagGroupDto.tags && createTagGroupDto.tags.length > 0) {
+          const tagSlugs = createTagGroupDto.tags.map((t) => t.slug);
+          const existingTags = await this.tagRepository.findBySlugs(tagSlugs, {
+            tx,
+          });
+          if (existingTags.length > 0) {
+            const duplicateSlugs = existingTags.map((t) => t.slug).join(', ');
+            throw new BadRequestException(
+              `The following tag slugs already exist: ${duplicateSlugs}`,
+            );
+          }
+        }
+
         const group = await this.tagGroupRepository.create(
           {
             slug: createTagGroupDto.slug,

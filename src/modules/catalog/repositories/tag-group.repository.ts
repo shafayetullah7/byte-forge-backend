@@ -14,6 +14,10 @@ import { TagGroupQueryDto } from '../controllers/dto/tag-group-query.dto';
 export class TagGroupRepository {
   constructor(private readonly db: DrizzleService) {}
 
+  async lockTaxonomy(tx: DrizzleTx): Promise<void> {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(419071, 2)`);
+  }
+
   private buildWhere(options: TagGroupQueryDto) {
     const where: SQL[] = [];
 

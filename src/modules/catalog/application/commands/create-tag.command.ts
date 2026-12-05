@@ -13,24 +13,30 @@ export class CreateTagCommand {
   ) {}
 
   async execute(createTagDto: CreateTagDto) {
-    const group = await this.tagGroupRepository.findOne(createTagDto.groupId);
-    if (!group) {
-      throw new BadRequestException(
-        `Tag Group ${createTagDto.groupId} does not exist.`,
-      );
-    }
-
-    const existingTags = await this.tagRepository.findBySlugs([
-      createTagDto.slug,
-    ]);
-    if (existingTags.length > 0) {
-      throw new BadRequestException(
-        `Tag with slug '${createTagDto.slug}' already exists.`,
-      );
-    }
-
     try {
       return await this.db.transaction(async (tx) => {
+        await this.tagGroupRepository.lockTaxonomy(tx);
+
+        const group = await this.tagGroupRepository.findOne(
+          createTagDto.groupId,
+          { tx },
+        );
+        if (!group) {
+          throw new BadRequestException(
+            `Tag Group ${createTagDto.groupId} does not exist.`,
+          );
+        }
+
+        const existingTags = await this.tagRepository.findBySlugs(
+          [createTagDto.slug],
+          { tx },
+        );
+        if (existingTags.length > 0) {
+          throw new BadRequestException(
+            `Tag with slug '${createTagDto.slug}' already exists.`,
+          );
+        }
+
         const tag = await this.tagRepository.create(
           {
             slug: createTagDto.slug,
