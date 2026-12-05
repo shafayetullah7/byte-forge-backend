@@ -1,100 +1,46 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Byte Forge backend
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Plant and nursery marketplace API under the Aponika ecosystem. NestJS, PostgreSQL and Drizzle ORM. User identity uses Aponika Auth (OIDC); marketplace admin authentication is local.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Local development
 
-## Description
-
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
-
-## Project setup
+Use Node 22 and pnpm 10.24.0 until the runtime modernization phase. Docker Compose v2 is required for the Compose overrides.
 
 ```bash
-$ pnpm install
+pnpm install --frozen-lockfile
+cp .env.example .env.development
+# Replace the placeholders in .env.development.
+APP_UID="$(id -u)" APP_GID="$(id -g)" pnpm docker:dev
+pnpm db:migrate:docker
 ```
 
-## Compile and run the project
+The example API port is 3005; the storefront is 3000 and Aponika Auth issuer is 3010. For a host-run API, set DB_HOST=localhost and DB_PORT to the local published PostgreSQL port, then use pnpm start:dev. For Docker development, use DB_HOST=db and DB_PORT=5432. Auth must be available for OIDC flows. External integrations require your own credentials; placeholders are not operational credentials.
+
+Docker development uses the host UID/GID (default 1000:1000); export APP_UID and APP_GID for non-default identities. If an earlier root-run container created root-owned dist files, stop the development container and, from the repository root, repair only the affected generated directories, e.g. `sudo chown -R "$(id -u):$(id -g)" dist` if dist exists. Do not recursively change ownership of the entire repository or database volumes.
+
+## Checks
 
 ```bash
-# development
-$ pnpm run start
-
-# watch mode
-$ pnpm run start:dev
-
-# production mode
-$ pnpm run start:prod
+pnpm exec eslint "{src,apps,libs,test}/**/*.ts"
+pnpm exec tsc --noEmit
+pnpm test --runInBand
+pnpm build
 ```
 
-## Run tests
+Known modernization baseline failures are documented in [docs/modernization-baseline.md](docs/modernization-baseline.md). The existing end-to-end harness is not yet a verified integration test suite.
+
+## Production image (local build only)
+
+Copy .env.production.example to .env.production and replace placeholders when configuring an actual environment. A staging instance, if needed later, uses the production runtime mode with separate values, project name and database. NODE_ENV=staging is not supported.
 
 ```bash
-# unit tests
-$ pnpm run test
-
-# e2e tests
-$ pnpm run test:e2e
-
-# test coverage
-$ pnpm run test:cov
+pnpm docker:prod:build
 ```
 
-## Deployment
+The production container runs as the image's non-root node user, has no host source bind mount, and PostgreSQL has no published host port. Database access is through the Compose network. No automated deployment is configured in this branch. Do not start production services or apply production migrations as part of modernization. Contabo deployment and centralized observability are deferred.
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+## Documentation
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ pnpm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
-
-# byte-forge-backend
+- [Architecture](docs/architecture.md)
+- [API conventions](docs/api-contract-conventions.md)
+- [Modernization baseline](docs/modernization-baseline.md)

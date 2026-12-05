@@ -2,3 +2,8 @@
 services:
   app:
     volumes: !reset []
+    # Production uses the image's non-root node account, not the developer UID.
+    user: '1000:1000'
+  db:
+    # Only the application network can reach PostgreSQL in production.
+    ports: !reset []

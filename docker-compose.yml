@@ -3,6 +3,8 @@ services:
     build:
       context: .
       target: ${DOCKER_BUILD_TARGET:-development}
+    # Match the developer's host identity so bind-mounted artifacts are not root-owned.
+    user: '${APP_UID:-1000}:${APP_GID:-1000}'
     env_file: .env.${NODE_ENV} # Dynamic env file loading
     ports:
       - '${APP_EXTERNAL_PORT}:${PORT}'

@@ -7,6 +7,10 @@ on:
     branches: [main, dev]
   workflow_dispatch:
 
+concurrency:
+  group: backend-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -83,3 +87,52 @@ jobs:
           path: modernization-inventory.json
           if-no-files-found: error
           retention-days: 30
+
+  infrastructure:
+    name: Container and infrastructure checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check retired deployment and monitoring files
+        shell: bash
+        run: |
+          set -euo pipefail
+          for path in .github/workflows/cd.yml scripts/deploy.sh scripts/deploy.env.template docker-compose.observability.yml observability; do
+            test ! -e "$path"
+          done
+          if git grep -ilE 'tailscale|cloudflared|home-server|prom-client|@willsoto/nestjs-prometheus|postgres_exporter|grafana|prometheus' -- src scripts package.json pnpm-lock.yaml Dockerfile 'docker-compose*.yml' '.env*.example'; then
+            echo "Review remaining active infrastructure references"
+            exit 1
+          fi
+      - name: Validate Compose templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp .env.example .env.development
+          cp .env.production.example .env.production
+          NODE_ENV=development docker compose --env-file .env.development config --quiet
+          NODE_ENV=production DOCKER_BUILD_TARGET=production docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production config --quiet
+          git check-ignore .env.development .env.production .env.staging
+          ! git check-ignore .env.example .env.production.example
+      - name: Build development image and verify file ownership
+        shell: bash
+        run: |
+          set -euo pipefail
+          export NODE_ENV=development APP_UID="$(id -u)" APP_GID="$(id -g)"
+          docker compose --env-file .env.development build app
+          docker compose --env-file .env.development run --rm --no-deps --entrypoint sh app -ec 'test "$(id -u)" != 0; pnpm --version; touch /app/.phase1-ownership-check'
+          test "$(stat -c %u .phase1-ownership-check)" = "$APP_UID"
+          test "$(stat -c %g .phase1-ownership-check)" = "$APP_GID"
+          rm .phase1-ownership-check
+      - name: Build production image and verify runtime layout
+        shell: bash
+        run: |
+          set -euo pipefail
+          export NODE_ENV=production DOCKER_BUILD_TARGET=production
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production build app
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production run --rm --no-deps --entrypoint sh app -ec 'test "$(id -u)" != 0; test -f dist/main.js; test ! -e .env.production; pnpm --version'
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production config --format json | python3 -c 'import json,sys; db=json.load(sys.stdin)["services"]["db"]; assert not db.get("ports"), "Production database must not publish a host port"'
