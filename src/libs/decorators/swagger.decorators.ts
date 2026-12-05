@@ -1,6 +1,7 @@
 import { applyDecorators, Type } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiExtraModels,
   ApiOkResponse,
   ApiCreatedResponse,
   getSchemaPath,
@@ -18,6 +19,7 @@ export const ApiAuth = () => applyDecorators(ApiBearerAuth('JWT-auth'));
  */
 export const ApiPaginatedResponse = <T>(type: Type<T>) =>
   applyDecorators(
+    ApiExtraModels(PaginatedResponseDto, type),
     ApiOkResponse({
       schema: {
         allOf: [
