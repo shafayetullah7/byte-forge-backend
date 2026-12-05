@@ -1,0 +1,56 @@
+// Exercise the real compiled application with a disposable CI environment.
+// No migrations, authenticated DB operations or live external API calls.
+import assert from 'node:assert/strict';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+const base = 'http://127.0.0.1:' + (process.env.APP_EXTERNAL_PORT || '38005');
+const origin = 'http://localhost:3000';
+const request = (path, options = {}) =>
+  fetch(base + path, { redirect: 'manual', ...options, signal: AbortSignal.timeout(5000) });
+
+let health;
+for (let attempt = 0; attempt < 30; attempt++) {
+  try {
+    health = await request('/health', { headers: { origin } });
+    if (health.ok) break;
+  } catch {
+    // Startup may still be in progress.
+  }
+  await sleep(1000);
+}
+assert.equal(health?.status, 200, 'full application must start and serve health');
+assert.deepEqual(await health.json(), { status: 'ok' });
+assert.equal(health.headers.get('access-control-allow-origin'), origin);
+assert.equal(health.headers.get('access-control-allow-credentials'), 'true');
+
+const missing = await request('/api/v1/health');
+assert.equal(missing.status, 404);
+const unauthorized = await request('/api/v1/user/auth/oidc-check');
+assert.equal(unauthorized.status, 401);
+const unauthorizedBody = await unauthorized.json();
+assert.equal(unauthorizedBody.success, false);
+assert.equal(unauthorizedBody.statusCode, 401);
+
+const invalid = await request('/api/v1/admin/auth/login', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json', origin },
+  body: '{}',
+});
+assert.equal(invalid.status, 400);
+const invalidBody = await invalid.json();
+assert.equal(invalidBody.success, false);
+assert.equal(invalidBody.statusCode, 400);
+assert.equal(invalidBody.error?.code, 'VALIDATION_ERROR');
+assert.ok(Array.isArray(invalidBody.error?.validationErrors));
+const cookies = invalid.headers.getSetCookie();
+assert.ok(cookies.some((cookie) => cookie.startsWith('guestToken=') && /HttpOnly/i.test(cookie)));
+assert.ok(cookies.some((cookie) => cookie.startsWith('bf-xsrf-token=') && !/HttpOnly/i.test(cookie)));
+
+const swagger = await request('/swagger-json');
+assert.equal(swagger.status, 200);
+const document = await swagger.json();
+assert.ok(document.openapi);
+assert.ok(document.paths?.['/api/v1/admin/auth/login']?.post);
+assert.ok(document.paths?.['/api/v1/user/auth/oidc-check']?.get);
+
+console.log('Full application HTTP contract smoke passed: startup, health, versioning, CORS, guard, Zod error envelope, guest cookies and Swagger.');
