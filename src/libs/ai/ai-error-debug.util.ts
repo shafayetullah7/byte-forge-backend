@@ -30,13 +30,3 @@ export function formatAiErrorForLog(error: unknown): Record<string, unknown> {
   return { value: String(error) };
 }
 
-export function plantAiDebugLog(
-  _scope: string,
-  _step: string,
-  _detail?: Record<string, unknown>,
-): void {
-  // console.log(
-  //   `[PlantAi debug][${scope}] ${step}`,
-  //   detail ? JSON.stringify(detail) : '',
-  // );
-}

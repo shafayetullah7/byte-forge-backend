@@ -188,11 +188,8 @@ export class OidcAuthService {
   }
 
   /** @deprecated Use completeFederatedLogout — kept for tests building URL params. */
-  beginFederatedLogout(
-    _req: Request,
-    res: Response,
-    _returnTo?: string,
-  ): string {
+  beginFederatedLogout(req: Request, res: Response, returnTo?: string): string;
+  beginFederatedLogout(_req: Request, res: Response): string {
     this.cookieService.clearOidcSessionCookies(res);
     this.cookieService.clearOidcPkceCookies(res);
 
