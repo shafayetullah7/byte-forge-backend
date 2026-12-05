@@ -32,6 +32,8 @@ jobs:
             command: pnpm exec tsc --noEmit
           - check: Test
             command: pnpm test --runInBand
+          - check: HTTP contract smoke
+            command: pnpm test:e2e --runInBand
           - check: Build
             command: pnpm build
 

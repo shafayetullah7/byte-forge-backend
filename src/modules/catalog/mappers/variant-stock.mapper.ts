@@ -1,12 +1,9 @@
-import {
-  StockStatusEnum,
-  type TStockStatus,
-} from '@/_db/drizzle/enum/stock-status.enum';
+import { StockStatusEnum } from '@/_db/drizzle/enum/stock-status.enum';
 
 /** Whether a variant is purchasable based on catalog read projection. */
 export function isVariantInStock(
   availableQuantity: number | null | undefined,
-  stockStatus?: TStockStatus | string | null,
+  stockStatus?: string | null,
 ): boolean {
   if (stockStatus) {
     return stockStatus !== StockStatusEnum.OUT_OF_STOCK;
@@ -20,18 +17,15 @@ export function isVariantInStock(
  */
 export function mapVariantStockToApi(
   availableQuantity: number | null | undefined,
-  stockStatus?: TStockStatus | string | null,
+  stockStatus?: string | null,
 ): { inventoryCount: number; inStock: boolean } {
   const qty = availableQuantity ?? 0;
-  const status = stockStatus as TStockStatus | null | undefined;
   return {
     inventoryCount: qty,
-    inStock: isVariantInStock(qty, status),
+    inStock: isVariantInStock(qty, stockStatus),
   };
 }
 
-export function isVariantLowStock(
-  stockStatus?: TStockStatus | string | null,
-): boolean {
+export function isVariantLowStock(stockStatus?: string | null): boolean {
   return stockStatus === StockStatusEnum.LOW_STOCK;
 }

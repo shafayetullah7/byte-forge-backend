@@ -52,7 +52,7 @@ export class UserAuthController {
   @ApiResponse({ status: 200, description: 'User successfully logged out' })
   @UseGuards(UserCsrfGuard)
   @Post('logout')
-  async logout(@Res({ passthrough: true }) res: Response) {
+  logout(@Res({ passthrough: true }) res: Response) {
     const i18nContext = I18nContext.current();
     const lang = i18nContext ? i18nContext.lang : 'en';
 

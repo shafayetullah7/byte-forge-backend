@@ -200,7 +200,7 @@ export class OidcIdentityProvisionerService {
     email: string,
     tx: DrizzleTx,
   ): Promise<OidcProvisionedUser> {
-    const userName = await this.allocateUserName(email, tx);
+    const userName = await this.allocateUserName(email);
     const [firstName, ...rest] = email.split('@')[0].split(/[._+-]/);
     const lastName = rest.join('_') || 'User';
 
@@ -308,10 +308,7 @@ export class OidcIdentityProvisionerService {
     return cleaned.slice(0, 50);
   }
 
-  private async allocateUserName(
-    email: string,
-    tx?: DrizzleTx,
-  ): Promise<string> {
+  private async allocateUserName(email: string): Promise<string> {
     const base = email
       .split('@')[0]
       .toLowerCase()

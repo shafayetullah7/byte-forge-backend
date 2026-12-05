@@ -164,7 +164,7 @@ export class SellerPlantsController {
   @ApiUnauthorizedResponse()
   @Get('ai-draft/status')
   @UseGuards(VerifiedUserAuthGuard)
-  async getPlantAiDraftStatus(@I18nLang() lang: string) {
+  getPlantAiDraftStatus(@I18nLang() lang: string) {
     const status = this.getPlantAiDraftStatusQuery.execute();
     return this.responseService.success({
       message: this.i18n.t('message.success.plantAiStatusRetrieved', { lang }),

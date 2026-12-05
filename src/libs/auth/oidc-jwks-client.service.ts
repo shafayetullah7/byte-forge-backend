@@ -75,18 +75,18 @@ export class OidcJwksClientService {
     };
 
     try {
-      return await jwtVerify(token, await this.getVerifier(), options);
+      return await jwtVerify(token, this.getVerifier(), options);
     } catch (error) {
       if (this.shouldRetryAfterJwksRefresh(error)) {
         this.invalidateCache();
-        return jwtVerify(token, await this.getVerifier(), options);
+        return jwtVerify(token, this.getVerifier(), options);
       }
 
       throw error;
     }
   }
 
-  private async getVerifier(): Promise<ReturnType<typeof createRemoteJWKSet>> {
+  private getVerifier(): ReturnType<typeof createRemoteJWKSet> {
     if (this.cachedJwks && Date.now() < this.cacheExpiresAt) {
       return this.cachedJwks;
     }
