@@ -129,9 +129,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
 
     // 6. Unknown / Internal Server Error
+    const error = exception instanceof Error ? exception : undefined;
     this.logger.error(
-      `Unexpected Error: ${(exception as Error).message}`,
-      (exception as Error).stack,
+      `Unexpected Error: ${error?.message ?? 'Unknown error'}`,
+      error?.stack,
     );
     return this.responseService.error({
       statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
@@ -139,7 +140,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       message: this.i18n.t('message.error.internal', { lang }),
       details: this.isProduction()
         ? this.i18n.t('message.error.internal', { lang })
-        : (exception as Error).message,
+        : error?.message ?? 'Unknown error',
     });
   }
 
@@ -265,7 +266,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       };
 
       const code = record.code || record.originalError?.code;
-      if (code) {
+      if (typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code)) {
         return code;
       }
 
