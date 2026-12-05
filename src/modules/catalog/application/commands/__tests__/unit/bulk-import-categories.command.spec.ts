@@ -13,7 +13,7 @@ describe('BulkImportCategoriesCommand', () => {
     >
   >;
   let hierarchyRepository: jest.Mocked<
-    Pick<CategoryHierarchyRepository, 'insertNode'>
+    Pick<CategoryHierarchyRepository, 'insertNode' | 'lockHierarchy'>
   >;
   let categoryAdminRepository: jest.Mocked<
     Pick<
@@ -37,6 +37,7 @@ describe('BulkImportCategoriesCommand', () => {
     };
     hierarchyRepository = {
       insertNode: jest.fn(),
+      lockHierarchy: jest.fn().mockResolvedValue(undefined),
     };
     categoryAdminRepository = {
       getMaxAncestorDepth: jest.fn().mockResolvedValue(0),
@@ -108,6 +109,11 @@ describe('BulkImportCategoriesCommand', () => {
     expect(result.summary.categoriesCreated).toBe(2);
     expect(categoryRepository.create).toHaveBeenCalledTimes(2);
     expect(hierarchyRepository.insertNode).toHaveBeenCalledTimes(2);
+    expect(db.transaction).toHaveBeenCalledTimes(1);
+    expect(hierarchyRepository.lockHierarchy).toHaveBeenCalledTimes(1);
+    expect(
+      hierarchyRepository.lockHierarchy.mock.invocationCallOrder[0],
+    ).toBeLessThan(categoryRepository.findBySlug.mock.invocationCallOrder[0]);
   });
 
   it('skips existing category slugs when onDuplicate is skip', async () => {
@@ -251,6 +257,7 @@ describe('BulkImportCategoriesCommand', () => {
 
     expect(result.dryRun).toBe(false);
     expect(result.summary.skipped).toBe(1);
-    expect(db.transaction).not.toHaveBeenCalled();
+    expect(db.transaction).toHaveBeenCalledTimes(1);
+    expect(categoryRepository.create).not.toHaveBeenCalled();
   });
 });

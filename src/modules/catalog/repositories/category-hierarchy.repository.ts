@@ -8,6 +8,11 @@ import type { DrizzleTx } from '@/libs/db/types';
 export class CategoryHierarchyRepository {
   constructor(private readonly db: DrizzleService) {}
 
+  // Category trees are shared; serialize structural writes across requests.
+  async lockHierarchy(tx: DrizzleTx): Promise<void> {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(419071, 1)`);
+  }
+
   /**
    * Insert a new node into the hierarchy.
    * This involves inserting a self-referencing relationship (depth 0)

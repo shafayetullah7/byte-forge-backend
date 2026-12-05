@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
+import type { DrizzleTx } from '@/libs/db/types';
 import type { TNewCategory } from '@/_db/drizzle/schema/taxonomy';
 import type { BulkImportCategoriesDto } from '../../controllers/dto/bulk-import-categories.dto';
 import { CategoryAdminRepository } from '../../repositories/category-admin.repository';
@@ -30,6 +31,29 @@ export class BulkImportCategoriesCommand {
   async execute(
     dto: BulkImportCategoriesDto,
   ): Promise<BulkImportCategoriesResult> {
+    if (dto.options?.dryRun) {
+      return this.importCategories(dto);
+    }
+
+    try {
+      return await this.db.transaction(async (tx) => {
+        await this.hierarchyRepository.lockHierarchy(tx);
+        return this.importCategories(dto, tx);
+      });
+    } catch (error: unknown) {
+      if ((error as { code?: string })?.code === '23505') {
+        throw new BadRequestException(
+          'A slug conflict occurred during import. No changes were saved.',
+        );
+      }
+      throw error;
+    }
+  }
+
+  private async importCategories(
+    dto: BulkImportCategoriesDto,
+    tx?: DrizzleTx,
+  ): Promise<BulkImportCategoriesResult> {
     const options = {
       dryRun: dto.options?.dryRun ?? false,
       onDuplicate: dto.options?.onDuplicate ?? 'skip',
@@ -47,15 +71,15 @@ export class BulkImportCategoriesCommand {
         .filter((slug): slug is string => Boolean(slug)),
     );
 
-    const existingBySlug = await this.loadExistingCategories([
-      ...slugSet,
-      ...parentSlugs,
-    ]);
+    const existingBySlug = await this.loadExistingCategories(
+      [...slugSet, ...parentSlugs],
+      tx,
+    );
     const dbDepthBySlug = new Map<string, number>();
     for (const [slug, category] of existingBySlug.entries()) {
       dbDepthBySlug.set(
         slug,
-        await this.categoryAdminRepository.getMaxAncestorDepth(category.id),
+        await this.categoryAdminRepository.getMaxAncestorDepth(category.id, tx),
       );
     }
 
@@ -160,91 +184,84 @@ export class BulkImportCategoriesCommand {
       return this.buildResult(options.dryRun, true, results);
     }
 
-    try {
-      await this.db.transaction(async (tx) => {
-        const createdSlugToId = new Map(slugToId);
+    if (!tx) {
+      throw new Error('Category import requires a transaction');
+    }
 
-        for (const { node, categoryId } of nodesToUpdate) {
-          const updatePayload: Partial<TNewCategory> = {};
-          if (node.isActive !== undefined) {
-            updatePayload.isActive = node.isActive;
-          }
-          if (node.commissionRate !== undefined) {
-            updatePayload.commissionRate = node.commissionRate.toString();
-          }
+    const createdSlugToId = new Map(slugToId);
 
-          if (Object.keys(updatePayload).length > 0) {
-            await this.categoryRepository.update(categoryId, updatePayload, tx);
-          }
-          await this.categoryAdminRepository.upsertTranslations(
-            categoryId,
-            node.translations.map((translation) => ({
-              locale: translation.locale,
-              name: translation.name,
-              description: translation.description ?? undefined,
-            })),
-            tx,
-          );
+    for (const { node, categoryId } of nodesToUpdate) {
+      const updatePayload: Partial<TNewCategory> = {};
+      if (node.isActive !== undefined) {
+        updatePayload.isActive = node.isActive;
+      }
+      if (node.commissionRate !== undefined) {
+        updatePayload.commissionRate = node.commissionRate.toString();
+      }
 
-          const result = results.find(
-            (row) => row.ref === node.ref && row.entity === 'category',
-          );
-          if (result) {
-            delete result.message;
-          }
-        }
+      if (Object.keys(updatePayload).length > 0) {
+        await this.categoryRepository.update(categoryId, updatePayload, tx);
+      }
+      await this.categoryAdminRepository.upsertTranslations(
+        categoryId,
+        node.translations.map((translation) => ({
+          locale: translation.locale,
+          name: translation.name,
+          description: translation.description ?? undefined,
+        })),
+        tx,
+      );
 
-        for (const node of nodesToCreate) {
-          const parentId = node.parentSlug
-            ? (createdSlugToId.get(node.parentSlug) ?? null)
-            : null;
+      const result = results.find(
+        (row) => row.ref === node.ref && row.entity === 'category',
+      );
+      if (result) {
+        delete result.message;
+      }
+    }
 
-          const payload: TNewCategory = {
-            slug: node.slug,
-            isActive: node.isActive ?? false,
-            commissionRate:
-              node.commissionRate !== undefined
-                ? node.commissionRate.toString()
-                : null,
-          };
+    for (const node of nodesToCreate) {
+      const parentId = node.parentSlug
+        ? (createdSlugToId.get(node.parentSlug) ?? null)
+        : null;
 
-          const category = await this.categoryRepository.create(payload, tx);
-          await this.categoryAdminRepository.insertTranslations(
-            category.id,
-            node.translations.map((translation) => ({
-              locale: translation.locale,
-              name: translation.name,
-              description: translation.description ?? undefined,
-            })),
-            tx,
-          );
-          await this.hierarchyRepository.insertNode(tx, parentId, category.id);
+      const payload: TNewCategory = {
+        slug: node.slug,
+        isActive: node.isActive ?? false,
+        commissionRate:
+          node.commissionRate !== undefined
+            ? node.commissionRate.toString()
+            : null,
+      };
 
-          if (parentId) {
-            await this.categoryRepository.incrementChildrenCount(
-              parentId,
-              1,
-              tx,
-            );
-          }
+      const category = await this.categoryRepository.create(payload, tx);
+      await this.categoryAdminRepository.insertTranslations(
+        category.id,
+        node.translations.map((translation) => ({
+          locale: translation.locale,
+          name: translation.name,
+          description: translation.description ?? undefined,
+        })),
+        tx,
+      );
+      await this.hierarchyRepository.insertNode(tx, parentId, category.id);
 
-          createdSlugToId.set(node.slug, category.id);
-          const result = results.find(
-            (row) => row.ref === node.ref && row.entity === 'category',
-          );
-          if (result) {
-            result.id = category.id;
-            delete result.message;
-          }
-        }
-      });
-    } catch (error: unknown) {
-      if ((error as { code?: string }).code === '23505') {
-        throw new BadRequestException(
-          'A slug conflict occurred during import. No changes were saved.',
+      if (parentId) {
+        await this.categoryRepository.incrementChildrenCount(
+          parentId,
+          1,
+          tx,
         );
       }
-      throw error;
+
+      createdSlugToId.set(node.slug, category.id);
+      const result = results.find(
+        (row) => row.ref === node.ref && row.entity === 'category',
+      );
+      if (result) {
+        result.id = category.id;
+        delete result.message;
+      }
     }
 
     return this.buildResult(false, true, results);
@@ -263,12 +280,12 @@ export class BulkImportCategoriesCommand {
     };
   }
 
-  private async loadExistingCategories(slugs: string[]) {
+  private async loadExistingCategories(slugs: string[], tx?: DrizzleTx) {
     const uniqueSlugs = [...new Set(slugs)];
     const entries = await Promise.all(
       uniqueSlugs.map(async (slug) => ({
         slug,
-        category: await this.categoryRepository.findBySlug(slug),
+        category: await this.categoryRepository.findBySlug(slug, tx),
       })),
     );
 

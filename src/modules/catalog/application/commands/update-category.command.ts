@@ -22,8 +22,6 @@ export class UpdateCategoryCommand {
     updateCategoryDto: UpdateCategoryDto,
     lang: string,
   ) {
-    await this.getAdminCategoryByIdQuery.execute(id, lang);
-
     const { parentId, translations, ...catData } = updateCategoryDto;
 
     const payload: Partial<TNewCategory> = {
@@ -36,6 +34,9 @@ export class UpdateCategoryCommand {
 
     try {
       return await this.db.transaction(async (tx) => {
+        await this.hierarchyRepository.lockHierarchy(tx);
+        await this.getAdminCategoryByIdQuery.execute(id, lang, tx);
+
         if (parentId !== undefined) {
           if (parentId === id) {
             throw new BadRequestException(
@@ -114,7 +115,7 @@ export class UpdateCategoryCommand {
           );
         }
 
-        if (Object.keys(payload).length > 0) {
+        if (Object.values(payload).some((value) => value !== undefined)) {
           await this.categoryRepository.update(id, payload, tx);
         }
 

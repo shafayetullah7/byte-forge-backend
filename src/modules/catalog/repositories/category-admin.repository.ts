@@ -24,8 +24,12 @@ import type { CategoryQueryDto } from '../controllers/dto/category-query.dto';
 export class CategoryAdminRepository {
   constructor(private readonly db: DrizzleService) {}
 
-  async getMaxAncestorDepth(descendantId: string): Promise<number> {
-    const depthCheck = await this.db.client
+  async getMaxAncestorDepth(
+    descendantId: string,
+    tx?: DrizzleTx,
+  ): Promise<number> {
+    const depthCheck = await this.db
+      .getExecutor(tx)
       .select({ depth: categoryHierarchyTable.depth })
       .from(categoryHierarchyTable)
       .where(eq(categoryHierarchyTable.descendantId, descendantId))
@@ -164,10 +168,7 @@ export class CategoryAdminRepository {
       .where(isNull(categoriesTable.deletedAt));
   }
 
-  async listTranslationsByCategoryIds(
-    categoryIds: string[],
-    tx?: DrizzleTx,
-  ) {
+  async listTranslationsByCategoryIds(categoryIds: string[], tx?: DrizzleTx) {
     if (categoryIds.length === 0) return [];
     return this.db
       .getExecutor(tx)

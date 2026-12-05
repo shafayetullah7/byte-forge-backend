@@ -16,9 +16,10 @@ export class DeleteCategoryCommand {
   ) {}
 
   async execute(id: string, lang: string) {
-    await this.getAdminCategoryByIdQuery.execute(id, lang);
-
     return await this.db.transaction(async (tx) => {
+      await this.hierarchyRepository.lockHierarchy(tx);
+      await this.getAdminCategoryByIdQuery.execute(id, lang, tx);
+
       const immediateParentId =
         await this.categoryAdminRepository.getImmediateParentIdForUpdate(
           id,

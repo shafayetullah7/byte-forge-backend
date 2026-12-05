@@ -16,45 +16,50 @@ export class CreateCategoryCommand {
   ) {}
 
   async execute(createCategoryDto: CreateCategoryDto) {
-    if (createCategoryDto.parentId) {
-      const parent = await this.categoryRepository.findOne(
-        createCategoryDto.parentId,
-      );
-      if (!parent) {
-        throw new BadRequestException(
-          `Parent Category ${createCategoryDto.parentId} not found.`,
-        );
-      }
-
-      const maxExistingDepth =
-        await this.categoryAdminRepository.getMaxAncestorDepth(
-          createCategoryDto.parentId,
-        );
-      if (maxExistingDepth >= 2) {
-        throw new BadRequestException(
-          'Category hierarchy cannot exceed 3 levels.',
-        );
-      }
-    }
-
-    const existing = await this.categoryRepository.findBySlug(
-      createCategoryDto.slug,
-    );
-    if (existing) {
-      throw new BadRequestException(
-        `Category with slug '${createCategoryDto.slug}' already exists.`,
-      );
-    }
-
-    const { parentId, translations, ...categoryPayload } = createCategoryDto;
-    const baseEnglishName = translations.find((t) => t.locale === 'en')?.name;
-
-    if (!baseEnglishName) {
-      throw new BadRequestException('Base English translation is required.');
-    }
-
     try {
       return await this.db.transaction(async (tx) => {
+        await this.hierarchyRepository.lockHierarchy(tx);
+
+        if (createCategoryDto.parentId) {
+          const parent = await this.categoryRepository.findOne(
+            createCategoryDto.parentId,
+            { tx },
+          );
+          if (!parent) {
+            throw new BadRequestException(
+              `Parent Category ${createCategoryDto.parentId} not found.`,
+            );
+          }
+
+          const maxExistingDepth =
+            await this.categoryAdminRepository.getMaxAncestorDepth(
+              createCategoryDto.parentId,
+              tx,
+            );
+          if (maxExistingDepth >= 2) {
+            throw new BadRequestException(
+              'Category hierarchy cannot exceed 3 levels.',
+            );
+          }
+        }
+
+        const existing = await this.categoryRepository.findBySlug(
+          createCategoryDto.slug,
+          tx,
+        );
+        if (existing) {
+          throw new BadRequestException(
+            `Category with slug '${createCategoryDto.slug}' already exists.`,
+          );
+        }
+
+        const { parentId, translations, ...categoryPayload } = createCategoryDto;
+        const baseEnglishName = translations.find((t) => t.locale === 'en')?.name;
+
+        if (!baseEnglishName) {
+          throw new BadRequestException('Base English translation is required.');
+        }
+
         const finalPayload: TNewCategory = {
           ...categoryPayload,
           isActive: categoryPayload.isActive ?? false,
