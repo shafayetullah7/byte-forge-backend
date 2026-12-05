@@ -1,3 +1,4 @@
+import { PlantAiUsageStatsQueryDtoSchema } from '@/modules/catalog/controllers/dto/plant-ai-usage-stats-query.dto';
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AdminAuthGuard } from '@/libs/guards/admin-auth-guard/admin-auth.guard';
@@ -20,7 +21,10 @@ export class AdminPlantAiController {
       'Request/success/error counts across all shops for ops monitoring.',
   })
   @Get('usage')
-  async getUsageStats(@Query() query: PlantAiUsageStatsQueryDto) {
+  async getUsageStats(
+    @Query({ schema: PlantAiUsageStatsQueryDtoSchema })
+    query: PlantAiUsageStatsQueryDto,
+  ) {
     const data = await this.getPlantAiUsageStatsQuery.execute(query.usageDate);
 
     return this.responseService.success({

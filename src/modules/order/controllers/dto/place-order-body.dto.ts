@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { UUIDSchema } from '@/libs/schemas/uuid.schema';
 import { PaymentMethodEnum } from '@/_db/drizzle/enum/payment-method.enum';
@@ -18,4 +17,7 @@ export const PlaceOrderBodySchema = z.object({
   notes: z.string().max(1000).optional(),
 });
 
-export class PlaceOrderBodyDto extends createZodDto(PlaceOrderBodySchema) {}
+export const PlaceOrderBodyDtoSchema = PlaceOrderBodySchema;
+export type PlaceOrderBodyDto = import('zod').output<
+  typeof PlaceOrderBodyDtoSchema
+>;

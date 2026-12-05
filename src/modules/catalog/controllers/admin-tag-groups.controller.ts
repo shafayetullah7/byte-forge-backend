@@ -1,3 +1,12 @@
+import { CreateTagGroupDtoSchema } from '@/modules/catalog/controllers/dto/create-tag-group.dto';
+import { BulkImportTagGroupsDtoSchema } from '@/modules/catalog/controllers/dto/bulk-import-tag-groups.dto';
+import { TagGroupQueryDtoSchema } from '@/modules/catalog/controllers/dto/tag-group-query.dto';
+import { TagGroupParamDtoSchema } from '@/modules/catalog/controllers/dto/tag-group-param.dto';
+import { UpdateTagGroupDtoSchema } from '@/modules/catalog/controllers/dto/update-tag-group.dto';
+import { UpsertTagGroupTranslationDtoSchema } from '@/modules/catalog/controllers/dto/upsert-tag-group-translation.dto';
+import { TagGroupTranslationParamDtoSchema } from '@/modules/catalog/controllers/dto/tag-group-translation-param.dto';
+import { CreateTagDtoSchema } from '@/modules/catalog/controllers/dto/create-tag.dto';
+import { TagQueryDtoSchema } from '@/modules/catalog/controllers/dto/tag-query.dto';
 import {
   Body,
   Controller,
@@ -68,7 +77,10 @@ export class AdminTagGroupsController {
   @ApiResponse({ status: 201, description: 'Tag Group created' })
   @ApiBadRequestResponse()
   @Post()
-  async create(@Body() createTagGroupDto: CreateTagGroupDto) {
+  async create(
+    @Body({ schema: CreateTagGroupDtoSchema })
+    createTagGroupDto: CreateTagGroupDto,
+  ) {
     const data = await this.createTagGroupCommand.execute(createTagGroupDto);
     return this.responseService.success({
       message: 'Tag Group created successfully',
@@ -83,7 +95,9 @@ export class AdminTagGroupsController {
   })
   @ApiBadRequestResponse()
   @Post('bulk-import')
-  async bulkImport(@Body() dto: BulkImportTagGroupsDto) {
+  async bulkImport(
+    @Body({ schema: BulkImportTagGroupsDtoSchema }) dto: BulkImportTagGroupsDto,
+  ) {
     const data = await this.bulkImportTagGroupsCommand.execute(dto);
     return this.responseService.success({
       message: data.dryRun
@@ -97,7 +111,10 @@ export class AdminTagGroupsController {
   @ApiResponse({ status: 200, description: 'Tag Groups retrieved' })
   @ApiPagination()
   @Get()
-  async findAll(@Query() query: TagGroupQueryDto, @I18nLang() lang: string) {
+  async findAll(
+    @Query({ schema: TagGroupQueryDtoSchema }) query: TagGroupQueryDto,
+    @I18nLang() lang: string,
+  ) {
     const list = await this.listAdminTagGroupsQuery.execute(query, lang);
     return this.responseService.paginated({
       message: 'Tag Groups retrieved successfully',
@@ -110,7 +127,10 @@ export class AdminTagGroupsController {
   @ApiResponse({ status: 200, description: 'Tag Group retrieved' })
   @ApiNotFoundResponse('Tag Group')
   @Get(':groupId')
-  async findOne(@Param() param: TagGroupParamDto, @I18nLang() lang: string) {
+  async findOne(
+    @Param({ schema: TagGroupParamDtoSchema }) param: TagGroupParamDto,
+    @I18nLang() lang: string,
+  ) {
     const data = await this.getAdminTagGroupByIdQuery.execute(
       param.groupId,
       lang,
@@ -127,8 +147,9 @@ export class AdminTagGroupsController {
   @ApiNotFoundResponse('Tag Group')
   @Patch(':groupId')
   async update(
-    @Param() param: TagGroupParamDto,
-    @Body() updateTagGroupDto: UpdateTagGroupDto,
+    @Param({ schema: TagGroupParamDtoSchema }) param: TagGroupParamDto,
+    @Body({ schema: UpdateTagGroupDtoSchema })
+    updateTagGroupDto: UpdateTagGroupDto,
     @I18nLang() lang: string,
   ) {
     const data = await this.updateTagGroupCommand.execute(
@@ -146,7 +167,10 @@ export class AdminTagGroupsController {
   @ApiResponse({ status: 200, description: 'Tag Group deleted' })
   @ApiNotFoundResponse('Tag Group')
   @Delete(':groupId')
-  async remove(@Param() param: TagGroupParamDto, @I18nLang() lang: string) {
+  async remove(
+    @Param({ schema: TagGroupParamDtoSchema }) param: TagGroupParamDto,
+    @I18nLang() lang: string,
+  ) {
     await this.deleteTagGroupCommand.execute(param.groupId, lang);
     return this.responseService.success({
       message: 'Tag Group removed successfully',
@@ -157,7 +181,9 @@ export class AdminTagGroupsController {
   @ApiOperation({ summary: 'Get tag group translations' })
   @ApiResponse({ status: 200, description: 'Translations retrieved' })
   @Get(':groupId/translations')
-  async findAllGroupTranslations(@Param() param: TagGroupParamDto) {
+  async findAllGroupTranslations(
+    @Param({ schema: TagGroupParamDtoSchema }) param: TagGroupParamDto,
+  ) {
     const data = await this.listTagGroupTranslationsQuery.execute(
       param.groupId,
     );
@@ -172,8 +198,9 @@ export class AdminTagGroupsController {
   @ApiResponse({ status: 200, description: 'Translation updated' })
   @Post(':groupId/translations')
   async upsertGroupTranslation(
-    @Param() param: TagGroupParamDto,
-    @Body() upsertDto: UpsertTagGroupTranslationDto,
+    @Param({ schema: TagGroupParamDtoSchema }) param: TagGroupParamDto,
+    @Body({ schema: UpsertTagGroupTranslationDtoSchema })
+    upsertDto: UpsertTagGroupTranslationDto,
   ) {
     const data = await this.upsertTagGroupTranslationCommand.execute(
       param.groupId,
@@ -188,7 +215,10 @@ export class AdminTagGroupsController {
   @ApiOperation({ summary: 'Delete tag group translation' })
   @ApiResponse({ status: 200, description: 'Translation deleted' })
   @Delete(':groupId/translations/:locale')
-  async removeGroupTranslation(@Param() param: TagGroupTranslationParamDto) {
+  async removeGroupTranslation(
+    @Param({ schema: TagGroupTranslationParamDtoSchema })
+    param: TagGroupTranslationParamDto,
+  ) {
     await this.deleteTagGroupTranslationCommand.execute(
       param.groupId,
       param.locale,
@@ -203,8 +233,8 @@ export class AdminTagGroupsController {
   @ApiResponse({ status: 201, description: 'Tag created' })
   @Post(':groupId/tags')
   async createTag(
-    @Param() param: TagGroupParamDto,
-    @Body() createTagDto: CreateTagDto,
+    @Param({ schema: TagGroupParamDtoSchema }) param: TagGroupParamDto,
+    @Body({ schema: CreateTagDtoSchema }) createTagDto: CreateTagDto,
   ) {
     const tagData: CreateTagDto = { ...createTagDto, groupId: param.groupId };
     const data = await this.createTagCommand.execute(tagData);
@@ -218,8 +248,8 @@ export class AdminTagGroupsController {
   @ApiResponse({ status: 200, description: 'Tags retrieved' })
   @Get(':groupId/tags')
   async findAllTags(
-    @Param() param: TagGroupParamDto,
-    @Query() query: TagQueryDto,
+    @Param({ schema: TagGroupParamDtoSchema }) param: TagGroupParamDto,
+    @Query({ schema: TagQueryDtoSchema }) query: TagQueryDto,
   ) {
     query.groupId = param.groupId;
     const list = await this.listAdminTagsQuery.execute(query);

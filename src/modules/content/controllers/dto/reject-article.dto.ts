@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 export const RejectArticleSchema = z.object({
@@ -7,4 +6,7 @@ export const RejectArticleSchema = z.object({
   }),
 });
 
-export class RejectArticleDto extends createZodDto(RejectArticleSchema) {}
+export const RejectArticleDtoSchema = RejectArticleSchema;
+export type RejectArticleDto = import('zod').output<
+  typeof RejectArticleDtoSchema
+>;

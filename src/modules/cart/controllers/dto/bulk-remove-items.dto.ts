@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { UUIDSchema } from './cart-item-id.params.dto';
 
@@ -9,6 +8,7 @@ export const BulkRemoveCartItemsSchema = z.object({
     .max(50, 'Cannot remove more than 50 items at once'),
 });
 
-export class BulkRemoveCartItemsDto extends createZodDto(
-  BulkRemoveCartItemsSchema,
-) {}
+export const BulkRemoveCartItemsDtoSchema = BulkRemoveCartItemsSchema;
+export type BulkRemoveCartItemsDto = import('zod').output<
+  typeof BulkRemoveCartItemsDtoSchema
+>;

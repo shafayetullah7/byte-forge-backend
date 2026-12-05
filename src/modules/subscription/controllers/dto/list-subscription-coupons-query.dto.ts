@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 const listSubscriptionCouponsQuerySchema = z.object({
@@ -9,12 +8,15 @@ const listSubscriptionCouponsQuerySchema = z.object({
     .transform((v) => (v === undefined ? undefined : v === 'true')),
 });
 
-export class ListSubscriptionCouponsQueryDto extends createZodDto(
-  listSubscriptionCouponsQuerySchema,
-) {}
+export const ListSubscriptionCouponsQueryDtoSchema =
+  listSubscriptionCouponsQuerySchema;
+export type ListSubscriptionCouponsQueryDto = import('zod').output<
+  typeof ListSubscriptionCouponsQueryDtoSchema
+>;
 
-export class SubscriptionCouponIdParamDto extends createZodDto(
-  z.object({
-    id: z.string().uuid(),
-  }),
-) {}
+export const SubscriptionCouponIdParamDtoSchema = z.object({
+  id: z.string().uuid(),
+});
+export type SubscriptionCouponIdParamDto = import('zod').output<
+  typeof SubscriptionCouponIdParamDtoSchema
+>;

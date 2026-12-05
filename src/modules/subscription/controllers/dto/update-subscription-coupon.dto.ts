@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { SubscriptionDurationUnitEnum } from '@/_db/drizzle/enum/subscription-duration-unit.enum';
 import { subscriptionCouponDateSchema } from './create-subscription-coupon.dto';
@@ -22,6 +21,7 @@ const updateSubscriptionCouponSchema = z
     message: 'At least one field must be provided',
   });
 
-export class UpdateSubscriptionCouponDto extends createZodDto(
-  updateSubscriptionCouponSchema,
-) {}
+export const UpdateSubscriptionCouponDtoSchema = updateSubscriptionCouponSchema;
+export type UpdateSubscriptionCouponDto = import('zod').output<
+  typeof UpdateSubscriptionCouponDtoSchema
+>;

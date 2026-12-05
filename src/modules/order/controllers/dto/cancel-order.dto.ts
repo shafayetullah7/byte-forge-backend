@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 export const CancelSellerOrderSchema = z.object({
@@ -6,6 +5,7 @@ export const CancelSellerOrderSchema = z.object({
   expectedUpdatedAt: z.string().datetime().optional(),
 });
 
-export class CancelSellerOrderDto extends createZodDto(
-  CancelSellerOrderSchema,
-) {}
+export const CancelSellerOrderDtoSchema = CancelSellerOrderSchema;
+export type CancelSellerOrderDto = import('zod').output<
+  typeof CancelSellerOrderDtoSchema
+>;

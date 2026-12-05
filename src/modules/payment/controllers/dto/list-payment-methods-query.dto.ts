@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 const listPaymentMethodsQuerySchema = z.object({
@@ -6,6 +5,7 @@ const listPaymentMethodsQuerySchema = z.object({
   status: z.enum(['ACTIVE', 'INACTIVE']).optional(),
 });
 
-export class ListPaymentMethodsQueryDto extends createZodDto(
-  listPaymentMethodsQuerySchema,
-) {}
+export const ListPaymentMethodsQueryDtoSchema = listPaymentMethodsQuerySchema;
+export type ListPaymentMethodsQueryDto = import('zod').output<
+  typeof ListPaymentMethodsQueryDtoSchema
+>;

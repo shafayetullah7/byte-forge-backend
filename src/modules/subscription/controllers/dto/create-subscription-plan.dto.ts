@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { SubscriptionIntervalEnum } from '@/_db/drizzle/enum/subscription-interval.enum';
 
@@ -32,6 +31,7 @@ const createSubscriptionPlanSchema = z.object({
   sortOrder: z.coerce.number().int().min(0).optional().default(0),
 });
 
-export class CreateSubscriptionPlanDto extends createZodDto(
-  createSubscriptionPlanSchema,
-) {}
+export const CreateSubscriptionPlanDtoSchema = createSubscriptionPlanSchema;
+export type CreateSubscriptionPlanDto = import('zod').output<
+  typeof CreateSubscriptionPlanDtoSchema
+>;

@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 export const adjustStockSchema = z.object({
@@ -28,4 +27,5 @@ export const adjustStockSchema = z.object({
     .max(500, { message: 'message.validation.maxLength' }),
 });
 
-export class AdjustStockDto extends createZodDto(adjustStockSchema) {}
+export const AdjustStockDtoSchema = adjustStockSchema;
+export type AdjustStockDto = import('zod').output<typeof AdjustStockDtoSchema>;

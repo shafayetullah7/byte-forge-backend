@@ -1,3 +1,4 @@
+import { GetCategoryByIdParamsDtoSchema } from '@/modules/catalog/controllers/dto/get-category-by-id-params.dto';
 import { Controller, Get, Param } from '@nestjs/common';
 import {
   ApiTags,
@@ -79,7 +80,8 @@ export class PublicCategoriesController {
   @ApiParam({ name: 'id', description: 'Category UUID' })
   @Get(':id')
   async findOne(
-    @Param() params: GetCategoryByIdParamsDto,
+    @Param({ schema: GetCategoryByIdParamsDtoSchema })
+    params: GetCategoryByIdParamsDto,
     @I18nLang() lang: string,
   ) {
     const data = await this.getPublicCategoryByIdQuery.execute(params.id, lang);

@@ -1,3 +1,8 @@
+import { GetInventoryParamsDtoSchema } from '@/modules/inventory/controllers/dto/get-inventory-params.dto';
+import { GetMovementsQueryDtoSchema } from '@/modules/inventory/controllers/dto/get-movements-query.dto';
+import { RestockVariantDtoSchema } from '@/modules/inventory/controllers/dto/restock-variant.dto';
+import { AdjustStockDtoSchema } from '@/modules/inventory/controllers/dto/adjust-stock.dto';
+import { MarkDamagedDtoSchema } from '@/modules/inventory/controllers/dto/mark-damaged.dto';
 import {
   Controller,
   Get,
@@ -19,13 +24,7 @@ import { AuthenticUser } from '@/libs/decorators/authentic-user.decorator';
 import { TAuthenticUser } from '@/libs/types';
 import { ResponseService } from '@/libs/modules/response/response.service';
 import { I18nLang, I18nService } from 'nestjs-i18n';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiParam,
-  ApiQuery,
-  ApiResponse,
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { ApiAuth } from '@/libs/decorators/swagger.decorators';
 import {
   ApiNotFoundResponse,
@@ -68,7 +67,8 @@ export class SellerInventoryController {
   @Get(':id/inventory')
   @UseGuards(VerifiedUserAuthGuard)
   async getInventory(
-    @Param() params: GetInventoryParamsDto,
+    @Param({ schema: GetInventoryParamsDtoSchema })
+    params: GetInventoryParamsDto,
     @AuthenticUser() authenticUser: TAuthenticUser,
     @I18nLang() lang: string,
   ) {
@@ -106,7 +106,6 @@ export class SellerInventoryController {
     required: true,
     description: 'Product ID',
   })
-  @ApiQuery({ type: GetMovementsQueryDto })
   @ApiResponse({
     status: 200,
     description: 'Stock movements retrieved successfully',
@@ -116,8 +115,9 @@ export class SellerInventoryController {
   @Get(':id/inventory/movements')
   @UseGuards(VerifiedUserAuthGuard)
   async getMovements(
-    @Param() params: GetInventoryParamsDto,
-    @Query() query: GetMovementsQueryDto,
+    @Param({ schema: GetInventoryParamsDtoSchema })
+    params: GetInventoryParamsDto,
+    @Query({ schema: GetMovementsQueryDtoSchema }) query: GetMovementsQueryDto,
     @AuthenticUser() authenticUser: TAuthenticUser,
     @I18nLang() lang: string,
   ) {
@@ -175,8 +175,9 @@ export class SellerInventoryController {
   @Post(':id/inventory/restock')
   @UseGuards(VerifiedUserAuthGuard)
   async restock(
-    @Param() params: GetInventoryParamsDto,
-    @Body() body: RestockVariantDto,
+    @Param({ schema: GetInventoryParamsDtoSchema })
+    params: GetInventoryParamsDto,
+    @Body({ schema: RestockVariantDtoSchema }) body: RestockVariantDto,
     @AuthenticUser() authenticUser: TAuthenticUser,
     @I18nLang() lang: string,
   ) {
@@ -228,8 +229,9 @@ export class SellerInventoryController {
   @Post(':id/inventory/adjust')
   @UseGuards(VerifiedUserAuthGuard)
   async adjust(
-    @Param() params: GetInventoryParamsDto,
-    @Body() body: AdjustStockDto,
+    @Param({ schema: GetInventoryParamsDtoSchema })
+    params: GetInventoryParamsDto,
+    @Body({ schema: AdjustStockDtoSchema }) body: AdjustStockDto,
     @AuthenticUser() authenticUser: TAuthenticUser,
     @I18nLang() lang: string,
   ) {
@@ -281,8 +283,9 @@ export class SellerInventoryController {
   @Post(':id/inventory/damaged')
   @UseGuards(VerifiedUserAuthGuard)
   async damaged(
-    @Param() params: GetInventoryParamsDto,
-    @Body() body: MarkDamagedDto,
+    @Param({ schema: GetInventoryParamsDtoSchema })
+    params: GetInventoryParamsDto,
+    @Body({ schema: MarkDamagedDtoSchema }) body: MarkDamagedDto,
     @AuthenticUser() authenticUser: TAuthenticUser,
     @I18nLang() lang: string,
   ) {

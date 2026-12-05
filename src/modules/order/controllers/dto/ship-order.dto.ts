@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 const shippingMethodSchema = z.enum([
@@ -35,6 +34,7 @@ export const ShipOrderSchema = z
     }
   });
 
-export class ShipOrderDto extends createZodDto(ShipOrderSchema) {}
+export const ShipOrderDtoSchema = ShipOrderSchema;
+export type ShipOrderDto = import('zod').output<typeof ShipOrderDtoSchema>;
 
 export type TShippingMethodInput = z.infer<typeof shippingMethodSchema>;

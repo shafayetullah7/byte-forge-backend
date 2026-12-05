@@ -1,3 +1,7 @@
+import { ListCampaignsQueryDtoSchema } from '@/modules/content/controllers/dto/list-campaigns-query.dto';
+import { CampaignIdParamDtoSchema } from '@/modules/content/controllers/dto/campaign-id-param.dto';
+import { CreateCampaignDtoSchema } from '@/modules/content/controllers/dto/create-campaign.dto';
+import { UpdateCampaignDtoSchema } from '@/modules/content/controllers/dto/update-campaign.dto';
 import {
   Body,
   Controller,
@@ -56,7 +60,8 @@ export class SellerCampaignsController {
   @UseGuards(VerifiedUserAuthGuard, SellerShopGuard)
   async list(
     @AuthenticShop() shop: TAuthorizedShop,
-    @Query() query: ListCampaignsQueryDto,
+    @Query({ schema: ListCampaignsQueryDtoSchema })
+    query: ListCampaignsQueryDto,
     @I18nLang() lang: string,
   ) {
     const result = await this.listSellerCampaignsQuery.execute(shop.id, query);
@@ -76,7 +81,7 @@ export class SellerCampaignsController {
   @UseGuards(VerifiedUserAuthGuard, SellerShopGuard)
   async get(
     @AuthenticShop() shop: TAuthorizedShop,
-    @Param() params: CampaignIdParamDto,
+    @Param({ schema: CampaignIdParamDtoSchema }) params: CampaignIdParamDto,
     @I18nLang() lang: string,
   ) {
     const data = await this.getSellerCampaignQuery.execute(shop.id, params.id);
@@ -95,7 +100,7 @@ export class SellerCampaignsController {
   @UseGuards(VerifiedUserAuthGuard, SellerShopGuard)
   async create(
     @AuthenticShop() shop: TAuthorizedShop,
-    @Body() dto: CreateCampaignDto,
+    @Body({ schema: CreateCampaignDtoSchema }) dto: CreateCampaignDto,
     @I18nLang() lang: string,
   ) {
     const data = await this.createCampaignCommand.execute(shop.id, dto);
@@ -114,8 +119,8 @@ export class SellerCampaignsController {
   @UseGuards(VerifiedUserAuthGuard, SellerShopGuard)
   async update(
     @AuthenticShop() shop: TAuthorizedShop,
-    @Param() params: CampaignIdParamDto,
-    @Body() dto: UpdateCampaignDto,
+    @Param({ schema: CampaignIdParamDtoSchema }) params: CampaignIdParamDto,
+    @Body({ schema: UpdateCampaignDtoSchema }) dto: UpdateCampaignDto,
     @I18nLang() lang: string,
   ) {
     const data = await this.updateCampaignCommand.execute(
@@ -138,7 +143,7 @@ export class SellerCampaignsController {
   @UseGuards(VerifiedUserAuthGuard, SellerShopGuard)
   async submit(
     @AuthenticShop() shop: TAuthorizedShop,
-    @Param() params: CampaignIdParamDto,
+    @Param({ schema: CampaignIdParamDtoSchema }) params: CampaignIdParamDto,
     @I18nLang() lang: string,
   ) {
     const data = await this.submitCampaignCommand.execute(
@@ -161,7 +166,7 @@ export class SellerCampaignsController {
   @UseGuards(VerifiedUserAuthGuard, SellerShopGuard)
   async archive(
     @AuthenticShop() shop: TAuthorizedShop,
-    @Param() params: CampaignIdParamDto,
+    @Param({ schema: CampaignIdParamDtoSchema }) params: CampaignIdParamDto,
     @I18nLang() lang: string,
   ) {
     const data = await this.archiveCampaignCommand.execute(shop.id, params.id);
@@ -180,7 +185,7 @@ export class SellerCampaignsController {
   @UseGuards(VerifiedUserAuthGuard, SellerShopGuard)
   async delete(
     @AuthenticShop() shop: TAuthorizedShop,
-    @Param() params: CampaignIdParamDto,
+    @Param({ schema: CampaignIdParamDtoSchema }) params: CampaignIdParamDto,
     @I18nLang() lang: string,
   ) {
     const data = await this.deleteCampaignCommand.execute(shop.id, params.id);

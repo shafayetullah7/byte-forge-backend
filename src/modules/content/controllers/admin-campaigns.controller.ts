@@ -1,3 +1,6 @@
+import { AdminCampaignsQueryDtoSchema } from '@/modules/content/controllers/dto/admin-campaigns-query.dto';
+import { CampaignIdParamDtoSchema } from '@/modules/content/controllers/dto/campaign-id-param.dto';
+import { RejectCampaignDtoSchema } from '@/modules/content/controllers/dto/reject-campaign.dto';
 import {
   Body,
   Controller,
@@ -40,7 +43,10 @@ export class AdminCampaignsController {
 
   @ApiOperation({ summary: 'List campaigns for moderation' })
   @Get()
-  async listCampaigns(@Query() query: AdminCampaignsQueryDto) {
+  async listCampaigns(
+    @Query({ schema: AdminCampaignsQueryDtoSchema })
+    query: AdminCampaignsQueryDto,
+  ) {
     const result = await this.listAdminCampaignsQuery.execute(query);
     return this.responseService.paginated({
       message: 'Campaigns retrieved successfully',
@@ -51,7 +57,9 @@ export class AdminCampaignsController {
 
   @ApiOperation({ summary: 'Get campaign details' })
   @Get(':id')
-  async getCampaign(@Param() params: CampaignIdParamDto) {
+  async getCampaign(
+    @Param({ schema: CampaignIdParamDtoSchema }) params: CampaignIdParamDto,
+  ) {
     const data = await this.getAdminCampaignQuery.execute(params.id);
     return this.responseService.success({
       message: 'Campaign retrieved successfully',
@@ -62,7 +70,7 @@ export class AdminCampaignsController {
   @ApiOperation({ summary: 'Approve a pending campaign' })
   @Post(':id/approve')
   async approveCampaign(
-    @Param() params: CampaignIdParamDto,
+    @Param({ schema: CampaignIdParamDtoSchema }) params: CampaignIdParamDto,
     @AuthenticAdminUser() admin: AuthenticAdmin,
   ) {
     const data = await this.approveCampaignCommand.execute(
@@ -78,8 +86,8 @@ export class AdminCampaignsController {
   @ApiOperation({ summary: 'Reject a pending campaign' })
   @Post(':id/reject')
   async rejectCampaign(
-    @Param() params: CampaignIdParamDto,
-    @Body() dto: RejectCampaignDto,
+    @Param({ schema: CampaignIdParamDtoSchema }) params: CampaignIdParamDto,
+    @Body({ schema: RejectCampaignDtoSchema }) dto: RejectCampaignDto,
     @AuthenticAdminUser() admin: AuthenticAdmin,
   ) {
     const data = await this.rejectCampaignCommand.execute(

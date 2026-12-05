@@ -1,6 +1,6 @@
-import { createZodDto } from 'nestjs-zod';
 import { PaginationParamsSchema } from '@/libs/schemas/pagination.schema';
 
-export class ListPublicShopReviewsQueryDto extends createZodDto(
-  PaginationParamsSchema,
-) {}
+export const ListPublicShopReviewsQueryDtoSchema = PaginationParamsSchema;
+export type ListPublicShopReviewsQueryDto = import('zod').output<
+  typeof ListPublicShopReviewsQueryDtoSchema
+>;

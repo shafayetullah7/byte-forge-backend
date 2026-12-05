@@ -1,3 +1,4 @@
+import { BulkUpdateShippingRatesDtoSchema } from '@/modules/shop/controllers/dto/update-shipping-rates.dto';
 import { Body, Controller, Get, Put, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { I18nLang, I18nService } from 'nestjs-i18n';
@@ -65,7 +66,8 @@ export class SellerShippingRatesController {
   @Put('my-shop')
   @UseGuards(VerifiedUserAuthGuard, SellerShopGuard)
   async bulkUpdateShippingRates(
-    @Body() dto: BulkUpdateShippingRatesDto,
+    @Body({ schema: BulkUpdateShippingRatesDtoSchema })
+    dto: BulkUpdateShippingRatesDto,
     @AuthenticShop() shop: TAuthorizedShop,
     @I18nLang() lang: string,
   ): Promise<SuccessResponse<ShippingRate[]>> {

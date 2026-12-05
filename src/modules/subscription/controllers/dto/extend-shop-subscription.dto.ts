@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 const extendShopSubscriptionSchema = z
@@ -11,6 +10,7 @@ const extendShopSubscriptionSchema = z
     message: 'Provide exactly one of days or months',
   });
 
-export class ExtendShopSubscriptionDto extends createZodDto(
-  extendShopSubscriptionSchema,
-) {}
+export const ExtendShopSubscriptionDtoSchema = extendShopSubscriptionSchema;
+export type ExtendShopSubscriptionDto = import('zod').output<
+  typeof ExtendShopSubscriptionDtoSchema
+>;

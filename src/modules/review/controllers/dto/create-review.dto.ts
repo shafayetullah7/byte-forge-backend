@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 const createReviewSchema = z.object({
@@ -8,4 +7,7 @@ const createReviewSchema = z.object({
   comment: z.string().trim().max(3000).optional().nullable(),
 });
 
-export class CreateReviewDto extends createZodDto(createReviewSchema) {}
+export const CreateReviewDtoSchema = createReviewSchema;
+export type CreateReviewDto = import('zod').output<
+  typeof CreateReviewDtoSchema
+>;

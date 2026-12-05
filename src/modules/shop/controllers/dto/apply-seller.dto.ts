@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 export const SlugSchema = z
@@ -35,4 +34,5 @@ export const applySellerSchema = z.object({
     .min(1, { message: 'message.validation.atLeastOne' }),
 });
 
-export class ApplySellerDto extends createZodDto(applySellerSchema) {}
+export const ApplySellerDtoSchema = applySellerSchema;
+export type ApplySellerDto = import('zod').output<typeof ApplySellerDtoSchema>;

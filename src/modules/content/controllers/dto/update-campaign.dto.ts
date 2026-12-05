@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { SlugSchema } from '@/libs/schemas/slug.schema';
 import { ShopCampaignTypeEnum } from '@/_db/drizzle/enum';
@@ -33,4 +32,7 @@ export const updateCampaignSchema = z
     { message: 'End date must be after start date', path: ['endDate'] },
   );
 
-export class UpdateCampaignDto extends createZodDto(updateCampaignSchema) {}
+export const UpdateCampaignDtoSchema = updateCampaignSchema;
+export type UpdateCampaignDto = import('zod').output<
+  typeof UpdateCampaignDtoSchema
+>;

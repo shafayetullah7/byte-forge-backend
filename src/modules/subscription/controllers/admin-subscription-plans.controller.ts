@@ -1,3 +1,7 @@
+import { ListSubscriptionPlansQueryDtoSchema } from '@/modules/subscription/controllers/dto/list-subscription-plans-query.dto';
+import { SubscriptionPlanIdParamDtoSchema } from '@/modules/subscription/controllers/dto/list-subscription-plans-query.dto';
+import { CreateSubscriptionPlanDtoSchema } from '@/modules/subscription/controllers/dto/create-subscription-plan.dto';
+import { UpdateSubscriptionPlanDtoSchema } from '@/modules/subscription/controllers/dto/update-subscription-plan.dto';
 import {
   Body,
   Controller,
@@ -51,7 +55,10 @@ export class AdminSubscriptionPlansController {
   @ApiOperation({ summary: 'List seller subscription plans' })
   @ApiResponse({ status: 200, description: 'Subscription plans retrieved' })
   @Get()
-  async findAll(@Query() query: ListSubscriptionPlansQueryDto) {
+  async findAll(
+    @Query({ schema: ListSubscriptionPlansQueryDtoSchema })
+    query: ListSubscriptionPlansQueryDto,
+  ) {
     const data = await this.listSubscriptionPlansQuery.execute(query);
     return this.responseService.success({
       data,
@@ -63,7 +70,10 @@ export class AdminSubscriptionPlansController {
   @ApiResponse({ status: 200, description: 'Subscription plan retrieved' })
   @ApiNotFoundResponse('Subscription plan')
   @Get(':id')
-  async findOne(@Param() param: SubscriptionPlanIdParamDto) {
+  async findOne(
+    @Param({ schema: SubscriptionPlanIdParamDtoSchema })
+    param: SubscriptionPlanIdParamDto,
+  ) {
     const data = await this.getSubscriptionPlanQuery.execute(param.id);
     return this.responseService.success({
       data,
@@ -75,7 +85,10 @@ export class AdminSubscriptionPlansController {
   @ApiResponse({ status: 201, description: 'Subscription plan created' })
   @ApiBadRequestResponse()
   @Post()
-  async create(@Body() dto: CreateSubscriptionPlanDto) {
+  async create(
+    @Body({ schema: CreateSubscriptionPlanDtoSchema })
+    dto: CreateSubscriptionPlanDto,
+  ) {
     const data = await this.createSubscriptionPlanCommand.execute(dto);
     return this.responseService.success({
       data,
@@ -89,8 +102,10 @@ export class AdminSubscriptionPlansController {
   @ApiNotFoundResponse('Subscription plan')
   @Patch(':id')
   async update(
-    @Param() param: SubscriptionPlanIdParamDto,
-    @Body() dto: UpdateSubscriptionPlanDto,
+    @Param({ schema: SubscriptionPlanIdParamDtoSchema })
+    param: SubscriptionPlanIdParamDto,
+    @Body({ schema: UpdateSubscriptionPlanDtoSchema })
+    dto: UpdateSubscriptionPlanDto,
   ) {
     const data = await this.updateSubscriptionPlanCommand.execute(
       param.id,
@@ -110,7 +125,10 @@ export class AdminSubscriptionPlansController {
   @ApiBadRequestResponse()
   @ApiNotFoundResponse('Subscription plan')
   @Post(':id/sync-stripe')
-  async syncStripe(@Param() param: SubscriptionPlanIdParamDto) {
+  async syncStripe(
+    @Param({ schema: SubscriptionPlanIdParamDtoSchema })
+    param: SubscriptionPlanIdParamDto,
+  ) {
     const data = await this.syncPlanToStripeCommand.execute(param.id);
     return this.responseService.success({
       data,
@@ -124,7 +142,10 @@ export class AdminSubscriptionPlansController {
   @ApiResponse({ status: 200, description: 'Subscription plan retired' })
   @ApiNotFoundResponse('Subscription plan')
   @Patch(':id/retire')
-  async retire(@Param() param: SubscriptionPlanIdParamDto) {
+  async retire(
+    @Param({ schema: SubscriptionPlanIdParamDtoSchema })
+    param: SubscriptionPlanIdParamDto,
+  ) {
     const data = await this.retireSubscriptionPlanCommand.execute(param.id);
     return this.responseService.success({
       data,

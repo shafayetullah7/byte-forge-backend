@@ -1,3 +1,8 @@
+import { AdminReviewQueryDtoSchema } from '@/modules/review/controllers/dto/admin-review-query.dto';
+import { ReviewReportIdParamDtoSchema } from '@/modules/review/controllers/dto/review-report-id-param.dto';
+import { UpdateReviewReportStatusDtoSchema } from '@/modules/review/controllers/dto/update-review-report-status.dto';
+import { ReviewIdParamDtoSchema } from '@/modules/review/controllers/dto/review-id-param.dto';
+import { RemoveReviewDtoSchema } from '@/modules/review/controllers/dto/remove-review.dto';
 import {
   Body,
   Controller,
@@ -50,7 +55,7 @@ export class AdminReviewsController {
   @ApiOperation({ summary: 'List reviews for moderation' })
   @Get()
   async listReviews(
-    @Query() query: AdminReviewQueryDto,
+    @Query({ schema: AdminReviewQueryDtoSchema }) query: AdminReviewQueryDto,
     @I18nLang() lang: string,
   ) {
     const result = await this.listAdminReviewsQuery.execute(query, lang);
@@ -64,8 +69,10 @@ export class AdminReviewsController {
   @ApiOperation({ summary: 'Update review report status' })
   @Patch('reports/:reportId/status')
   async updateReportStatus(
-    @Param() params: ReviewReportIdParamDto,
-    @Body() body: UpdateReviewReportStatusDto,
+    @Param({ schema: ReviewReportIdParamDtoSchema })
+    params: ReviewReportIdParamDto,
+    @Body({ schema: UpdateReviewReportStatusDtoSchema })
+    body: UpdateReviewReportStatusDto,
     @AuthenticAdminUser() admin: AuthenticAdmin,
   ) {
     const data = await this.updateReviewReportStatusCommand.execute(
@@ -81,7 +88,10 @@ export class AdminReviewsController {
 
   @ApiOperation({ summary: 'Get review details' })
   @Get(':reviewId')
-  async getReview(@Param() params: ReviewIdParamDto, @I18nLang() lang: string) {
+  async getReview(
+    @Param({ schema: ReviewIdParamDtoSchema }) params: ReviewIdParamDto,
+    @I18nLang() lang: string,
+  ) {
     const data = await this.getAdminReviewQuery.execute(params.reviewId, lang);
     return this.responseService.success({
       message: 'Review retrieved successfully',
@@ -92,7 +102,7 @@ export class AdminReviewsController {
   @ApiOperation({ summary: 'Feature a review for landing pages' })
   @Patch(':reviewId/feature')
   async featureReview(
-    @Param() params: ReviewIdParamDto,
+    @Param({ schema: ReviewIdParamDtoSchema }) params: ReviewIdParamDto,
     @AuthenticAdminUser() admin: AuthenticAdmin,
   ) {
     const data = await this.featureReviewCommand.execute(
@@ -107,7 +117,9 @@ export class AdminReviewsController {
 
   @ApiOperation({ summary: 'Unfeature a review' })
   @Patch(':reviewId/unfeature')
-  async unfeatureReview(@Param() params: ReviewIdParamDto) {
+  async unfeatureReview(
+    @Param({ schema: ReviewIdParamDtoSchema }) params: ReviewIdParamDto,
+  ) {
     const data = await this.unfeatureReviewCommand.execute(params.reviewId);
     return this.responseService.success({
       message: 'Review unfeatured successfully',
@@ -118,8 +130,8 @@ export class AdminReviewsController {
   @ApiOperation({ summary: 'Remove a review from public visibility' })
   @Patch(':reviewId/remove')
   async removeReview(
-    @Param() params: ReviewIdParamDto,
-    @Body() body: RemoveReviewDto,
+    @Param({ schema: ReviewIdParamDtoSchema }) params: ReviewIdParamDto,
+    @Body({ schema: RemoveReviewDtoSchema }) body: RemoveReviewDto,
     @AuthenticAdminUser() admin: AuthenticAdmin,
   ) {
     const data = await this.removeReviewCommand.execute(
@@ -135,7 +147,9 @@ export class AdminReviewsController {
 
   @ApiOperation({ summary: 'Restore a previously removed review' })
   @Patch(':reviewId/restore')
-  async restoreReview(@Param() params: ReviewIdParamDto) {
+  async restoreReview(
+    @Param({ schema: ReviewIdParamDtoSchema }) params: ReviewIdParamDto,
+  ) {
     const data = await this.restoreReviewCommand.execute(params.reviewId);
     return this.responseService.success({
       message: 'Review restored successfully',

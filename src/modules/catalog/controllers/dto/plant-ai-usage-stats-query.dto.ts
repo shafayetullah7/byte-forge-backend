@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 export const plantAiUsageStatsQuerySchema = z.object({
@@ -8,6 +7,7 @@ export const plantAiUsageStatsQuerySchema = z.object({
     .optional(),
 });
 
-export class PlantAiUsageStatsQueryDto extends createZodDto(
-  plantAiUsageStatsQuerySchema,
-) {}
+export const PlantAiUsageStatsQueryDtoSchema = plantAiUsageStatsQuerySchema;
+export type PlantAiUsageStatsQueryDto = import('zod').output<
+  typeof PlantAiUsageStatsQueryDtoSchema
+>;

@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { ProductStatusEnum } from '@/_db/drizzle/enum';
 
@@ -8,6 +7,7 @@ export const updatePlantStatusSchema = z.object({
   }),
 });
 
-export class UpdatePlantStatusDto extends createZodDto(
-  updatePlantStatusSchema,
-) {}
+export const UpdatePlantStatusDtoSchema = updatePlantStatusSchema;
+export type UpdatePlantStatusDto = import('zod').output<
+  typeof UpdatePlantStatusDtoSchema
+>;

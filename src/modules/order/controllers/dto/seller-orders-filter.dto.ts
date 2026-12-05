@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { PaginationParamsSchema } from '@/libs/schemas/pagination.schema';
 import { OrderStatusEnum, PaymentStatusEnum } from '@/_db/drizzle/enum';
@@ -13,12 +12,16 @@ export const SellerOrdersFilterSchema = PaginationParamsSchema.extend({
   dateTo: z.string().date().optional(),
 });
 
-export class SellerOrdersFilterDto extends createZodDto(
-  SellerOrdersFilterSchema,
-) {}
+export const SellerOrdersFilterDtoSchema = SellerOrdersFilterSchema;
+export type SellerOrdersFilterDto = import('zod').output<
+  typeof SellerOrdersFilterDtoSchema
+>;
 
 export const OrderIdParamSchema = z.object({
   orderId: z.string().uuid(),
 });
 
-export class OrderIdParamDto extends createZodDto(OrderIdParamSchema) {}
+export const OrderIdParamDtoSchema = OrderIdParamSchema;
+export type OrderIdParamDto = import('zod').output<
+  typeof OrderIdParamDtoSchema
+>;

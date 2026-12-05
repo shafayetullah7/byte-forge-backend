@@ -1,3 +1,6 @@
+import { ListPublicShopsQueryDtoSchema } from '@/modules/shop/controllers/dto/list-public-shops-query.dto';
+import { PublicShopSlugDtoSchema } from '@/modules/shop/controllers/dto/public-shop-slug.dto';
+import { ListPublicShopProductsQueryDtoSchema } from '@/modules/shop/controllers/dto/list-public-shop-products-query.dto';
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { I18nLang, I18nService } from 'nestjs-i18n';
@@ -29,7 +32,8 @@ export class PublicShopController {
   @ApiResponse({ status: 200, description: 'Shops retrieved' })
   @Get()
   async listShops(
-    @Query() query: ListPublicShopsQueryDto,
+    @Query({ schema: ListPublicShopsQueryDtoSchema })
+    query: ListPublicShopsQueryDto,
     @I18nLang() lang: string,
   ) {
     const result = await this.listPublicShopsQuery.execute(query, lang);
@@ -49,8 +53,9 @@ export class PublicShopController {
   @ApiNotFoundResponse('Shop')
   @Get(':slug/products')
   async listShopProducts(
-    @Param() params: PublicShopSlugDto,
-    @Query() query: ListPublicShopProductsQueryDto,
+    @Param({ schema: PublicShopSlugDtoSchema }) params: PublicShopSlugDto,
+    @Query({ schema: ListPublicShopProductsQueryDtoSchema })
+    query: ListPublicShopProductsQueryDto,
     @I18nLang() lang: string,
   ) {
     const result = await this.listPublicShopProductsQuery.execute(
@@ -77,7 +82,7 @@ export class PublicShopController {
   @ApiNotFoundResponse('Shop')
   @Get(':slug')
   async getPublicShopBySlug(
-    @Param() params: PublicShopSlugDto,
+    @Param({ schema: PublicShopSlugDtoSchema }) params: PublicShopSlugDto,
     @I18nLang() lang: string,
   ) {
     const shop = await this.getPublicShopBySlugQuery.execute(params.slug, lang);

@@ -1,8 +1,10 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 const orderItemParamSchema = z.object({
   orderItemId: z.string().uuid(),
 });
 
-export class OrderItemParamDto extends createZodDto(orderItemParamSchema) {}
+export const OrderItemParamDtoSchema = orderItemParamSchema;
+export type OrderItemParamDto = import('zod').output<
+  typeof OrderItemParamDtoSchema
+>;

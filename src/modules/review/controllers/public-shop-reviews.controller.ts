@@ -1,3 +1,5 @@
+import { PublicShopSlugDtoSchema } from '@/modules/review/controllers/dto/public-shop-slug.dto';
+import { ListPublicShopReviewsQueryDtoSchema } from '@/modules/review/controllers/dto/list-public-shop-reviews-query.dto';
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { I18nLang, I18nService } from 'nestjs-i18n';
@@ -23,8 +25,9 @@ export class PublicShopReviewsController {
   @ApiNotFoundResponse('Shop')
   @Get(':slug/reviews')
   async listShopReviews(
-    @Param() params: PublicShopSlugDto,
-    @Query() query: ListPublicShopReviewsQueryDto,
+    @Param({ schema: PublicShopSlugDtoSchema }) params: PublicShopSlugDto,
+    @Query({ schema: ListPublicShopReviewsQueryDtoSchema })
+    query: ListPublicShopReviewsQueryDto,
     @I18nLang() lang: string,
   ) {
     const result = await this.getPublicShopReviewsQuery.execute(

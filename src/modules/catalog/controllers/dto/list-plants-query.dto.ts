@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { ProductStatusEnum } from '@/_db/drizzle/enum';
 import { PaginationParamsSchema } from '@/libs/schemas/pagination.schema';
@@ -13,4 +12,7 @@ export const listPlantsQuerySchema = PaginationParamsSchema.extend({
   sortOrder: z.enum(['asc', 'desc']).default('desc'),
 });
 
-export class ListPlantsQueryDto extends createZodDto(listPlantsQuerySchema) {}
+export const ListPlantsQueryDtoSchema = listPlantsQuerySchema;
+export type ListPlantsQueryDto = import('zod').output<
+  typeof ListPlantsQueryDtoSchema
+>;

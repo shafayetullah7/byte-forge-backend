@@ -1,3 +1,7 @@
+import { ProductIdParamDtoSchema } from '@/modules/review/controllers/dto/product-id-param.dto';
+import { SellerReviewQueryDtoSchema } from '@/modules/review/controllers/dto/seller-review-query.dto';
+import { ReviewIdParamDtoSchema } from '@/modules/review/controllers/dto/review-id-param.dto';
+import { ReportReviewDtoSchema } from '@/modules/review/controllers/dto/report-review.dto';
 import {
   Body,
   Controller,
@@ -35,8 +39,8 @@ export class SellerReviewsController {
   @Get('products/:productId/reviews')
   async getProductReviews(
     @AuthenticUser() authUser: TAuthenticUser,
-    @Param() params: ProductIdParamDto,
-    @Query() query: SellerReviewQueryDto,
+    @Param({ schema: ProductIdParamDtoSchema }) params: ProductIdParamDto,
+    @Query({ schema: SellerReviewQueryDtoSchema }) query: SellerReviewQueryDto,
   ) {
     const data = await this.listSellerProductReviewsQuery.execute(
       authUser.user.id,
@@ -54,8 +58,8 @@ export class SellerReviewsController {
   @Post('reviews/:reviewId/report')
   async reportReview(
     @AuthenticUser() authUser: TAuthenticUser,
-    @Param() params: ReviewIdParamDto,
-    @Body() body: ReportReviewDto,
+    @Param({ schema: ReviewIdParamDtoSchema }) params: ReviewIdParamDto,
+    @Body({ schema: ReportReviewDtoSchema }) body: ReportReviewDto,
   ) {
     const data = await this.reportSellerReviewCommand.execute(
       authUser.user.id,

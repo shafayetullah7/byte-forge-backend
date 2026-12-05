@@ -1,3 +1,8 @@
+import { SellerOrdersFilterDtoSchema } from '@/modules/order/controllers/dto/seller-orders-filter.dto';
+import { OrderIdParamDtoSchema } from '@/modules/order/controllers/dto/seller-orders-filter.dto';
+import { UpdateOrderStatusDtoSchema } from '@/modules/order/controllers/dto/update-order-status.dto';
+import { ShipOrderDtoSchema } from '@/modules/order/controllers/dto/ship-order.dto';
+import { CancelSellerOrderDtoSchema } from '@/modules/order/controllers/dto/cancel-order.dto';
 import {
   Body,
   Controller,
@@ -61,7 +66,8 @@ export class SellerOrdersController {
   @UseGuards(VerifiedUserAuthGuard, SellerShopGuard)
   async getOrders(
     @AuthenticShop() shop: TAuthorizedShop,
-    @Query() query: SellerOrdersFilterDto,
+    @Query({ schema: SellerOrdersFilterDtoSchema })
+    query: SellerOrdersFilterDto,
     @I18nLang() lang: string,
   ) {
     const result = await this.listSellerOrdersQuery.execute(
@@ -106,7 +112,7 @@ export class SellerOrdersController {
   @UseGuards(VerifiedUserAuthGuard, SellerShopGuard)
   async getOrder(
     @AuthenticShop() shop: TAuthorizedShop,
-    @Param() params: OrderIdParamDto,
+    @Param({ schema: OrderIdParamDtoSchema }) params: OrderIdParamDto,
     @I18nLang() lang: string,
   ) {
     const data = await this.getSellerOrderQuery.execute(
@@ -131,8 +137,8 @@ export class SellerOrdersController {
   async updateStatus(
     @AuthenticShop() shop: TAuthorizedShop,
     @AuthenticUser() authUser: TAuthenticUser,
-    @Param() params: OrderIdParamDto,
-    @Body() body: UpdateOrderStatusDto,
+    @Param({ schema: OrderIdParamDtoSchema }) params: OrderIdParamDto,
+    @Body({ schema: UpdateOrderStatusDtoSchema }) body: UpdateOrderStatusDto,
     @I18nLang() lang: string,
   ) {
     const data = await this.updateSellerOrderStatusCommand.execute(
@@ -163,8 +169,8 @@ export class SellerOrdersController {
   async shipOrder(
     @AuthenticShop() shop: TAuthorizedShop,
     @AuthenticUser() authUser: TAuthenticUser,
-    @Param() params: OrderIdParamDto,
-    @Body() body: ShipOrderDto,
+    @Param({ schema: OrderIdParamDtoSchema }) params: OrderIdParamDto,
+    @Body({ schema: ShipOrderDtoSchema }) body: ShipOrderDto,
     @I18nLang() lang: string,
   ) {
     const data = await this.shipSellerOrderCommand.execute(
@@ -198,8 +204,8 @@ export class SellerOrdersController {
   async cancelOrder(
     @AuthenticShop() shop: TAuthorizedShop,
     @AuthenticUser() authUser: TAuthenticUser,
-    @Param() params: OrderIdParamDto,
-    @Body() body: CancelSellerOrderDto,
+    @Param({ schema: OrderIdParamDtoSchema }) params: OrderIdParamDto,
+    @Body({ schema: CancelSellerOrderDtoSchema }) body: CancelSellerOrderDto,
     @I18nLang() lang: string,
   ) {
     const data = await this.cancelSellerOrderCommand.execute(

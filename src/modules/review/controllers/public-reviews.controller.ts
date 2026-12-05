@@ -1,3 +1,6 @@
+import { ProductReviewParamDtoSchema } from '@/modules/review/controllers/dto/product-review-param.dto';
+import { PublicReviewQueryDtoSchema } from '@/modules/review/controllers/dto/public-review-query.dto';
+import { PlantReviewParamDtoSchema } from '@/modules/review/controllers/dto/plant-review-param.dto';
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ResponseService } from '@/libs/modules/response/response.service';
@@ -25,8 +28,9 @@ export class PublicReviewsController {
   @ApiOperation({ summary: 'List approved reviews for a product' })
   @Get('products/:productId')
   async getProductReviews(
-    @Param() params: ProductReviewParamDto,
-    @Query() query: PublicReviewQueryDto,
+    @Param({ schema: ProductReviewParamDtoSchema })
+    params: ProductReviewParamDto,
+    @Query({ schema: PublicReviewQueryDtoSchema }) query: PublicReviewQueryDto,
   ) {
     const data = await this.getPublicProductReviewsQuery.execute(
       params.productId,
@@ -42,8 +46,8 @@ export class PublicReviewsController {
   @ApiOperation({ summary: 'List approved reviews for a plant slug' })
   @Get('plants/:slug')
   async getPlantReviews(
-    @Param() params: PlantReviewParamDto,
-    @Query() query: PublicReviewQueryDto,
+    @Param({ schema: PlantReviewParamDtoSchema }) params: PlantReviewParamDto,
+    @Query({ schema: PublicReviewQueryDtoSchema }) query: PublicReviewQueryDto,
   ) {
     const data = await this.getPublicPlantReviewsQuery.execute(
       params.slug,

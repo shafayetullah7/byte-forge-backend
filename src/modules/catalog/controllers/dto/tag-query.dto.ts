@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { PaginationParamsSchema } from '@/libs/schemas/pagination.schema';
 
@@ -12,4 +11,5 @@ const tagQuerySchema = PaginationParamsSchema.extend({
   sortOrder: z.enum(['asc', 'desc']).optional().default('desc'),
 });
 
-export class TagQueryDto extends createZodDto(tagQuerySchema) {}
+export const TagQueryDtoSchema = tagQuerySchema;
+export type TagQueryDto = import('zod').output<typeof TagQueryDtoSchema>;

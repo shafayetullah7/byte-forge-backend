@@ -1,3 +1,6 @@
+import { CreateLanguageDtoSchema } from '@/modules/platform/controllers/dto/create-language.dto';
+import { LanguageCodeParamDtoSchema } from '@/modules/platform/controllers/dto/language-code-param.dto';
+import { UpdateLanguageDtoSchema } from '@/modules/platform/controllers/dto/update-language.dto';
 import {
   Controller,
   Get,
@@ -51,7 +54,9 @@ export class AdminLanguagesController {
   @ApiResponse({ status: 201, description: 'Language created' })
   @ApiBadRequestResponse()
   @Post()
-  async create(@Body() createDto: CreateLanguageDto) {
+  async create(
+    @Body({ schema: CreateLanguageDtoSchema }) createDto: CreateLanguageDto,
+  ) {
     const data = await this.createLanguageCommand.execute(createDto);
     return this.responseService.success({
       data,
@@ -65,8 +70,8 @@ export class AdminLanguagesController {
   @ApiNotFoundResponse('Language')
   @Patch(':code')
   async update(
-    @Param() param: LanguageCodeParamDto,
-    @Body() updateDto: UpdateLanguageDto,
+    @Param({ schema: LanguageCodeParamDtoSchema }) param: LanguageCodeParamDto,
+    @Body({ schema: UpdateLanguageDtoSchema }) updateDto: UpdateLanguageDto,
   ) {
     const data = await this.updateLanguageCommand.execute(
       param.code,

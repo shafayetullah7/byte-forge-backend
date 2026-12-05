@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 /** Matches `shopSlugParamSchema` / `PublicShopSlugDto` in ShopModule for route parity. */
@@ -12,4 +11,7 @@ export const publicShopSlugSchema = z.object({
     }),
 });
 
-export class PublicShopSlugDto extends createZodDto(publicShopSlugSchema) {}
+export const PublicShopSlugDtoSchema = publicShopSlugSchema;
+export type PublicShopSlugDto = import('zod').output<
+  typeof PublicShopSlugDtoSchema
+>;

@@ -1,3 +1,10 @@
+import { ApplySellerDtoSchema } from '@/modules/shop/controllers/dto/apply-seller.dto';
+import { UpdateShopDtoSchema } from '@/modules/shop/controllers/dto/update-shop.dto';
+import { UpdateBrandingDtoSchema } from '@/modules/shop/controllers/dto/update-branding.dto';
+import { UpdateShopInfoDtoSchema } from '@/modules/shop/controllers/dto/update-shop-info.dto';
+import { UpdateShopContactDtoSchema } from '@/modules/shop/controllers/dto/update-shop-contact.dto';
+import { UpdateShopAddressDtoSchema } from '@/modules/shop/controllers/dto/update-shop-address.dto';
+import { UpdateVerificationDtoSchema } from '@/modules/shop/controllers/dto/update-verification.dto';
 import {
   Body,
   Controller,
@@ -100,7 +107,7 @@ export class SellerShopProfileController {
   @Post('apply')
   @UseGuards(VerifiedUserAuthGuard)
   async applyAsSeller(
-    @Body() dto: ApplySellerDto,
+    @Body({ schema: ApplySellerDtoSchema }) dto: ApplySellerDto,
     @AuthenticUser() authenticUser: TAuthenticUser,
     @I18nLang() lang: string,
   ): Promise<SuccessResponse<TShop>> {
@@ -189,7 +196,7 @@ export class SellerShopProfileController {
   @Patch('my-shop')
   @UseGuards(VerifiedUserAuthGuard, SellerShopGuard)
   async updateMyShop(
-    @Body() dto: UpdateShopDto,
+    @Body({ schema: UpdateShopDtoSchema }) dto: UpdateShopDto,
     @AuthenticShop() shop: TAuthorizedShop,
     @I18nLang() lang: string,
   ): Promise<SuccessResponse<LocalizedShopDetails>> {
@@ -212,7 +219,7 @@ export class SellerShopProfileController {
   @Patch('my-shop/branding')
   @UseGuards(VerifiedUserAuthGuard, SellerShopGuard)
   async updateMyBranding(
-    @Body() dto: UpdateBrandingDto,
+    @Body({ schema: UpdateBrandingDtoSchema }) dto: UpdateBrandingDto,
     @AuthenticShop() shop: TAuthorizedShop,
     @I18nLang() lang: string,
   ): Promise<SuccessResponse<LocalizedShopDetails>> {
@@ -239,7 +246,7 @@ export class SellerShopProfileController {
   @Put('my-shop')
   @UseGuards(VerifiedUserAuthGuard, SellerShopGuard)
   async upsertMyShopInfo(
-    @Body() dto: UpdateShopInfoDto,
+    @Body({ schema: UpdateShopInfoDtoSchema }) dto: UpdateShopInfoDto,
     @AuthenticShop() shop: TAuthorizedShop,
     @I18nLang() lang: string,
   ): Promise<SuccessResponse<LocalizedShopDetails>> {
@@ -266,7 +273,7 @@ export class SellerShopProfileController {
   @Put('my-shop/contact')
   @UseGuards(VerifiedUserAuthGuard, SellerShopGuard)
   async upsertMyShopContact(
-    @Body() dto: UpdateShopContactDto,
+    @Body({ schema: UpdateShopContactDtoSchema }) dto: UpdateShopContactDto,
     @AuthenticShop() shop: TAuthorizedShop,
     @I18nLang() lang: string,
   ): Promise<SuccessResponse<LocalizedShopDetails>> {
@@ -293,7 +300,7 @@ export class SellerShopProfileController {
   @Patch('my-shop/address')
   @UseGuards(VerifiedUserAuthGuard, SellerShopGuard)
   async updateMyShopAddress(
-    @Body() dto: UpdateShopAddressDto,
+    @Body({ schema: UpdateShopAddressDtoSchema }) dto: UpdateShopAddressDto,
     @AuthenticShop() shop: TAuthorizedShop,
     @I18nLang() lang: string,
   ): Promise<SuccessResponse<LocalizedShopDetails>> {
@@ -353,7 +360,7 @@ export class SellerShopProfileController {
   @Patch('my-shop/verification')
   @UseGuards(VerifiedUserAuthGuard, SellerShopGuard)
   async updateMyShopVerification(
-    @Body() dto: UpdateVerificationDto,
+    @Body({ schema: UpdateVerificationDtoSchema }) dto: UpdateVerificationDto,
     @AuthenticShop() shop: TAuthorizedShop,
     @I18nLang() lang: string,
   ): Promise<SuccessResponse<VerificationStatusResponse>> {
@@ -387,7 +394,7 @@ export class SellerShopProfileController {
   @Patch('my-shop/submit-for-review')
   @UseGuards(VerifiedUserAuthGuard, SellerShopGuard)
   async submitForReview(
-    @Body() dto: UpdateShopDto,
+    @Body({ schema: UpdateShopDtoSchema }) dto: UpdateShopDto,
     @AuthenticShop() shop: TAuthorizedShop,
     @I18nLang() lang: string,
   ): Promise<SuccessResponse<Record<string, never>>> {

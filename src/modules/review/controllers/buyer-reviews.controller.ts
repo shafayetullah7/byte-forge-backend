@@ -1,3 +1,6 @@
+import { ListBuyerReviewsQueryDtoSchema } from '@/modules/review/controllers/dto/list-buyer-reviews-query.dto';
+import { OrderItemParamDtoSchema } from '@/modules/review/controllers/dto/order-item-param.dto';
+import { CreateReviewDtoSchema } from '@/modules/review/controllers/dto/create-review.dto';
 import {
   Body,
   Controller,
@@ -39,7 +42,8 @@ export class BuyerReviewsController {
   @Get()
   async listReviews(
     @AuthenticUser() authUser: TAuthenticUser,
-    @Query() query: ListBuyerReviewsQueryDto,
+    @Query({ schema: ListBuyerReviewsQueryDtoSchema })
+    query: ListBuyerReviewsQueryDto,
     @I18nLang() lang: string,
   ) {
     const result = await this.listBuyerReviewsQuery.execute(
@@ -59,7 +63,7 @@ export class BuyerReviewsController {
   @Get('eligibility/:orderItemId')
   async getEligibility(
     @AuthenticUser() authUser: TAuthenticUser,
-    @Param() params: OrderItemParamDto,
+    @Param({ schema: OrderItemParamDtoSchema }) params: OrderItemParamDto,
   ) {
     const data = await this.getBuyerReviewEligibilityQuery.execute(
       authUser.user.id,
@@ -76,7 +80,7 @@ export class BuyerReviewsController {
   @Post()
   async createReview(
     @AuthenticUser() authUser: TAuthenticUser,
-    @Body() dto: CreateReviewDto,
+    @Body({ schema: CreateReviewDtoSchema }) dto: CreateReviewDto,
   ) {
     const data = await this.createBuyerReviewCommand.execute(authUser.user.id, {
       orderItemId: dto.orderItemId,

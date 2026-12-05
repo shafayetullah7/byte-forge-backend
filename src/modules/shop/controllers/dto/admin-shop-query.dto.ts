@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { ShopStatusEnum, ShopVerificationStatusEnum } from '@/_db/drizzle/enum';
 import { PaginationParamsSchema } from '@/libs/schemas/pagination.schema';
@@ -8,4 +7,7 @@ const adminShopQuerySchema = PaginationParamsSchema.extend({
   verificationStatus: z.nativeEnum(ShopVerificationStatusEnum).optional(),
 });
 
-export class AdminShopQueryDto extends createZodDto(adminShopQuerySchema) {}
+export const AdminShopQueryDtoSchema = adminShopQuerySchema;
+export type AdminShopQueryDto = import('zod').output<
+  typeof AdminShopQueryDtoSchema
+>;

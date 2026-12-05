@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { SlugSchema } from '@/libs/schemas/slug.schema';
 import { articleTranslationsSchema } from './create-article.dto';
@@ -11,4 +10,7 @@ export const updateArticleSchema = z.object({
   translations: articleTranslationsSchema.partial().optional(),
 });
 
-export class UpdateArticleDto extends createZodDto(updateArticleSchema) {}
+export const UpdateArticleDtoSchema = updateArticleSchema;
+export type UpdateArticleDto = import('zod').output<
+  typeof UpdateArticleDtoSchema
+>;

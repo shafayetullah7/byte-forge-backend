@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 const updateLanguageSchema = z.object({
@@ -7,4 +6,7 @@ const updateLanguageSchema = z.object({
   isActive: z.boolean().optional(),
 });
 
-export class UpdateLanguageDto extends createZodDto(updateLanguageSchema) {}
+export const UpdateLanguageDtoSchema = updateLanguageSchema;
+export type UpdateLanguageDto = import('zod').output<
+  typeof UpdateLanguageDtoSchema
+>;

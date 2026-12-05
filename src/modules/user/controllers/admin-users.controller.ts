@@ -1,3 +1,5 @@
+import { AdminUsersQueryDtoSchema } from '@/modules/user/controllers/dto/admin-users-query.dto';
+import { AdminUserIdParamDtoSchema } from '@/modules/user/controllers/dto/admin-users-query.dto';
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { I18nLang } from 'nestjs-i18n';
@@ -23,7 +25,9 @@ export class AdminUsersController {
 
   @ApiOperation({ summary: 'Search marketplace users (buyers)' })
   @Get()
-  async listUsers(@Query() query: AdminUsersQueryDto) {
+  async listUsers(
+    @Query({ schema: AdminUsersQueryDtoSchema }) query: AdminUsersQueryDto,
+  ) {
     const result = await this.listAdminUsersQuery.execute(query);
     return this.responseService.paginated({
       message: 'Users retrieved successfully',
@@ -34,7 +38,9 @@ export class AdminUsersController {
 
   @ApiOperation({ summary: 'Get user profile for support' })
   @Get(':userId')
-  async getUser(@Param() params: AdminUserIdParamDto) {
+  async getUser(
+    @Param({ schema: AdminUserIdParamDtoSchema }) params: AdminUserIdParamDto,
+  ) {
     const data = await this.getAdminUserQuery.execute(params.userId);
     return this.responseService.success({
       message: 'User retrieved successfully',
@@ -45,7 +51,7 @@ export class AdminUsersController {
   @ApiOperation({ summary: 'Get recent orders for a user' })
   @Get(':userId/orders')
   async getUserOrders(
-    @Param() params: AdminUserIdParamDto,
+    @Param({ schema: AdminUserIdParamDtoSchema }) params: AdminUserIdParamDto,
     @I18nLang() lang: string,
   ) {
     const result = await this.listAdminOrdersQuery.execute(

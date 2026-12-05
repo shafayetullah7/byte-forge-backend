@@ -1,3 +1,7 @@
+import { ListArticlesQueryDtoSchema } from '@/modules/content/controllers/dto/list-articles-query.dto';
+import { ArticleIdParamDtoSchema } from '@/modules/content/controllers/dto/article-id-param.dto';
+import { CreateArticleDtoSchema } from '@/modules/content/controllers/dto/create-article.dto';
+import { UpdateArticleDtoSchema } from '@/modules/content/controllers/dto/update-article.dto';
 import {
   Body,
   Controller,
@@ -56,7 +60,7 @@ export class SellerArticlesController {
   @UseGuards(VerifiedUserAuthGuard, SellerShopGuard)
   async list(
     @AuthenticShop() shop: TAuthorizedShop,
-    @Query() query: ListArticlesQueryDto,
+    @Query({ schema: ListArticlesQueryDtoSchema }) query: ListArticlesQueryDto,
     @I18nLang() lang: string,
   ) {
     const result = await this.listSellerArticlesQuery.execute(shop.id, query);
@@ -76,7 +80,7 @@ export class SellerArticlesController {
   @UseGuards(VerifiedUserAuthGuard, SellerShopGuard)
   async get(
     @AuthenticShop() shop: TAuthorizedShop,
-    @Param() params: ArticleIdParamDto,
+    @Param({ schema: ArticleIdParamDtoSchema }) params: ArticleIdParamDto,
     @I18nLang() lang: string,
   ) {
     const data = await this.getSellerArticleQuery.execute(shop.id, params.id);
@@ -95,7 +99,7 @@ export class SellerArticlesController {
   @UseGuards(VerifiedUserAuthGuard, SellerShopGuard)
   async create(
     @AuthenticShop() shop: TAuthorizedShop,
-    @Body() dto: CreateArticleDto,
+    @Body({ schema: CreateArticleDtoSchema }) dto: CreateArticleDto,
     @I18nLang() lang: string,
   ) {
     const data = await this.createArticleCommand.execute(shop.id, dto);
@@ -114,8 +118,8 @@ export class SellerArticlesController {
   @UseGuards(VerifiedUserAuthGuard, SellerShopGuard)
   async update(
     @AuthenticShop() shop: TAuthorizedShop,
-    @Param() params: ArticleIdParamDto,
-    @Body() dto: UpdateArticleDto,
+    @Param({ schema: ArticleIdParamDtoSchema }) params: ArticleIdParamDto,
+    @Body({ schema: UpdateArticleDtoSchema }) dto: UpdateArticleDto,
     @I18nLang() lang: string,
   ) {
     const data = await this.updateArticleCommand.execute(
@@ -138,7 +142,7 @@ export class SellerArticlesController {
   @UseGuards(VerifiedUserAuthGuard, SellerShopGuard)
   async submit(
     @AuthenticShop() shop: TAuthorizedShop,
-    @Param() params: ArticleIdParamDto,
+    @Param({ schema: ArticleIdParamDtoSchema }) params: ArticleIdParamDto,
     @I18nLang() lang: string,
   ) {
     const data = await this.submitArticleCommand.execute(
@@ -161,7 +165,7 @@ export class SellerArticlesController {
   @UseGuards(VerifiedUserAuthGuard, SellerShopGuard)
   async archive(
     @AuthenticShop() shop: TAuthorizedShop,
-    @Param() params: ArticleIdParamDto,
+    @Param({ schema: ArticleIdParamDtoSchema }) params: ArticleIdParamDto,
     @I18nLang() lang: string,
   ) {
     const data = await this.archiveArticleCommand.execute(shop.id, params.id);
@@ -180,7 +184,7 @@ export class SellerArticlesController {
   @UseGuards(VerifiedUserAuthGuard, SellerShopGuard)
   async delete(
     @AuthenticShop() shop: TAuthorizedShop,
-    @Param() params: ArticleIdParamDto,
+    @Param({ schema: ArticleIdParamDtoSchema }) params: ArticleIdParamDto,
     @I18nLang() lang: string,
   ) {
     const data = await this.deleteArticleCommand.execute(shop.id, params.id);

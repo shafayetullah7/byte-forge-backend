@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 export const searchSuggestQuerySchema = z.object({
@@ -10,6 +9,7 @@ export const searchSuggestQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(20).optional().default(20),
 });
 
-export class SearchSuggestQueryDto extends createZodDto(
-  searchSuggestQuerySchema,
-) {}
+export const SearchSuggestQueryDtoSchema = searchSuggestQuerySchema;
+export type SearchSuggestQueryDto = import('zod').output<
+  typeof SearchSuggestQueryDtoSchema
+>;

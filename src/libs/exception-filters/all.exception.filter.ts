@@ -12,7 +12,6 @@ import {
   ConflictException,
   Logger,
 } from '@nestjs/common';
-import { ZodError } from 'zod';
 import { DrizzleError } from 'drizzle-orm';
 import { Response } from 'express';
 import { ResponseService } from '../modules/response/response.service';
@@ -20,7 +19,6 @@ import { CustomException } from '../exceptions/custom.exception';
 import { ErrorCode } from '../modules/response/dto/error.schema';
 import { ResponseValidationError } from '../modules/response/dto/response.validation.error.schema';
 import { AppEnvService } from '../../_config/app-env/app-env.service';
-import { ZodValidationException } from 'nestjs-zod';
 import {
   SchemaValidationException,
   type SchemaIssue,
@@ -50,15 +48,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const i18n = I18nContext.current();
     const lang = i18n ? i18n.lang : 'en';
 
-    // 1. Schema validation errors (native and legacy during migration)
-    if (
-      exception instanceof SchemaValidationException ||
-      exception instanceof ZodValidationException
-    ) {
-      const issues =
-        exception instanceof SchemaValidationException
-          ? exception.issues
-          : (exception.getZodError() as ZodError).issues;
+    // 1. Schema validation errors
+    if (exception instanceof SchemaValidationException) {
+      const issues = exception.issues;
       const validationErrors = this.formatSchemaIssues(issues, lang);
       this.logger.error(`Validation Error [${JSON.stringify(issues)}]`);
       return this.responseService.error({
@@ -158,11 +150,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const res = exception.getResponse();
     let validationErrors: ResponseValidationError[] = [];
 
-    if (res instanceof ZodValidationException) {
-      validationErrors = this.formatSchemaIssues(
-        (res.getZodError() as ZodError).issues,
-        lang,
-      );
+    if (res instanceof SchemaValidationException) {
+      validationErrors = this.formatSchemaIssues(res.issues, lang);
       return this.responseService.error({
         statusCode: HttpStatus.BAD_REQUEST,
         code: ErrorCode.VALIDATION_ERROR,

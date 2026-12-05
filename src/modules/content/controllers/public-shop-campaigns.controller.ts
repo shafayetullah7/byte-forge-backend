@@ -1,3 +1,5 @@
+import { PublicShopSlugDtoSchema } from '@/modules/content/controllers/dto/public-shop-slug.dto';
+import { PublicShopCampaignSlugDtoSchema } from '@/modules/content/controllers/dto/public-shop-campaign-slug.dto';
 import { Controller, Get, Param } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { I18nLang } from 'nestjs-i18n';
@@ -25,7 +27,9 @@ export class PublicShopCampaignsController {
   @ApiOperation({ summary: 'Get shop campaign highlights' })
   @ApiNotFoundResponse('Shop')
   @Get(':slug/campaigns/highlights')
-  async getCampaignHighlights(@Param() params: PublicShopSlugDto) {
+  async getCampaignHighlights(
+    @Param({ schema: PublicShopSlugDtoSchema }) params: PublicShopSlugDto,
+  ) {
     const data = await this.getPublicShopCampaignHighlightsQuery.execute(
       params.slug,
     );
@@ -40,7 +44,8 @@ export class PublicShopCampaignsController {
   @ApiNotFoundResponse('Shop')
   @Get(':slug/campaigns/:campaignSlug')
   async getCampaignDetail(
-    @Param() params: PublicShopCampaignSlugDto,
+    @Param({ schema: PublicShopCampaignSlugDtoSchema })
+    params: PublicShopCampaignSlugDto,
     @I18nLang() lang: string,
   ) {
     const data = await this.getPublicShopCampaignQuery.execute(
@@ -59,7 +64,7 @@ export class PublicShopCampaignsController {
   @ApiNotFoundResponse('Shop')
   @Get(':slug/campaigns')
   async listCampaigns(
-    @Param() params: PublicShopSlugDto,
+    @Param({ schema: PublicShopSlugDtoSchema }) params: PublicShopSlugDto,
     @I18nLang() lang: string,
   ) {
     const data = await this.listPublicShopCampaignsQuery.execute(

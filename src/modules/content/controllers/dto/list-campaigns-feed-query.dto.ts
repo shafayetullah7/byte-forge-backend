@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 export const listCampaignsFeedQuerySchema = z.object({
@@ -6,6 +5,7 @@ export const listCampaignsFeedQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(48).optional().default(24),
 });
 
-export class ListCampaignsFeedQueryDto extends createZodDto(
-  listCampaignsFeedQuerySchema,
-) {}
+export const ListCampaignsFeedQueryDtoSchema = listCampaignsFeedQuerySchema;
+export type ListCampaignsFeedQueryDto = import('zod').output<
+  typeof ListCampaignsFeedQueryDtoSchema
+>;

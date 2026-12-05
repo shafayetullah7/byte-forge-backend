@@ -1,3 +1,4 @@
+import { ListCampaignsFeedQueryDtoSchema } from '@/modules/content/controllers/dto/list-campaigns-feed-query.dto';
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { I18nLang } from 'nestjs-i18n';
@@ -22,7 +23,8 @@ export class PublicCampaignsFeedController {
   })
   @Get('feed')
   async listFeed(
-    @Query() query: ListCampaignsFeedQueryDto,
+    @Query({ schema: ListCampaignsFeedQueryDtoSchema })
+    query: ListCampaignsFeedQueryDto,
     @I18nLang() lang: string,
   ) {
     const result = await this.listPublicCampaignsFeedQuery.execute(query, lang);

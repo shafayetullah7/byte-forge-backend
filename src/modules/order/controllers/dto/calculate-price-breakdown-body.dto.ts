@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { UUIDSchema } from '@/libs/schemas/uuid.schema';
 
@@ -12,6 +11,8 @@ export const CalculatePriceBreakdownBodySchema = z.object({
     .describe('List of cart item IDs to include in price calculation'),
 });
 
-export class CalculatePriceBreakdownBodyDto extends createZodDto(
-  CalculatePriceBreakdownBodySchema,
-) {}
+export const CalculatePriceBreakdownBodyDtoSchema =
+  CalculatePriceBreakdownBodySchema;
+export type CalculatePriceBreakdownBodyDto = import('zod').output<
+  typeof CalculatePriceBreakdownBodyDtoSchema
+>;

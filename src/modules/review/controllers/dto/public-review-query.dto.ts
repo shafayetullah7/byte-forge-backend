@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 const publicReviewQuerySchema = z.object({
@@ -7,6 +6,7 @@ const publicReviewQuerySchema = z.object({
   rating: z.coerce.number().int().min(1).max(5).optional(),
 });
 
-export class PublicReviewQueryDto extends createZodDto(
-  publicReviewQuerySchema,
-) {}
+export const PublicReviewQueryDtoSchema = publicReviewQuerySchema;
+export type PublicReviewQueryDto = import('zod').output<
+  typeof PublicReviewQueryDtoSchema
+>;

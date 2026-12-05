@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { PaymentMethodEnum } from '@/_db/drizzle/enum/payment-method.enum';
 
@@ -24,6 +23,7 @@ const createPaymentMethodSchema = z.object({
     .transform((v) => (v === '' ? null : v)),
 });
 
-export class CreatePaymentMethodDto extends createZodDto(
-  createPaymentMethodSchema,
-) {}
+export const CreatePaymentMethodDtoSchema = createPaymentMethodSchema;
+export type CreatePaymentMethodDto = import('zod').output<
+  typeof CreatePaymentMethodDtoSchema
+>;

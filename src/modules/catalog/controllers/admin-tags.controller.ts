@@ -1,3 +1,8 @@
+import { TagQueryDtoSchema } from '@/modules/catalog/controllers/dto/tag-query.dto';
+import { TagParamDtoSchema } from '@/modules/catalog/controllers/dto/tag-param.dto';
+import { UpdateTagDtoSchema } from '@/modules/catalog/controllers/dto/update-tag.dto';
+import { UpsertTagTranslationDtoSchema } from '@/modules/catalog/controllers/dto/upsert-tag-translation.dto';
+import { TagTranslationParamDtoSchema } from '@/modules/catalog/controllers/dto/tag-translation-param.dto';
 import {
   Body,
   Controller,
@@ -55,7 +60,7 @@ export class AdminTagsController {
   @ApiResponse({ status: 200, description: 'Tags retrieved' })
   @ApiPagination()
   @Get()
-  async findAll(@Query() query: TagQueryDto) {
+  async findAll(@Query({ schema: TagQueryDtoSchema }) query: TagQueryDto) {
     const list = await this.listAdminTagsQuery.execute(query);
     return this.responseService.paginated({
       message: 'Tags retrieved successfully',
@@ -68,7 +73,7 @@ export class AdminTagsController {
   @ApiResponse({ status: 200, description: 'Tag retrieved' })
   @ApiNotFoundResponse('Tag')
   @Get(':tagId')
-  async findOne(@Param() param: TagParamDto) {
+  async findOne(@Param({ schema: TagParamDtoSchema }) param: TagParamDto) {
     const data = await this.getAdminTagByIdQuery.execute(param.tagId);
     return this.responseService.success({
       message: 'Tag retrieved successfully',
@@ -82,8 +87,8 @@ export class AdminTagsController {
   @ApiNotFoundResponse('Tag')
   @Patch(':tagId')
   async update(
-    @Param() param: TagParamDto,
-    @Body() updateTagDto: UpdateTagDto,
+    @Param({ schema: TagParamDtoSchema }) param: TagParamDto,
+    @Body({ schema: UpdateTagDtoSchema }) updateTagDto: UpdateTagDto,
   ) {
     const data = await this.updateTagCommand.execute(param.tagId, updateTagDto);
     return this.responseService.success({
@@ -96,7 +101,7 @@ export class AdminTagsController {
   @ApiResponse({ status: 200, description: 'Tag deleted' })
   @ApiNotFoundResponse('Tag')
   @Delete(':tagId')
-  async remove(@Param() param: TagParamDto) {
+  async remove(@Param({ schema: TagParamDtoSchema }) param: TagParamDto) {
     await this.deleteTagCommand.execute(param.tagId);
     return this.responseService.success({
       message: 'Tag removed successfully',
@@ -107,7 +112,9 @@ export class AdminTagsController {
   @ApiOperation({ summary: 'Get tag translations' })
   @ApiResponse({ status: 200, description: 'Translations retrieved' })
   @Get(':tagId/translations')
-  async findAllTagTranslations(@Param() param: TagParamDto) {
+  async findAllTagTranslations(
+    @Param({ schema: TagParamDtoSchema }) param: TagParamDto,
+  ) {
     const data = await this.listTagTranslationsQuery.execute(param.tagId);
     return this.responseService.success({
       data,
@@ -120,8 +127,9 @@ export class AdminTagsController {
   @ApiResponse({ status: 200, description: 'Translation updated' })
   @Post(':tagId/translations')
   async upsertTagTranslation(
-    @Param() param: TagParamDto,
-    @Body() upsertDto: UpsertTagTranslationDto,
+    @Param({ schema: TagParamDtoSchema }) param: TagParamDto,
+    @Body({ schema: UpsertTagTranslationDtoSchema })
+    upsertDto: UpsertTagTranslationDto,
   ) {
     const data = await this.upsertTagTranslationCommand.execute(
       param.tagId,
@@ -136,7 +144,10 @@ export class AdminTagsController {
   @ApiOperation({ summary: 'Delete tag translation' })
   @ApiResponse({ status: 200, description: 'Translation deleted' })
   @Delete(':tagId/translations/:locale')
-  async removeTagTranslation(@Param() param: TagTranslationParamDto) {
+  async removeTagTranslation(
+    @Param({ schema: TagTranslationParamDtoSchema })
+    param: TagTranslationParamDto,
+  ) {
     await this.deleteTagTranslationCommand.execute(param.tagId, param.locale);
     return this.responseService.success({
       data: null,

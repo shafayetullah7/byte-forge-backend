@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 export const markDamagedSchema = z.object({
@@ -15,4 +14,5 @@ export const markDamagedSchema = z.object({
     .optional(),
 });
 
-export class MarkDamagedDto extends createZodDto(markDamagedSchema) {}
+export const MarkDamagedDtoSchema = markDamagedSchema;
+export type MarkDamagedDto = import('zod').output<typeof MarkDamagedDtoSchema>;

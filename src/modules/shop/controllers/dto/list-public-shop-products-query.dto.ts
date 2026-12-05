@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { PaginationParamsSchema } from '@/libs/schemas/pagination.schema';
 
@@ -9,6 +8,8 @@ export const listPublicShopProductsQuerySchema = PaginationParamsSchema.extend({
     .default('popular'),
 });
 
-export class ListPublicShopProductsQueryDto extends createZodDto(
-  listPublicShopProductsQuerySchema,
-) {}
+export const ListPublicShopProductsQueryDtoSchema =
+  listPublicShopProductsQuerySchema;
+export type ListPublicShopProductsQueryDto = import('zod').output<
+  typeof ListPublicShopProductsQueryDtoSchema
+>;

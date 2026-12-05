@@ -1,3 +1,4 @@
+import { GetTagByIdParamsDtoSchema } from '@/modules/catalog/controllers/dto/get-tag-by-id-params.dto';
 import { Controller, Get, Param } from '@nestjs/common';
 import {
   ApiTags,
@@ -52,7 +53,7 @@ export class PublicTagsController {
   @ApiParam({ name: 'id', description: 'Tag UUID' })
   @Get(':id')
   async findOne(
-    @Param() params: GetTagByIdParamsDto,
+    @Param({ schema: GetTagByIdParamsDtoSchema }) params: GetTagByIdParamsDto,
     @I18nLang() lang: string,
   ) {
     const data = await this.getPublicTagByIdQuery.execute(params.id, lang);

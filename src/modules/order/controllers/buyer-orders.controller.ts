@@ -1,3 +1,4 @@
+import { OrdersFilterDtoSchema } from '@/modules/order/controllers/dto/orders-pagination.dto';
 import {
   Controller,
   Get,
@@ -63,7 +64,7 @@ export class BuyerOrdersController {
   @Get()
   async getOrders(
     @AuthenticUser() authUser: TAuthenticUser,
-    @Query() query: OrdersFilterDto,
+    @Query({ schema: OrdersFilterDtoSchema }) query: OrdersFilterDto,
     @I18nLang() lang: string,
   ) {
     const result = await this.getBuyerOrdersQuery.execute(

@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 const expectedUpdatedAtSchema = z.string().datetime().optional();
@@ -18,6 +17,7 @@ export const UpdateOrderStatusSchema = z.object({
   expectedUpdatedAt: expectedUpdatedAtSchema,
 });
 
-export class UpdateOrderStatusDto extends createZodDto(
-  UpdateOrderStatusSchema,
-) {}
+export const UpdateOrderStatusDtoSchema = UpdateOrderStatusSchema;
+export type UpdateOrderStatusDto = import('zod').output<
+  typeof UpdateOrderStatusDtoSchema
+>;

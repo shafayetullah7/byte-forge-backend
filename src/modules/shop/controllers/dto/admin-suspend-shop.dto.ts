@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 const adminSuspendShopSchema = z.object({
@@ -7,4 +6,7 @@ const adminSuspendShopSchema = z.object({
     .min(10, 'Suspension reason must be at least 10 characters'),
 });
 
-export class AdminSuspendShopDto extends createZodDto(adminSuspendShopSchema) {}
+export const AdminSuspendShopDtoSchema = adminSuspendShopSchema;
+export type AdminSuspendShopDto = import('zod').output<
+  typeof AdminSuspendShopDtoSchema
+>;

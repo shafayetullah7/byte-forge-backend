@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 export const updateVerificationSchema = z.object({
@@ -13,6 +12,7 @@ export const updateVerificationSchema = z.object({
   utilityBillDocumentId: z.uuid({ message: 'Invalid UUID' }).optional(),
 });
 
-export class UpdateVerificationDto extends createZodDto(
-  updateVerificationSchema,
-) {}
+export const UpdateVerificationDtoSchema = updateVerificationSchema;
+export type UpdateVerificationDto = import('zod').output<
+  typeof UpdateVerificationDtoSchema
+>;

@@ -1,3 +1,4 @@
+import { ShopSlugParamDtoSchema } from '@/modules/shop/controllers/dto/shop-slug-param.dto';
 import {
   Controller,
   Delete,
@@ -63,7 +64,7 @@ export class BuyerShopFollowController {
   @Post(':slug/follow')
   async follow(
     @AuthenticUser() authUser: TAuthenticUser,
-    @Param() params: ShopSlugParamDto,
+    @Param({ schema: ShopSlugParamDtoSchema }) params: ShopSlugParamDto,
   ) {
     const data = await this.followShopCommand.execute(
       authUser.user.id,
@@ -83,7 +84,7 @@ export class BuyerShopFollowController {
   @Delete(':slug/follow')
   async unfollow(
     @AuthenticUser() authUser: TAuthenticUser,
-    @Param() params: ShopSlugParamDto,
+    @Param({ schema: ShopSlugParamDtoSchema }) params: ShopSlugParamDto,
   ) {
     const data = await this.unfollowShopCommand.execute(
       authUser.user.id,

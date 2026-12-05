@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { UUIDSchema } from './cart-item-id.params.dto';
 
@@ -18,4 +17,5 @@ export const MergeCartSchema = z.object({
     .max(50, 'Cannot merge more than 50 items'),
 });
 
-export class MergeCartDto extends createZodDto(MergeCartSchema) {}
+export const MergeCartDtoSchema = MergeCartSchema;
+export type MergeCartDto = import('zod').output<typeof MergeCartDtoSchema>;

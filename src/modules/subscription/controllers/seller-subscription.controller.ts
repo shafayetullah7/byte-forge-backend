@@ -1,3 +1,6 @@
+import { ListSellerSubscriptionInvoicesQueryDtoSchema } from '@/modules/subscription/controllers/dto/list-seller-subscription-invoices-query.dto';
+import { CreateSellerSubscriptionCheckoutDtoSchema } from '@/modules/subscription/controllers/dto/create-seller-subscription-checkout.dto';
+import { RedeemSubscriptionCouponDtoSchema } from '@/modules/subscription/controllers/dto/redeem-subscription-coupon.dto';
 import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { VerifiedUserAuthGuard } from '@/libs/guards/verified-user-auth-guard/verified-user-auth.guard';
@@ -57,7 +60,8 @@ export class SellerSubscriptionController {
   @UseGuards(VerifiedUserAuthGuard, SellerShopGuard)
   async listInvoices(
     @AuthenticShop() shop: TAuthorizedShop,
-    @Query() query: ListSellerSubscriptionInvoicesQueryDto,
+    @Query({ schema: ListSellerSubscriptionInvoicesQueryDtoSchema })
+    query: ListSellerSubscriptionInvoicesQueryDto,
   ) {
     const result = await this.listSellerSubscriptionInvoicesQuery.execute(
       shop.id,
@@ -81,7 +85,8 @@ export class SellerSubscriptionController {
   async createCheckout(
     @AuthenticShop() shop: TAuthorizedShop,
     @AuthenticUser() auth: TAuthenticUser,
-    @Body() dto: CreateSellerSubscriptionCheckoutDto,
+    @Body({ schema: CreateSellerSubscriptionCheckoutDtoSchema })
+    dto: CreateSellerSubscriptionCheckoutDto,
   ) {
     const data = await this.createSellerSubscriptionCheckoutCommand.execute(
       shop.id,
@@ -122,7 +127,8 @@ export class SellerSubscriptionController {
   @UseGuards(VerifiedUserAuthGuard, SellerShopGuard)
   async redeemCoupon(
     @AuthenticShop() shop: TAuthorizedShop,
-    @Body() dto: RedeemSubscriptionCouponDto,
+    @Body({ schema: RedeemSubscriptionCouponDtoSchema })
+    dto: RedeemSubscriptionCouponDto,
   ) {
     const data = await this.redeemSubscriptionCouponCommand.execute(
       shop.id,

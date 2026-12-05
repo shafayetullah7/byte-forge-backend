@@ -1,3 +1,11 @@
+import { CreateCategoryDtoSchema } from '@/modules/catalog/controllers/dto/create-category.dto';
+import { BulkImportCategoriesDtoSchema } from '@/modules/catalog/controllers/dto/bulk-import-categories.dto';
+import { CategoryQueryDtoSchema } from '@/modules/catalog/controllers/dto/category-query.dto';
+import { CategoryParamDtoSchema } from '@/modules/catalog/controllers/dto/category-param.dto';
+import { UpdateCategoryDtoSchema } from '@/modules/catalog/controllers/dto/update-category.dto';
+import { CategoryTranslationListParamDtoSchema } from '@/modules/catalog/controllers/dto/category-translation-list-param.dto';
+import { UpsertCategoryTranslationDtoSchema } from '@/modules/catalog/controllers/dto/upsert-category-translation.dto';
+import { CategoryTranslationParamDtoSchema } from '@/modules/catalog/controllers/dto/category-translation-param.dto';
 import {
   Body,
   Controller,
@@ -69,7 +77,10 @@ export class AdminCategoriesController {
   @ApiResponse({ status: 201, description: 'Category created' })
   @ApiBadRequestResponse()
   @Post()
-  async create(@Body() createCategoryDto: CreateCategoryDto) {
+  async create(
+    @Body({ schema: CreateCategoryDtoSchema })
+    createCategoryDto: CreateCategoryDto,
+  ) {
     const data = await this.createCategoryCommand.execute(createCategoryDto);
     return this.responseService.success({
       message: 'Category created successfully',
@@ -84,7 +95,10 @@ export class AdminCategoriesController {
   })
   @ApiBadRequestResponse()
   @Post('bulk-import')
-  async bulkImport(@Body() dto: BulkImportCategoriesDto) {
+  async bulkImport(
+    @Body({ schema: BulkImportCategoriesDtoSchema })
+    dto: BulkImportCategoriesDto,
+  ) {
     const data = await this.bulkImportCategoriesCommand.execute(dto);
     return this.responseService.success({
       message: data.dryRun
@@ -98,7 +112,10 @@ export class AdminCategoriesController {
   @ApiResponse({ status: 200, description: 'Categories retrieved' })
   @ApiPagination()
   @Get()
-  async findAll(@Query() query: CategoryQueryDto, @I18nLang() lang: string) {
+  async findAll(
+    @Query({ schema: CategoryQueryDtoSchema }) query: CategoryQueryDto,
+    @I18nLang() lang: string,
+  ) {
     const list = await this.listAdminCategoriesQuery.execute(query, lang);
     return this.responseService.paginated({
       message: 'Categories retrieved successfully',
@@ -132,7 +149,9 @@ export class AdminCategoriesController {
   @ApiOperation({ summary: 'Get category ancestors' })
   @ApiResponse({ status: 200, description: 'Category ancestors retrieved' })
   @Get(':id/ancestors')
-  async getAncestors(@Param() param: CategoryParamDto) {
+  async getAncestors(
+    @Param({ schema: CategoryParamDtoSchema }) param: CategoryParamDto,
+  ) {
     const data = await this.getAdminCategoryAncestorsQuery.execute(param.id);
     return this.responseService.success({
       message: 'Category ancestors retrieved successfully',
@@ -144,7 +163,10 @@ export class AdminCategoriesController {
   @ApiResponse({ status: 200, description: 'Category retrieved' })
   @ApiNotFoundResponse('Category')
   @Get(':id')
-  async findOne(@Param() param: CategoryParamDto, @I18nLang() lang: string) {
+  async findOne(
+    @Param({ schema: CategoryParamDtoSchema }) param: CategoryParamDto,
+    @I18nLang() lang: string,
+  ) {
     const data = await this.getAdminCategoryByIdQuery.execute(param.id, lang);
     return this.responseService.success({
       message: 'Category retrieved successfully',
@@ -158,8 +180,9 @@ export class AdminCategoriesController {
   @ApiNotFoundResponse('Category')
   @Patch(':id')
   async update(
-    @Param() param: CategoryParamDto,
-    @Body() updateCategoryDto: UpdateCategoryDto,
+    @Param({ schema: CategoryParamDtoSchema }) param: CategoryParamDto,
+    @Body({ schema: UpdateCategoryDtoSchema })
+    updateCategoryDto: UpdateCategoryDto,
     @I18nLang() lang: string,
   ) {
     const data = await this.updateCategoryCommand.execute(
@@ -177,7 +200,10 @@ export class AdminCategoriesController {
   @ApiResponse({ status: 200, description: 'Category deleted' })
   @ApiNotFoundResponse('Category')
   @Delete(':id')
-  async remove(@Param() param: CategoryParamDto, @I18nLang() lang: string) {
+  async remove(
+    @Param({ schema: CategoryParamDtoSchema }) param: CategoryParamDto,
+    @I18nLang() lang: string,
+  ) {
     await this.deleteCategoryCommand.execute(param.id, lang);
     return this.responseService.success({
       message: 'Category removed successfully',
@@ -188,7 +214,10 @@ export class AdminCategoriesController {
   @ApiOperation({ summary: 'Get category translations' })
   @ApiResponse({ status: 200, description: 'Translations retrieved' })
   @Get(':category_id/translations')
-  async findAllTranslations(@Param() param: CategoryTranslationListParamDto) {
+  async findAllTranslations(
+    @Param({ schema: CategoryTranslationListParamDtoSchema })
+    param: CategoryTranslationListParamDto,
+  ) {
     const data = await this.listCategoryTranslationsQuery.execute(
       param.category_id,
     );
@@ -203,8 +232,10 @@ export class AdminCategoriesController {
   @ApiResponse({ status: 200, description: 'Translation updated' })
   @Post(':category_id/translations')
   async upsertTranslation(
-    @Param() param: CategoryTranslationListParamDto,
-    @Body() upsertDto: UpsertCategoryTranslationDto,
+    @Param({ schema: CategoryTranslationListParamDtoSchema })
+    param: CategoryTranslationListParamDto,
+    @Body({ schema: UpsertCategoryTranslationDtoSchema })
+    upsertDto: UpsertCategoryTranslationDto,
   ) {
     const data = await this.upsertCategoryTranslationCommand.execute(
       param.category_id,
@@ -219,7 +250,10 @@ export class AdminCategoriesController {
   @ApiOperation({ summary: 'Delete category translation' })
   @ApiResponse({ status: 200, description: 'Translation deleted' })
   @Delete(':category_id/translations/:locale')
-  async removeTranslation(@Param() param: CategoryTranslationParamDto) {
+  async removeTranslation(
+    @Param({ schema: CategoryTranslationParamDtoSchema })
+    param: CategoryTranslationParamDto,
+  ) {
     await this.deleteCategoryTranslationCommand.execute(
       param.category_id,
       param.locale,

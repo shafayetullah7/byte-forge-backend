@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 const listSubscriptionPlansQuerySchema = z.object({
@@ -13,12 +12,15 @@ const listSubscriptionPlansQuerySchema = z.object({
     .transform((v) => v === 'true'),
 });
 
-export class ListSubscriptionPlansQueryDto extends createZodDto(
-  listSubscriptionPlansQuerySchema,
-) {}
+export const ListSubscriptionPlansQueryDtoSchema =
+  listSubscriptionPlansQuerySchema;
+export type ListSubscriptionPlansQueryDto = import('zod').output<
+  typeof ListSubscriptionPlansQueryDtoSchema
+>;
 
-export class SubscriptionPlanIdParamDto extends createZodDto(
-  z.object({
-    id: z.string().uuid(),
-  }),
-) {}
+export const SubscriptionPlanIdParamDtoSchema = z.object({
+  id: z.string().uuid(),
+});
+export type SubscriptionPlanIdParamDto = import('zod').output<
+  typeof SubscriptionPlanIdParamDtoSchema
+>;

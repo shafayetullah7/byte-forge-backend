@@ -1,3 +1,7 @@
+import { CreateAddressDtoSchema } from '@/modules/user/controllers/dto/create-address.dto';
+import { AddressPaginationDtoSchema } from '@/modules/user/controllers/dto/list-addresses-query.dto';
+import { AddressIdParamsDtoSchema } from '@/modules/user/controllers/dto/address-params.dto';
+import { UpdateAddressDtoSchema } from '@/modules/user/controllers/dto/update-address.dto';
 import {
   Body,
   Controller,
@@ -62,7 +66,7 @@ export class BuyerAddressesController {
   @Post()
   async create(
     @AuthenticUser() authUser: TAuthenticUser,
-    @Body() dto: CreateAddressDto,
+    @Body({ schema: CreateAddressDtoSchema }) dto: CreateAddressDto,
     @I18nLang() lang: string,
   ) {
     const result = await this.createAddressCommand.execute(
@@ -82,7 +86,7 @@ export class BuyerAddressesController {
   @Get()
   async findAll(
     @AuthenticUser() authUser: TAuthenticUser,
-    @Query() query: AddressPaginationDto,
+    @Query({ schema: AddressPaginationDtoSchema }) query: AddressPaginationDto,
     @I18nLang() lang: string,
   ) {
     const { addresses, total } = await this.getAddressesQuery.execute(
@@ -109,7 +113,7 @@ export class BuyerAddressesController {
   @ApiNotFoundResponse('Address')
   @Get(':id')
   async findById(
-    @Param() params: AddressIdParamsDto,
+    @Param({ schema: AddressIdParamsDtoSchema }) params: AddressIdParamsDto,
     @AuthenticUser() authUser: TAuthenticUser,
     @I18nLang() lang: string,
   ) {
@@ -132,9 +136,9 @@ export class BuyerAddressesController {
   @ApiNotFoundResponse('Address')
   @Patch(':id')
   async update(
-    @Param() params: AddressIdParamsDto,
+    @Param({ schema: AddressIdParamsDtoSchema }) params: AddressIdParamsDto,
     @AuthenticUser() authUser: TAuthenticUser,
-    @Body() dto: UpdateAddressDto,
+    @Body({ schema: UpdateAddressDtoSchema }) dto: UpdateAddressDto,
     @I18nLang() lang: string,
   ) {
     const result = await this.updateAddressCommand.execute(
@@ -155,7 +159,7 @@ export class BuyerAddressesController {
   @ApiNotFoundResponse('Address')
   @Delete(':id')
   async delete(
-    @Param() params: AddressIdParamsDto,
+    @Param({ schema: AddressIdParamsDtoSchema }) params: AddressIdParamsDto,
     @AuthenticUser() authUser: TAuthenticUser,
     @I18nLang() lang: string,
   ) {
@@ -173,7 +177,7 @@ export class BuyerAddressesController {
   @ApiNotFoundResponse('Address')
   @Patch(':id/default')
   async setDefault(
-    @Param() params: AddressIdParamsDto,
+    @Param({ schema: AddressIdParamsDtoSchema }) params: AddressIdParamsDto,
     @AuthenticUser() authUser: TAuthenticUser,
     @I18nLang() lang: string,
   ) {

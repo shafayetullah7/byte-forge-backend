@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { SlugSchema } from '@/libs/schemas/slug.schema';
 
@@ -7,4 +6,7 @@ const updateTagGroupSchema = z.object({
   isActive: z.boolean().optional(),
 });
 
-export class UpdateTagGroupDto extends createZodDto(updateTagGroupSchema) {}
+export const UpdateTagGroupDtoSchema = updateTagGroupSchema;
+export type UpdateTagGroupDto = import('zod').output<
+  typeof UpdateTagGroupDtoSchema
+>;

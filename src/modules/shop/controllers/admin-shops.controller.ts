@@ -1,3 +1,7 @@
+import { AdminShopIdParamDtoSchema } from '@/modules/shop/controllers/dto/admin-shop-id-param.dto';
+import { AdminShopQueryDtoSchema } from '@/modules/shop/controllers/dto/admin-shop-query.dto';
+import { AdminSuspendShopDtoSchema } from '@/modules/shop/controllers/dto/admin-suspend-shop.dto';
+import { AdminDeactivateShopDtoSchema } from '@/modules/shop/controllers/dto/admin-deactivate-shop.dto';
 import {
   Body,
   Controller,
@@ -79,7 +83,9 @@ export class AdminShopsController {
   @ApiNotFoundResponse('Shop')
   @Post(':id/approve')
   @UseGuards(AdminAuthGuard)
-  async approveShop(@Param() params: AdminShopIdParamDto) {
+  async approveShop(
+    @Param({ schema: AdminShopIdParamDtoSchema }) params: AdminShopIdParamDto,
+  ) {
     const verification = await this.approveShopCommand.execute(params.id);
     return this.responseService.success({
       message: 'Shop approved successfully',
@@ -95,7 +101,7 @@ export class AdminShopsController {
   @Post(':id/reject')
   @UseGuards(AdminAuthGuard)
   async rejectShop(
-    @Param() params: AdminShopIdParamDto,
+    @Param({ schema: AdminShopIdParamDtoSchema }) params: AdminShopIdParamDto,
     @Body() dto: AdminRejectShopDto,
   ) {
     const verification = await this.rejectShopCommand.execute(params.id, dto);
@@ -115,7 +121,9 @@ export class AdminShopsController {
   @ApiUnauthorizedResponse()
   @Get()
   @UseGuards(AdminAuthGuard)
-  async getAllShops(@Query() query: AdminShopQueryDto) {
+  async getAllShops(
+    @Query({ schema: AdminShopQueryDtoSchema }) query: AdminShopQueryDto,
+  ) {
     const result = await this.listAdminShopsQuery.execute(query);
     return this.responseService.paginated({
       message: 'Shops retrieved successfully',
@@ -144,7 +152,9 @@ export class AdminShopsController {
   @ApiNotFoundResponse('Shop')
   @Get(':id')
   @UseGuards(AdminAuthGuard)
-  async getShopById(@Param() params: AdminShopIdParamDto) {
+  async getShopById(
+    @Param({ schema: AdminShopIdParamDtoSchema }) params: AdminShopIdParamDto,
+  ) {
     const shop = await this.getAdminShopByIdQuery.execute(params.id);
     return this.responseService.success({
       message: 'Shop retrieved successfully',
@@ -162,7 +172,9 @@ export class AdminShopsController {
   @ApiNotFoundResponse('Shop verification')
   @Get(':id/verification')
   @UseGuards(AdminAuthGuard)
-  async getShopVerification(@Param() params: AdminShopIdParamDto) {
+  async getShopVerification(
+    @Param({ schema: AdminShopIdParamDtoSchema }) params: AdminShopIdParamDto,
+  ) {
     const verification = await this.getShopVerificationDetailsQuery.execute(
       params.id,
     );
@@ -180,8 +192,8 @@ export class AdminShopsController {
   @Post(':id/suspend')
   @UseGuards(AdminAuthGuard)
   async suspendShop(
-    @Param() params: AdminShopIdParamDto,
-    @Body() dto: AdminSuspendShopDto,
+    @Param({ schema: AdminShopIdParamDtoSchema }) params: AdminShopIdParamDto,
+    @Body({ schema: AdminSuspendShopDtoSchema }) dto: AdminSuspendShopDto,
   ) {
     const result = await this.suspendShopCommand.execute(params.id, dto);
     return this.responseService.success({
@@ -201,8 +213,8 @@ export class AdminShopsController {
   @Post(':id/deactivate')
   @UseGuards(AdminAuthGuard)
   async deactivateShop(
-    @Param() params: AdminShopIdParamDto,
-    @Body() dto: AdminDeactivateShopDto,
+    @Param({ schema: AdminShopIdParamDtoSchema }) params: AdminShopIdParamDto,
+    @Body({ schema: AdminDeactivateShopDtoSchema }) dto: AdminDeactivateShopDto,
   ) {
     const result = await this.deactivateShopCommand.execute(params.id, dto);
     return this.responseService.success({
@@ -217,7 +229,9 @@ export class AdminShopsController {
   @ApiNotFoundResponse('Shop')
   @Post(':id/reactivate')
   @UseGuards(AdminAuthGuard)
-  async reactivateShop(@Param() params: AdminShopIdParamDto) {
+  async reactivateShop(
+    @Param({ schema: AdminShopIdParamDtoSchema }) params: AdminShopIdParamDto,
+  ) {
     const result = await this.reactivateShopCommand.execute(params.id);
     return this.responseService.success({
       message: 'Shop reactivated successfully',

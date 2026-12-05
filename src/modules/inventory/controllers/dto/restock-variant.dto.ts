@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 export const restockVariantSchema = z.object({
@@ -27,4 +26,7 @@ export const restockVariantSchema = z.object({
     .optional(),
 });
 
-export class RestockVariantDto extends createZodDto(restockVariantSchema) {}
+export const RestockVariantDtoSchema = restockVariantSchema;
+export type RestockVariantDto = import('zod').output<
+  typeof RestockVariantDtoSchema
+>;

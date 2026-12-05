@@ -1,3 +1,6 @@
+import { AdminOrdersQueryDtoSchema } from '@/modules/order/controllers/dto/admin-orders-query.dto';
+import { AdminOrderStatsQueryDtoSchema } from '@/modules/order/controllers/dto/admin-orders-query.dto';
+import { AdminOrderIdParamDtoSchema } from '@/modules/order/controllers/dto/admin-orders-query.dto';
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { I18nLang } from 'nestjs-i18n';
@@ -28,7 +31,7 @@ export class AdminOrdersController {
   @ApiOperation({ summary: 'List orders across all shops' })
   @Get()
   async listOrders(
-    @Query() query: AdminOrdersQueryDto,
+    @Query({ schema: AdminOrdersQueryDtoSchema }) query: AdminOrdersQueryDto,
     @I18nLang() lang: string,
   ) {
     const result = await this.listAdminOrdersQuery.execute(
@@ -57,7 +60,10 @@ export class AdminOrdersController {
 
   @ApiOperation({ summary: 'Get order counts by status' })
   @Get('stats')
-  async getOrderStats(@Query() query: AdminOrderStatsQueryDto) {
+  async getOrderStats(
+    @Query({ schema: AdminOrderStatsQueryDtoSchema })
+    query: AdminOrderStatsQueryDto,
+  ) {
     const data = await this.getAdminOrderStatsQuery.execute({
       shopId: query.shopId,
       userId: query.userId,
@@ -72,7 +78,7 @@ export class AdminOrdersController {
   @ApiOperation({ summary: 'Get order detail' })
   @Get(':orderId')
   async getOrder(
-    @Param() params: AdminOrderIdParamDto,
+    @Param({ schema: AdminOrderIdParamDtoSchema }) params: AdminOrderIdParamDto,
     @I18nLang() lang: string,
   ) {
     const data = await this.getAdminOrderQuery.execute(params.orderId, lang);

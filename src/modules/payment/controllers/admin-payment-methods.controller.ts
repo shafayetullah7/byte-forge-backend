@@ -1,3 +1,7 @@
+import { ListPaymentMethodsQueryDtoSchema } from '@/modules/payment/controllers/dto/list-payment-methods-query.dto';
+import { PaymentMethodIdParamDtoSchema } from '@/modules/payment/controllers/dto/payment-method-id-param.dto';
+import { CreatePaymentMethodDtoSchema } from '@/modules/payment/controllers/dto/create-payment-method.dto';
+import { UpdatePaymentMethodDtoSchema } from '@/modules/payment/controllers/dto/update-payment-method.dto';
 import {
   Controller,
   Get,
@@ -51,7 +55,10 @@ export class AdminPaymentMethodsController {
   @ApiOperation({ summary: 'List platform payment methods' })
   @ApiResponse({ status: 200, description: 'Payment methods retrieved' })
   @Get()
-  async findAll(@Query() query: ListPaymentMethodsQueryDto) {
+  async findAll(
+    @Query({ schema: ListPaymentMethodsQueryDtoSchema })
+    query: ListPaymentMethodsQueryDto,
+  ) {
     const data = await this.listPaymentMethodsQuery.execute(query);
     return this.responseService.success({
       data,
@@ -63,7 +70,10 @@ export class AdminPaymentMethodsController {
   @ApiResponse({ status: 200, description: 'Payment method retrieved' })
   @ApiNotFoundResponse('Payment method')
   @Get(':id')
-  async findOne(@Param() param: PaymentMethodIdParamDto) {
+  async findOne(
+    @Param({ schema: PaymentMethodIdParamDtoSchema })
+    param: PaymentMethodIdParamDto,
+  ) {
     const data = await this.getPaymentMethodQuery.execute(param.id);
     return this.responseService.success({
       data,
@@ -76,7 +86,7 @@ export class AdminPaymentMethodsController {
   @ApiBadRequestResponse()
   @Post()
   async create(
-    @Body() dto: CreatePaymentMethodDto,
+    @Body({ schema: CreatePaymentMethodDtoSchema }) dto: CreatePaymentMethodDto,
     @AuthenticAdminUser() admin: AuthenticAdmin,
   ) {
     const data = await this.createPaymentMethodCommand.execute(
@@ -95,8 +105,9 @@ export class AdminPaymentMethodsController {
   @ApiNotFoundResponse('Payment method')
   @Patch(':id')
   async update(
-    @Param() param: PaymentMethodIdParamDto,
-    @Body() dto: UpdatePaymentMethodDto,
+    @Param({ schema: PaymentMethodIdParamDtoSchema })
+    param: PaymentMethodIdParamDto,
+    @Body({ schema: UpdatePaymentMethodDtoSchema }) dto: UpdatePaymentMethodDto,
     @AuthenticAdminUser() admin: AuthenticAdmin,
   ) {
     const data = await this.updatePaymentMethodCommand.execute(
@@ -114,7 +125,10 @@ export class AdminPaymentMethodsController {
   @ApiResponse({ status: 200, description: 'Payment method activated' })
   @ApiNotFoundResponse('Payment method')
   @Patch(':id/activate')
-  async activate(@Param() param: PaymentMethodIdParamDto) {
+  async activate(
+    @Param({ schema: PaymentMethodIdParamDtoSchema })
+    param: PaymentMethodIdParamDto,
+  ) {
     const data = await this.activatePaymentMethodCommand.execute(param.id);
     return this.responseService.success({
       data,
@@ -127,7 +141,10 @@ export class AdminPaymentMethodsController {
   @ApiBadRequestResponse()
   @ApiNotFoundResponse('Payment method')
   @Patch(':id/deactivate')
-  async deactivate(@Param() param: PaymentMethodIdParamDto) {
+  async deactivate(
+    @Param({ schema: PaymentMethodIdParamDtoSchema })
+    param: PaymentMethodIdParamDto,
+  ) {
     const data = await this.deactivatePaymentMethodCommand.execute(param.id);
     return this.responseService.success({
       data,

@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 const listItemTranslationSchema = z.object({
@@ -21,6 +20,7 @@ export const replaceStorefrontListSchema = z.object({
   items: z.array(storefrontListItemSchema).max(10),
 });
 
-export class ReplaceStorefrontListDto extends createZodDto(
-  replaceStorefrontListSchema,
-) {}
+export const ReplaceStorefrontListDtoSchema = replaceStorefrontListSchema;
+export type ReplaceStorefrontListDto = import('zod').output<
+  typeof ReplaceStorefrontListDtoSchema
+>;

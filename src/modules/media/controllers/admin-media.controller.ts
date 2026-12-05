@@ -1,3 +1,4 @@
+import { DeleteMediaDtoSchema } from '@/modules/media/controllers/dto/delete-media.dto';
 import {
   BadRequestException,
   Controller,
@@ -139,7 +140,7 @@ export class AdminMediaController {
   @ApiForbiddenResponse('File is in use')
   @Delete(':id')
   async deleteMedia(
-    @Param() params: DeleteMediaDto,
+    @Param({ schema: DeleteMediaDtoSchema }) params: DeleteMediaDto,
     @AuthenticAdminUser() admin: AuthenticAdmin,
   ) {
     await this.adminMediaService.deleteMedia(params.id, admin);

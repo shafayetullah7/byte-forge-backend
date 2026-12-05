@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 const upsertTagGroupTranslationSchema = z.object({
@@ -7,6 +6,8 @@ const upsertTagGroupTranslationSchema = z.object({
   description: z.string().optional(),
 });
 
-export class UpsertTagGroupTranslationDto extends createZodDto(
-  upsertTagGroupTranslationSchema,
-) {}
+export const UpsertTagGroupTranslationDtoSchema =
+  upsertTagGroupTranslationSchema;
+export type UpsertTagGroupTranslationDto = import('zod').output<
+  typeof UpsertTagGroupTranslationDtoSchema
+>;

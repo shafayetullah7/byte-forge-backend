@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 const updatePaymentMethodSchema = z.object({
@@ -14,6 +13,7 @@ const updatePaymentMethodSchema = z.object({
     .transform((v) => (v === '' ? null : v)),
 });
 
-export class UpdatePaymentMethodDto extends createZodDto(
-  updatePaymentMethodSchema,
-) {}
+export const UpdatePaymentMethodDtoSchema = updatePaymentMethodSchema;
+export type UpdatePaymentMethodDto = import('zod').output<
+  typeof UpdatePaymentMethodDtoSchema
+>;

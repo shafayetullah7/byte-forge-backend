@@ -1,3 +1,5 @@
+import { GetDivisionByIdParamsDtoSchema } from '@/modules/location/controllers/dto/get-division-by-id-params.dto';
+import { GetDistrictByIdParamsDtoSchema } from '@/modules/location/controllers/dto/get-district-by-id-params.dto';
 import { Controller, Get, Param } from '@nestjs/common';
 import {
   ApiOperation,
@@ -59,7 +61,8 @@ export class PublicLocationController {
   @ApiParam({ name: 'id', description: 'Division UUID' })
   @Get('divisions/:id')
   async findDivisionById(
-    @Param() params: GetDivisionByIdParamsDto,
+    @Param({ schema: GetDivisionByIdParamsDtoSchema })
+    params: GetDivisionByIdParamsDto,
     @I18nLang() lang: string,
   ) {
     const data = await this.getDivisionQuery.execute(params.id, lang);
@@ -98,7 +101,8 @@ export class PublicLocationController {
   @ApiParam({ name: 'id', description: 'District UUID' })
   @Get('districts/:id')
   async findDistrictById(
-    @Param() params: GetDistrictByIdParamsDto,
+    @Param({ schema: GetDistrictByIdParamsDtoSchema })
+    params: GetDistrictByIdParamsDto,
     @I18nLang() lang: string,
   ) {
     const data = await this.getDistrictQuery.execute(params.id, lang);

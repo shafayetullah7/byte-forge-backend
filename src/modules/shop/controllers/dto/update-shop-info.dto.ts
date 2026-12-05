@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 const shopTranslationSchema = z.object({
@@ -70,4 +69,7 @@ export const updateShopInfoSchema = z
     message: 'message.validation.atLeastOne',
   });
 
-export class UpdateShopInfoDto extends createZodDto(updateShopInfoSchema) {}
+export const UpdateShopInfoDtoSchema = updateShopInfoSchema;
+export type UpdateShopInfoDto = import('zod').output<
+  typeof UpdateShopInfoDtoSchema
+>;

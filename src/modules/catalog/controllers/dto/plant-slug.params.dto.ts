@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 export const plantSlugParamsSchema = z.object({
@@ -13,4 +12,7 @@ export const plantSlugParamsSchema = z.object({
     ),
 });
 
-export class PlantSlugParamsDto extends createZodDto(plantSlugParamsSchema) {}
+export const PlantSlugParamsDtoSchema = plantSlugParamsSchema;
+export type PlantSlugParamsDto = import('zod').output<
+  typeof PlantSlugParamsDtoSchema
+>;

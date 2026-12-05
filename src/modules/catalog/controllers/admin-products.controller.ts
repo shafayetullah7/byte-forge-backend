@@ -1,3 +1,6 @@
+import { AdminProductsQueryDtoSchema } from '@/modules/catalog/controllers/dto/admin-products-query.dto';
+import { AdminProductIdParamDtoSchema } from '@/modules/catalog/controllers/dto/admin-products-query.dto';
+import { ArchiveProductDtoSchema } from '@/modules/catalog/controllers/dto/admin-products-query.dto';
 import {
   Body,
   Controller,
@@ -40,7 +43,8 @@ export class AdminProductsController {
   @ApiOperation({ summary: 'List products for moderation' })
   @Get()
   async listProducts(
-    @Query() query: AdminProductsQueryDto,
+    @Query({ schema: AdminProductsQueryDtoSchema })
+    query: AdminProductsQueryDto,
     @I18nLang() lang: string,
   ) {
     const result = await this.listAdminProductsQuery.execute(query, lang);
@@ -53,7 +57,10 @@ export class AdminProductsController {
 
   @ApiOperation({ summary: 'Get product detail' })
   @Get(':productId')
-  async getProduct(@Param() params: AdminProductIdParamDto) {
+  async getProduct(
+    @Param({ schema: AdminProductIdParamDtoSchema })
+    params: AdminProductIdParamDto,
+  ) {
     const data = await this.getAdminProductByIdQuery.execute(params.productId);
     return this.responseService.success({
       message: 'Product retrieved successfully',
@@ -64,8 +71,9 @@ export class AdminProductsController {
   @ApiOperation({ summary: 'Archive a product (hide from public catalog)' })
   @Patch(':productId/archive')
   async archiveProduct(
-    @Param() params: AdminProductIdParamDto,
-    @Body() dto: ArchiveProductDto,
+    @Param({ schema: AdminProductIdParamDtoSchema })
+    params: AdminProductIdParamDto,
+    @Body({ schema: ArchiveProductDtoSchema }) dto: ArchiveProductDto,
   ) {
     const result = await this.archiveAdminProductCommand.execute(
       params.productId,
@@ -79,7 +87,10 @@ export class AdminProductsController {
 
   @ApiOperation({ summary: 'Restore an archived product to active' })
   @Patch(':productId/restore')
-  async restoreProduct(@Param() params: AdminProductIdParamDto) {
+  async restoreProduct(
+    @Param({ schema: AdminProductIdParamDtoSchema })
+    params: AdminProductIdParamDto,
+  ) {
     const result = await this.restoreAdminProductCommand.execute(
       params.productId,
     );

@@ -1,3 +1,7 @@
+import { ListPlantsQueryDtoSchema } from '@/modules/catalog/controllers/dto/list-plants-query.dto';
+import { PlantAiDraftRequestDtoSchema } from '@/modules/catalog/controllers/dto/plant-ai-draft-request.dto';
+import { GetPlantByIdParamsDtoSchema } from '@/modules/catalog/controllers/dto/get-plant-by-id-params.dto';
+import { CreatePlantDtoSchema } from '@/modules/catalog/controllers/dto/create-plant.dto';
 import {
   Body,
   Controller,
@@ -114,7 +118,7 @@ export class SellerPlantsController {
     name: 'tagIds',
     required: false,
     type: String,
-    description: 'Comma-separated tag UUIDs',
+    description: 'Tag UUID array (repeat tagIds query key; maximum 10)',
   })
   @ApiQuery({
     name: 'sortBy',
@@ -134,7 +138,7 @@ export class SellerPlantsController {
   @Get()
   @UseGuards(VerifiedUserAuthGuard)
   async getPlants(
-    @Query() query: ListPlantsQueryDto,
+    @Query({ schema: ListPlantsQueryDtoSchema }) query: ListPlantsQueryDto,
     @AuthenticUser() authenticUser: TAuthenticUser,
     @I18nLang() lang: string,
   ) {
@@ -194,7 +198,7 @@ export class SellerPlantsController {
   @Post('ai-draft')
   @UseGuards(VerifiedUserAuthGuard)
   async generatePlantAiDraft(
-    @Body() dto: PlantAiDraftRequestDto,
+    @Body({ schema: PlantAiDraftRequestDtoSchema }) dto: PlantAiDraftRequestDto,
     @AuthenticUser() authenticUser: TAuthenticUser,
     @I18nLang() lang: string,
   ) {
@@ -228,7 +232,8 @@ export class SellerPlantsController {
   @Get(':id')
   @UseGuards(VerifiedUserAuthGuard)
   async getPlantById(
-    @Param() params: GetPlantByIdParamsDto,
+    @Param({ schema: GetPlantByIdParamsDtoSchema })
+    params: GetPlantByIdParamsDto,
     @AuthenticUser() authenticUser: TAuthenticUser,
     @I18nLang() lang: string,
   ) {
@@ -260,7 +265,7 @@ export class SellerPlantsController {
   @Post()
   @UseGuards(VerifiedUserAuthGuard)
   async createPlant(
-    @Body() dto: CreatePlantDto,
+    @Body({ schema: CreatePlantDtoSchema }) dto: CreatePlantDto,
     @AuthenticUser() authenticUser: TAuthenticUser,
     @I18nLang() lang: string,
   ) {
@@ -295,7 +300,8 @@ export class SellerPlantsController {
   @Patch(':id')
   @UseGuards(VerifiedUserAuthGuard)
   async updatePlant(
-    @Param() params: GetPlantByIdParamsDto,
+    @Param({ schema: GetPlantByIdParamsDtoSchema })
+    params: GetPlantByIdParamsDto,
     @Body() body: Record<string, unknown>,
     @AuthenticUser() authenticUser: TAuthenticUser,
     @I18nLang() lang: string,
@@ -345,7 +351,8 @@ export class SellerPlantsController {
   @Delete(':id')
   @UseGuards(VerifiedUserAuthGuard)
   async deletePlant(
-    @Param() params: GetPlantByIdParamsDto,
+    @Param({ schema: GetPlantByIdParamsDtoSchema })
+    params: GetPlantByIdParamsDto,
     @AuthenticUser() authenticUser: TAuthenticUser,
     @I18nLang() lang: string,
   ) {

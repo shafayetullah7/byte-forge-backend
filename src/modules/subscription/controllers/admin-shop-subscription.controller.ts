@@ -1,3 +1,5 @@
+import { AdminShopSubscriptionParamDtoSchema } from '@/modules/subscription/controllers/dto/admin-shop-subscription-param.dto';
+import { ExtendShopSubscriptionDtoSchema } from '@/modules/subscription/controllers/dto/extend-shop-subscription.dto';
 import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AdminAuthGuard } from '@/libs/guards/admin-auth-guard/admin-auth.guard';
@@ -27,7 +29,10 @@ export class AdminShopSubscriptionController {
   @ApiResponse({ status: 200, description: 'Shop subscription retrieved' })
   @ApiNotFoundResponse('Shop')
   @Get()
-  async getSubscription(@Param() param: AdminShopSubscriptionParamDto) {
+  async getSubscription(
+    @Param({ schema: AdminShopSubscriptionParamDtoSchema })
+    param: AdminShopSubscriptionParamDto,
+  ) {
     const data = await this.getAdminShopSubscriptionQuery.execute(param.shopId);
     return this.responseService.success({
       data,
@@ -41,8 +46,10 @@ export class AdminShopSubscriptionController {
   @ApiNotFoundResponse('Shop')
   @Post('extend')
   async extend(
-    @Param() param: AdminShopSubscriptionParamDto,
-    @Body() dto: ExtendShopSubscriptionDto,
+    @Param({ schema: AdminShopSubscriptionParamDtoSchema })
+    param: AdminShopSubscriptionParamDto,
+    @Body({ schema: ExtendShopSubscriptionDtoSchema })
+    dto: ExtendShopSubscriptionDto,
   ) {
     const data = await this.extendShopSubscriptionCommand.execute(
       param.shopId,

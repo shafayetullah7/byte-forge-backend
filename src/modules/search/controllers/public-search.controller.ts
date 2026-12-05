@@ -1,3 +1,4 @@
+import { SearchSuggestQueryDtoSchema } from '@/modules/search/controllers/dto/search-suggest-query.dto';
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { I18nLang, I18nService } from 'nestjs-i18n';
@@ -37,7 +38,8 @@ export class PublicSearchController {
   })
   @Get('suggest')
   async suggest(
-    @Query() query: SearchSuggestQueryDto,
+    @Query({ schema: SearchSuggestQueryDtoSchema })
+    query: SearchSuggestQueryDto,
     @I18nLang() lang: string,
   ) {
     const data = await this.searchSuggestQuery.execute(query, lang);

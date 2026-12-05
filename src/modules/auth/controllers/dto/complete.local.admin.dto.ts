@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { createLocalAdminSchema } from './create.local.admin.dto';
 
@@ -9,6 +8,7 @@ const completeLocalAdminSchema = createLocalAdminSchema.extend({
     .regex(/^\d+$/, { message: 'message.otp.invalidFormat' }),
 });
 
-export class CompleteLocalAdminDto extends createZodDto(
-  completeLocalAdminSchema,
-) {}
+export const CompleteLocalAdminDtoSchema = completeLocalAdminSchema;
+export type CompleteLocalAdminDto = import('zod').output<
+  typeof CompleteLocalAdminDtoSchema
+>;

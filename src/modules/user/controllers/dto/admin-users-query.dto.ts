@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { PaginationParamsSchema } from '@/libs/schemas/pagination.schema';
 
@@ -11,10 +10,16 @@ export const AdminUsersQuerySchema = PaginationParamsSchema.extend({
     .transform((v) => v !== 'false'),
 });
 
-export class AdminUsersQueryDto extends createZodDto(AdminUsersQuerySchema) {}
+export const AdminUsersQueryDtoSchema = AdminUsersQuerySchema;
+export type AdminUsersQueryDto = import('zod').output<
+  typeof AdminUsersQueryDtoSchema
+>;
 
 export const AdminUserIdParamSchema = z.object({
   userId: z.string().uuid(),
 });
 
-export class AdminUserIdParamDto extends createZodDto(AdminUserIdParamSchema) {}
+export const AdminUserIdParamDtoSchema = AdminUserIdParamSchema;
+export type AdminUserIdParamDto = import('zod').output<
+  typeof AdminUserIdParamDtoSchema
+>;

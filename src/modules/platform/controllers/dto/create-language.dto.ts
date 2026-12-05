@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 const createLanguageSchema = z.object({
@@ -8,4 +7,7 @@ const createLanguageSchema = z.object({
   isActive: z.boolean().optional().default(true),
 });
 
-export class CreateLanguageDto extends createZodDto(createLanguageSchema) {}
+export const CreateLanguageDtoSchema = createLanguageSchema;
+export type CreateLanguageDto = import('zod').output<
+  typeof CreateLanguageDtoSchema
+>;

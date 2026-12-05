@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { SubscriptionDurationUnitEnum } from '@/_db/drizzle/enum/subscription-duration-unit.enum';
 
@@ -22,6 +21,7 @@ const createSubscriptionCouponSchema = z.object({
   validUntil: subscriptionCouponDateSchema,
 });
 
-export class CreateSubscriptionCouponDto extends createZodDto(
-  createSubscriptionCouponSchema,
-) {}
+export const CreateSubscriptionCouponDtoSchema = createSubscriptionCouponSchema;
+export type CreateSubscriptionCouponDto = import('zod').output<
+  typeof CreateSubscriptionCouponDtoSchema
+>;

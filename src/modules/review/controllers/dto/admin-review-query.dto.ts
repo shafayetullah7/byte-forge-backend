@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { ReviewStatusEnum } from '@/_db/drizzle/enum';
 
@@ -20,4 +19,7 @@ const adminReviewQuerySchema = z.object({
   removedOnly: z.coerce.boolean().optional(),
 });
 
-export class AdminReviewQueryDto extends createZodDto(adminReviewQuerySchema) {}
+export const AdminReviewQueryDtoSchema = adminReviewQuerySchema;
+export type AdminReviewQueryDto = import('zod').output<
+  typeof AdminReviewQueryDtoSchema
+>;

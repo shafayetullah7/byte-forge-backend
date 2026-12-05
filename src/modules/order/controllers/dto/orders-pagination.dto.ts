@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { PaginationParamsSchema } from '@/libs/schemas/pagination.schema';
 import { OrderStatusEnum, PaymentStatusEnum } from '@/_db/drizzle/enum';
@@ -10,4 +9,7 @@ export const OrdersFilterSchema = PaginationParamsSchema.extend({
   paymentStatus: z.nativeEnum(PaymentStatusEnum).optional(),
 });
 
-export class OrdersFilterDto extends createZodDto(OrdersFilterSchema) {}
+export const OrdersFilterDtoSchema = OrdersFilterSchema;
+export type OrdersFilterDto = import('zod').output<
+  typeof OrdersFilterDtoSchema
+>;

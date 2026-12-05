@@ -1,3 +1,5 @@
+import { AddWishlistItemDtoSchema } from '@/modules/cart/controllers/dto/add-wishlist-item.dto';
+import { VariantIdParamDtoSchema } from '@/modules/cart/controllers/dto/variant-id-param.dto';
 import {
   Body,
   Controller,
@@ -60,7 +62,7 @@ export class WishlistController {
   @Post('items')
   async addItem(
     @AuthenticUser() authUser: TAuthenticUser,
-    @Body() dto: AddWishlistItemDto,
+    @Body({ schema: AddWishlistItemDtoSchema }) dto: AddWishlistItemDto,
   ) {
     const data = await this.addWishlistItemCommand.execute(
       authUser.user.id,
@@ -79,7 +81,7 @@ export class WishlistController {
   @Delete('items/:variantId')
   async removeItem(
     @AuthenticUser() authUser: TAuthenticUser,
-    @Param() params: VariantIdParamDto,
+    @Param({ schema: VariantIdParamDtoSchema }) params: VariantIdParamDto,
   ) {
     const data = await this.removeWishlistItemCommand.execute(
       authUser.user.id,

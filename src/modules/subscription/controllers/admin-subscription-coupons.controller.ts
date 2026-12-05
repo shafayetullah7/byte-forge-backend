@@ -1,3 +1,7 @@
+import { ListSubscriptionCouponsQueryDtoSchema } from '@/modules/subscription/controllers/dto/list-subscription-coupons-query.dto';
+import { SubscriptionCouponIdParamDtoSchema } from '@/modules/subscription/controllers/dto/list-subscription-coupons-query.dto';
+import { CreateSubscriptionCouponDtoSchema } from '@/modules/subscription/controllers/dto/create-subscription-coupon.dto';
+import { UpdateSubscriptionCouponDtoSchema } from '@/modules/subscription/controllers/dto/update-subscription-coupon.dto';
 import {
   Body,
   Controller,
@@ -49,7 +53,10 @@ export class AdminSubscriptionCouponsController {
   @ApiOperation({ summary: 'List seller subscription coupons' })
   @ApiResponse({ status: 200, description: 'Subscription coupons retrieved' })
   @Get()
-  async findAll(@Query() query: ListSubscriptionCouponsQueryDto) {
+  async findAll(
+    @Query({ schema: ListSubscriptionCouponsQueryDtoSchema })
+    query: ListSubscriptionCouponsQueryDto,
+  ) {
     const data = await this.listSubscriptionCouponsQuery.execute(query);
     return this.responseService.success({
       data,
@@ -61,7 +68,10 @@ export class AdminSubscriptionCouponsController {
   @ApiResponse({ status: 200, description: 'Subscription coupon retrieved' })
   @ApiNotFoundResponse('Subscription coupon')
   @Get(':id')
-  async findOne(@Param() param: SubscriptionCouponIdParamDto) {
+  async findOne(
+    @Param({ schema: SubscriptionCouponIdParamDtoSchema })
+    param: SubscriptionCouponIdParamDto,
+  ) {
     const data = await this.getSubscriptionCouponQuery.execute(param.id);
     return this.responseService.success({
       data,
@@ -73,7 +83,10 @@ export class AdminSubscriptionCouponsController {
   @ApiResponse({ status: 201, description: 'Subscription coupon created' })
   @ApiBadRequestResponse()
   @Post()
-  async create(@Body() dto: CreateSubscriptionCouponDto) {
+  async create(
+    @Body({ schema: CreateSubscriptionCouponDtoSchema })
+    dto: CreateSubscriptionCouponDto,
+  ) {
     const data = await this.createSubscriptionCouponCommand.execute(dto);
     return this.responseService.success({
       data,
@@ -87,8 +100,10 @@ export class AdminSubscriptionCouponsController {
   @ApiNotFoundResponse('Subscription coupon')
   @Patch(':id')
   async update(
-    @Param() param: SubscriptionCouponIdParamDto,
-    @Body() dto: UpdateSubscriptionCouponDto,
+    @Param({ schema: SubscriptionCouponIdParamDtoSchema })
+    param: SubscriptionCouponIdParamDto,
+    @Body({ schema: UpdateSubscriptionCouponDtoSchema })
+    dto: UpdateSubscriptionCouponDto,
   ) {
     const data = await this.updateSubscriptionCouponCommand.execute(
       param.id,
@@ -104,7 +119,10 @@ export class AdminSubscriptionCouponsController {
   @ApiResponse({ status: 200, description: 'Subscription coupon deactivated' })
   @ApiNotFoundResponse('Subscription coupon')
   @Patch(':id/deactivate')
-  async deactivate(@Param() param: SubscriptionCouponIdParamDto) {
+  async deactivate(
+    @Param({ schema: SubscriptionCouponIdParamDtoSchema })
+    param: SubscriptionCouponIdParamDto,
+  ) {
     const data = await this.deactivateSubscriptionCouponCommand.execute(
       param.id,
     );

@@ -1,3 +1,9 @@
+import { AddToCartDtoSchema } from '@/modules/cart/controllers/dto/add-to-cart.dto';
+import { CartItemIdParamsDtoSchema } from '@/modules/cart/controllers/dto/cart-item-id.params.dto';
+import { UpdateCartItemDtoSchema } from '@/modules/cart/controllers/dto/update-cart-item.dto';
+import { BulkUpdateCartItemsDtoSchema } from '@/modules/cart/controllers/dto/bulk-update-items.dto';
+import { BulkRemoveCartItemsDtoSchema } from '@/modules/cart/controllers/dto/bulk-remove-items.dto';
+import { MergeCartDtoSchema } from '@/modules/cart/controllers/dto/merge-cart.dto';
 import {
   Body,
   Controller,
@@ -120,7 +126,7 @@ export class CartController {
   @Post('items')
   @UseGuards(CartAccessGuard)
   async addToCart(
-    @Body() dto: AddToCartDto,
+    @Body({ schema: AddToCartDtoSchema }) dto: AddToCartDto,
     @CartContextParam() cartContext: CartContextType,
     @I18nLang() lang: string,
   ) {
@@ -151,8 +157,8 @@ export class CartController {
   @Patch('items/:itemId')
   @UseGuards(CartAccessGuard)
   async updateCartItem(
-    @Param() params: CartItemIdParamsDto,
-    @Body() dto: UpdateCartItemDto,
+    @Param({ schema: CartItemIdParamsDtoSchema }) params: CartItemIdParamsDto,
+    @Body({ schema: UpdateCartItemDtoSchema }) dto: UpdateCartItemDto,
     @CartContextParam() cartContext: CartContextType,
     @I18nLang() lang: string,
   ) {
@@ -184,7 +190,7 @@ export class CartController {
   @Delete('items/:itemId')
   @UseGuards(CartAccessGuard)
   async removeCartItem(
-    @Param() params: CartItemIdParamsDto,
+    @Param({ schema: CartItemIdParamsDtoSchema }) params: CartItemIdParamsDto,
     @CartContextParam() cartContext: CartContextType,
     @I18nLang() lang: string,
   ) {
@@ -255,7 +261,7 @@ export class CartController {
   @Patch('items/bulk')
   @UseGuards(CartAccessGuard)
   async bulkUpdateCartItems(
-    @Body() dto: BulkUpdateCartItemsDto,
+    @Body({ schema: BulkUpdateCartItemsDtoSchema }) dto: BulkUpdateCartItemsDto,
     @CartContextParam() cartContext: CartContextType,
     @I18nLang() lang: string,
   ) {
@@ -282,7 +288,7 @@ export class CartController {
   @Delete('items/bulk')
   @UseGuards(CartAccessGuard)
   async bulkRemoveCartItems(
-    @Body() dto: BulkRemoveCartItemsDto,
+    @Body({ schema: BulkRemoveCartItemsDtoSchema }) dto: BulkRemoveCartItemsDto,
     @CartContextParam() cartContext: CartContextType,
     @I18nLang() lang: string,
   ) {
@@ -306,7 +312,7 @@ export class CartController {
   @Post('merge')
   @UseGuards(CartAccessGuard)
   async mergeCart(
-    @Body() dto: MergeCartDto,
+    @Body({ schema: MergeCartDtoSchema }) dto: MergeCartDto,
     @CartContextParam() cartContext: CartContextType,
     @I18nLang() lang: string,
   ) {

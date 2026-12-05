@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { AddressTypeEnum } from '@/_db/drizzle/enum';
 
@@ -74,4 +73,7 @@ export const UpdateAddressSchema = z.object({
   isDefault: z.boolean().optional(),
 });
 
-export class UpdateAddressDto extends createZodDto(UpdateAddressSchema) {}
+export const UpdateAddressDtoSchema = UpdateAddressSchema;
+export type UpdateAddressDto = import('zod').output<
+  typeof UpdateAddressDtoSchema
+>;

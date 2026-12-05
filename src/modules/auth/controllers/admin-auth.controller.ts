@@ -1,3 +1,5 @@
+import { CreateLocalAdminDtoSchema } from '@/modules/auth/controllers/dto/create.local.admin.dto';
+import { CompleteLocalAdminDtoSchema } from '@/modules/auth/controllers/dto/complete.local.admin.dto';
 import {
   Body,
   Controller,
@@ -61,7 +63,9 @@ export class AdminAuthController {
   @ApiConflictResponse('Email or username already exists', 'DUPLICATE_ENTRY')
   @ApiErrorResponse(429, 'Rate limit exceeded', 'TOO_MANY_REQUESTS')
   @Post('register/request-otp')
-  async requestRegistrationOtp(@Body() payload: CreateLocalAdminDto) {
+  async requestRegistrationOtp(
+    @Body({ schema: CreateLocalAdminDtoSchema }) payload: CreateLocalAdminDto,
+  ) {
     const lang = I18nContext.current()?.lang ?? 'en';
     const result = await this.adminAuthService.requestRegistrationOtp(
       payload,
@@ -85,7 +89,10 @@ export class AdminAuthController {
   @ApiBadRequestResponse('INVALID_OTP')
   @HttpCode(HttpStatus.CREATED)
   @Post('register')
-  async completeRegistration(@Body() payload: CompleteLocalAdminDto) {
+  async completeRegistration(
+    @Body({ schema: CompleteLocalAdminDtoSchema })
+    payload: CompleteLocalAdminDto,
+  ) {
     const lang = I18nContext.current()?.lang ?? 'en';
     const result = await this.adminAuthService.completeRegistration(
       payload,

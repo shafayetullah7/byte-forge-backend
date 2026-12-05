@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { InventoryMovementTypeEnum } from '@/_db/drizzle/enum';
 import { PaginationParamsSchema } from '@/libs/schemas/pagination.schema';
@@ -13,6 +12,7 @@ export const getMovementsQuerySchema = PaginationParamsSchema.extend({
   endDate: z.string().datetime({ offset: true }).optional(),
 });
 
-export class GetMovementsQueryDto extends createZodDto(
-  getMovementsQuerySchema,
-) {}
+export const GetMovementsQueryDtoSchema = getMovementsQuerySchema;
+export type GetMovementsQueryDto = import('zod').output<
+  typeof GetMovementsQueryDtoSchema
+>;

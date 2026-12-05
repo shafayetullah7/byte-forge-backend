@@ -1,3 +1,7 @@
+import { AdminArticlesQueryDtoSchema } from '@/modules/content/controllers/dto/admin-articles-query.dto';
+import { ArticleIdParamDtoSchema } from '@/modules/content/controllers/dto/article-id-param.dto';
+import { RejectArticleDtoSchema } from '@/modules/content/controllers/dto/reject-article.dto';
+import { EditorsPickDtoSchema } from '@/modules/content/controllers/dto/editors-pick.dto';
 import {
   Body,
   Controller,
@@ -44,7 +48,10 @@ export class AdminArticlesController {
 
   @ApiOperation({ summary: 'List articles for moderation' })
   @Get()
-  async listArticles(@Query() query: AdminArticlesQueryDto) {
+  async listArticles(
+    @Query({ schema: AdminArticlesQueryDtoSchema })
+    query: AdminArticlesQueryDto,
+  ) {
     const result = await this.listAdminArticlesQuery.execute(query);
     return this.responseService.paginated({
       message: 'Articles retrieved successfully',
@@ -55,7 +62,9 @@ export class AdminArticlesController {
 
   @ApiOperation({ summary: 'Get article details' })
   @Get(':id')
-  async getArticle(@Param() params: ArticleIdParamDto) {
+  async getArticle(
+    @Param({ schema: ArticleIdParamDtoSchema }) params: ArticleIdParamDto,
+  ) {
     const data = await this.getAdminArticleQuery.execute(params.id);
     return this.responseService.success({
       message: 'Article retrieved successfully',
@@ -66,7 +75,7 @@ export class AdminArticlesController {
   @ApiOperation({ summary: 'Approve a pending article' })
   @Post(':id/approve')
   async approveArticle(
-    @Param() params: ArticleIdParamDto,
+    @Param({ schema: ArticleIdParamDtoSchema }) params: ArticleIdParamDto,
     @AuthenticAdminUser() admin: AuthenticAdmin,
   ) {
     const data = await this.approveArticleCommand.execute(
@@ -82,8 +91,8 @@ export class AdminArticlesController {
   @ApiOperation({ summary: 'Reject a pending article' })
   @Post(':id/reject')
   async rejectArticle(
-    @Param() params: ArticleIdParamDto,
-    @Body() dto: RejectArticleDto,
+    @Param({ schema: ArticleIdParamDtoSchema }) params: ArticleIdParamDto,
+    @Body({ schema: RejectArticleDtoSchema }) dto: RejectArticleDto,
     @AuthenticAdminUser() admin: AuthenticAdmin,
   ) {
     const data = await this.rejectArticleCommand.execute(
@@ -100,8 +109,8 @@ export class AdminArticlesController {
   @ApiOperation({ summary: "Set or clear an article as editor's pick" })
   @Patch(':id/editors-pick')
   async setEditorsPick(
-    @Param() params: ArticleIdParamDto,
-    @Body() dto: EditorsPickDto,
+    @Param({ schema: ArticleIdParamDtoSchema }) params: ArticleIdParamDto,
+    @Body({ schema: EditorsPickDtoSchema }) dto: EditorsPickDto,
     @AuthenticAdminUser() admin: AuthenticAdmin,
   ) {
     const data = await this.setArticleEditorsPickCommand.execute(

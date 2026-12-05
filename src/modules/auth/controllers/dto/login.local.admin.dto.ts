@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 export const loginLocalAdminSchema = z.object({
@@ -11,4 +10,7 @@ export const loginLocalAdminSchema = z.object({
 
 export type LoginLocalAdminInput = z.output<typeof loginLocalAdminSchema>;
 
-export class LoginLocalAdminDto extends createZodDto(loginLocalAdminSchema) {}
+export const LoginLocalAdminDtoSchema = loginLocalAdminSchema;
+export type LoginLocalAdminDto = import('zod').output<
+  typeof LoginLocalAdminDtoSchema
+>;

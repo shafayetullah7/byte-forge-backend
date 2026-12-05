@@ -1,3 +1,5 @@
+import { PublicShopArticleSlugDtoSchema } from '@/modules/content/controllers/dto/public-shop-article-slug.dto';
+import { PublicShopSlugDtoSchema } from '@/modules/content/controllers/dto/public-shop-slug.dto';
 import { Controller, Get, Param } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { I18nLang } from 'nestjs-i18n';
@@ -24,7 +26,8 @@ export class PublicShopArticlesController {
   @ApiNotFoundResponse('Shop')
   @Get(':slug/articles/:articleSlug')
   async getArticleDetail(
-    @Param() params: PublicShopArticleSlugDto,
+    @Param({ schema: PublicShopArticleSlugDtoSchema })
+    params: PublicShopArticleSlugDto,
     @I18nLang() lang: string,
   ) {
     const data = await this.getPublicShopArticleQuery.execute(
@@ -44,7 +47,7 @@ export class PublicShopArticlesController {
   @ApiNotFoundResponse('Shop')
   @Get(':slug/articles')
   async listArticles(
-    @Param() params: PublicShopSlugDto,
+    @Param({ schema: PublicShopSlugDtoSchema }) params: PublicShopSlugDto,
     @I18nLang() lang: string,
   ) {
     const data = await this.listPublicShopArticlesQuery.execute(

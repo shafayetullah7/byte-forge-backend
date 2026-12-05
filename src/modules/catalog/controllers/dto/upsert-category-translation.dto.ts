@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 export const upsertCategoryTranslationSchema = z.object({
@@ -7,6 +6,8 @@ export const upsertCategoryTranslationSchema = z.object({
   description: z.string().optional().nullable(),
 });
 
-export class UpsertCategoryTranslationDto extends createZodDto(
-  upsertCategoryTranslationSchema,
-) {}
+export const UpsertCategoryTranslationDtoSchema =
+  upsertCategoryTranslationSchema;
+export type UpsertCategoryTranslationDto = import('zod').output<
+  typeof UpsertCategoryTranslationDtoSchema
+>;

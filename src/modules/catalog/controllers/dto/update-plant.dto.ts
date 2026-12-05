@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import {
   createPlantSchema,
@@ -30,7 +29,8 @@ export const updatePlantSchema = createPlantSchema.extend({
 export type UpdatePlantDtoType = z.infer<typeof updatePlantSchema>;
 export type UpdateVariantDtoType = z.infer<typeof updateVariantSchema>;
 
-export class UpdatePlantDto extends createZodDto(updatePlantSchema) {}
+export const UpdatePlantDtoSchema = updatePlantSchema;
+export type UpdatePlantDto = import('zod').output<typeof UpdatePlantDtoSchema>;
 
 const STOCK_FIELD_KEYS = [
   'inventoryCount',

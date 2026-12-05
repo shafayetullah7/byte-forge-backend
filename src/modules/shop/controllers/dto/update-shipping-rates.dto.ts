@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 export const bulkShippingRateItemSchema = z.object({
@@ -32,6 +31,7 @@ export const bulkUpdateShippingRatesSchema = z.object({
   }),
 });
 
-export class BulkUpdateShippingRatesDto extends createZodDto(
-  bulkUpdateShippingRatesSchema,
-) {}
+export const BulkUpdateShippingRatesDtoSchema = bulkUpdateShippingRatesSchema;
+export type BulkUpdateShippingRatesDto = import('zod').output<
+  typeof BulkUpdateShippingRatesDtoSchema
+>;

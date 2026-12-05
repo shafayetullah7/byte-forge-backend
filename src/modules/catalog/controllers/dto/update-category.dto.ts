@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { SlugSchema } from '@/libs/schemas/slug.schema';
 
@@ -16,4 +15,7 @@ const updateCategorySchema = z.object({
   translations: z.array(translationSchema).optional(),
 });
 
-export class UpdateCategoryDto extends createZodDto(updateCategorySchema) {}
+export const UpdateCategoryDtoSchema = updateCategorySchema;
+export type UpdateCategoryDto = import('zod').output<
+  typeof UpdateCategoryDtoSchema
+>;

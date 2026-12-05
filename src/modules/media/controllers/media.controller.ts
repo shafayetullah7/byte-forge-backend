@@ -1,3 +1,4 @@
+import { DeleteMediaDtoSchema } from '@/modules/media/controllers/dto/delete-media.dto';
 import {
   Controller,
   Post,
@@ -113,7 +114,7 @@ export class MediaController {
   @Delete(':id')
   @UseGuards(UserAuthGuard)
   async deleteMedia(
-    @Param() params: DeleteMediaDto,
+    @Param({ schema: DeleteMediaDtoSchema }) params: DeleteMediaDto,
     @AuthenticUser() authenticUser: TAuthenticUser,
     @I18nLang() lang: string,
   ) {

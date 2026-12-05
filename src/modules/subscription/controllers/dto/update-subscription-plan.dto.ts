@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { SubscriptionIntervalEnum } from '@/_db/drizzle/enum/subscription-interval.enum';
 
@@ -37,6 +36,7 @@ const updateSubscriptionPlanSchema = z
     message: 'At least one field must be provided',
   });
 
-export class UpdateSubscriptionPlanDto extends createZodDto(
-  updateSubscriptionPlanSchema,
-) {}
+export const UpdateSubscriptionPlanDtoSchema = updateSubscriptionPlanSchema;
+export type UpdateSubscriptionPlanDto = import('zod').output<
+  typeof UpdateSubscriptionPlanDtoSchema
+>;

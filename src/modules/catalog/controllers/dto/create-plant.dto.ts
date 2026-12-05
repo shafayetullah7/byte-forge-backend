@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import {
   ProductStatusEnum,
@@ -313,4 +312,5 @@ export const createPlantSchema = z.object({
     .optional(),
 });
 
-export class CreatePlantDto extends createZodDto(createPlantSchema) {}
+export const CreatePlantDtoSchema = createPlantSchema;
+export type CreatePlantDto = import('zod').output<typeof CreatePlantDtoSchema>;

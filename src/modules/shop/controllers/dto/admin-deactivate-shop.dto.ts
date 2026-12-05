@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 const adminDeactivateShopSchema = z.object({
@@ -7,6 +6,7 @@ const adminDeactivateShopSchema = z.object({
     .min(10, 'Deactivation reason must be at least 10 characters'),
 });
 
-export class AdminDeactivateShopDto extends createZodDto(
-  adminDeactivateShopSchema,
-) {}
+export const AdminDeactivateShopDtoSchema = adminDeactivateShopSchema;
+export type AdminDeactivateShopDto = import('zod').output<
+  typeof AdminDeactivateShopDtoSchema
+>;

@@ -1,3 +1,5 @@
+import { ListProductsQueryDtoSchema } from '@/modules/catalog/controllers/dto/list-products-query.dto';
+import { GetProductByIdParamsDtoSchema } from '@/modules/catalog/controllers/dto/get-product-by-id-params.dto';
 import {
   Controller,
   Get,
@@ -99,7 +101,7 @@ export class SellerProductsController {
   @Get()
   @UseGuards(VerifiedUserAuthGuard)
   async getProducts(
-    @Query() query: ListProductsQueryDto,
+    @Query({ schema: ListProductsQueryDtoSchema }) query: ListProductsQueryDto,
     @AuthenticUser() authenticUser: TAuthenticUser,
     @I18nLang() lang: string,
   ) {
@@ -148,7 +150,8 @@ export class SellerProductsController {
   @Get(':id')
   @UseGuards(VerifiedUserAuthGuard)
   async getProductById(
-    @Param() params: GetProductByIdParamsDto,
+    @Param({ schema: GetProductByIdParamsDtoSchema })
+    params: GetProductByIdParamsDto,
     @AuthenticUser() authenticUser: TAuthenticUser,
     @I18nLang() lang: string,
   ) {
@@ -195,7 +198,8 @@ export class SellerProductsController {
   @Get(':id/summary')
   @UseGuards(VerifiedUserAuthGuard)
   async getProductSummary(
-    @Param() params: GetProductByIdParamsDto,
+    @Param({ schema: GetProductByIdParamsDtoSchema })
+    params: GetProductByIdParamsDto,
     @AuthenticUser() authenticUser: TAuthenticUser,
     @I18nLang() lang: string,
   ) {
@@ -244,7 +248,8 @@ export class SellerProductsController {
   @Get(':id/overview')
   @UseGuards(VerifiedUserAuthGuard)
   async getProductOverview(
-    @Param() params: GetProductByIdParamsDto,
+    @Param({ schema: GetProductByIdParamsDtoSchema })
+    params: GetProductByIdParamsDto,
     @AuthenticUser() authenticUser: TAuthenticUser,
     @I18nLang() lang: string,
   ) {

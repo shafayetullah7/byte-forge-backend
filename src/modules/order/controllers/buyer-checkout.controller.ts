@@ -1,3 +1,5 @@
+import { CalculatePriceBreakdownBodyDtoSchema } from '@/modules/order/controllers/dto/calculate-price-breakdown-body.dto';
+import { PlaceOrderBodyDtoSchema } from '@/modules/order/controllers/dto/place-order-body.dto';
 import {
   Controller,
   Post,
@@ -58,7 +60,8 @@ export class BuyerCheckoutController {
   @Post('price-breakdown')
   @UseGuards(CartAccessGuard)
   async calculatePriceBreakdown(
-    @Body() body: CalculatePriceBreakdownBodyDto,
+    @Body({ schema: CalculatePriceBreakdownBodyDtoSchema })
+    body: CalculatePriceBreakdownBodyDto,
     @CartContextParam() cartContext: CartContextType,
     @I18nLang() lang: string,
   ) {
@@ -93,7 +96,7 @@ export class BuyerCheckoutController {
   @Post('place-order')
   @UseGuards(CartAccessGuard)
   async placeOrder(
-    @Body() body: PlaceOrderBodyDto,
+    @Body({ schema: PlaceOrderBodyDtoSchema }) body: PlaceOrderBodyDto,
     @CartContextParam() cartContext: CartContextType,
     @I18nLang() lang: string,
   ) {

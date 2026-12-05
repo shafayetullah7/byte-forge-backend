@@ -1,3 +1,5 @@
+import { ListPublicPlantsQueryDtoSchema } from '@/modules/catalog/controllers/dto/list-public-plants-query.dto';
+import { PlantSlugParamsDtoSchema } from '@/modules/catalog/controllers/dto/plant-slug.params.dto';
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { I18nLang, I18nService } from 'nestjs-i18n';
@@ -126,7 +128,8 @@ export class PublicPlantsController {
   })
   @Get()
   async listPlants(
-    @Query() query: ListPublicPlantsQueryDto,
+    @Query({ schema: ListPublicPlantsQueryDtoSchema })
+    query: ListPublicPlantsQueryDto,
     @I18nLang() lang: string,
   ) {
     const result = await this.listPublicPlantsQuery.execute(query, lang);
@@ -149,7 +152,7 @@ export class PublicPlantsController {
   @ApiNotFoundResponse('Plant not found')
   @Get(':slug')
   async getPlantBySlug(
-    @Param() params: PlantSlugParamsDto,
+    @Param({ schema: PlantSlugParamsDtoSchema }) params: PlantSlugParamsDto,
     @I18nLang() lang: string,
   ) {
     const plant = await this.getPublicPlantBySlugQuery.execute(

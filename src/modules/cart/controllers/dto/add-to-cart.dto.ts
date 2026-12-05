@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { UUIDSchema } from '@/libs/schemas/uuid.schema';
 
@@ -13,4 +12,5 @@ export const AddToCartSchema = z.object({
     .max(999, 'Quantity cannot exceed 999'),
 });
 
-export class AddToCartDto extends createZodDto(AddToCartSchema) {}
+export const AddToCartDtoSchema = AddToCartSchema;
+export type AddToCartDto = import('zod').output<typeof AddToCartDtoSchema>;

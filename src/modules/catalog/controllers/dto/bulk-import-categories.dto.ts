@@ -1,4 +1,3 @@
-import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { SlugSchema } from '@/libs/schemas/slug.schema';
 
@@ -64,6 +63,7 @@ const bulkImportCategoriesSchema = z.object({
     .default({ dryRun: false, onDuplicate: 'skip' }),
 });
 
-export class BulkImportCategoriesDto extends createZodDto(
-  bulkImportCategoriesSchema,
-) {}
+export const BulkImportCategoriesDtoSchema = bulkImportCategoriesSchema;
+export type BulkImportCategoriesDto = import('zod').output<
+  typeof BulkImportCategoriesDtoSchema
+>;
