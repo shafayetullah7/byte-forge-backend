@@ -29,4 +29,3 @@ export function formatAiErrorForLog(error: unknown): Record<string, unknown> {
 
   return { value: String(error) };
 }
-

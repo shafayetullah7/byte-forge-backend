@@ -71,7 +71,6 @@ export class GeminiClient {
   }
 
   async generateJson<T>(params: GeminiGenerateJsonParams): Promise<T> {
-
     const genAI = new GoogleGenerativeAI(this.apiKey);
     const model = genAI.getGenerativeModel({
       model: this.modelName,
@@ -112,7 +111,6 @@ export class GeminiClient {
 
       return JSON.parse(text) as T;
     } catch (error) {
-
       if (error instanceof AiGenerationError) {
         throw error;
       }

@@ -92,11 +92,12 @@ describe('OidcAuthService', () => {
       const callOrder: string[] = [];
       (global.fetch as jest.Mock).mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({
-          access_token: 'access-token',
-          refresh_token: 'refresh-token',
-          id_token: 'id-token',
-        }),
+        json: () =>
+          Promise.resolve({
+            access_token: 'access-token',
+            refresh_token: 'refresh-token',
+            id_token: 'id-token',
+          }),
       });
       jwksClient.verifyAccessToken.mockResolvedValue({
         payload: {
@@ -141,11 +142,12 @@ describe('OidcAuthService', () => {
     function mockSuccessfulTokenExchange() {
       (global.fetch as jest.Mock).mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({
-          access_token: 'access-token',
-          refresh_token: 'refresh-token',
-          id_token: 'id-token',
-        }),
+        json: () =>
+          Promise.resolve({
+            access_token: 'access-token',
+            refresh_token: 'refresh-token',
+            id_token: 'id-token',
+          }),
       });
       jwksClient.verifyAccessToken.mockResolvedValue({
         payload: {
@@ -238,10 +240,11 @@ describe('OidcAuthService', () => {
     it('redirects when id_token is missing', async () => {
       (global.fetch as jest.Mock).mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({
-          access_token: 'access-token',
-          refresh_token: 'refresh-token',
-        }),
+        json: () =>
+          Promise.resolve({
+            access_token: 'access-token',
+            refresh_token: 'refresh-token',
+          }),
       });
 
       const redirectUrl = await service.completeCallback(req, res, {
@@ -259,11 +262,12 @@ describe('OidcAuthService', () => {
     it('redirects when id_token verification fails', async () => {
       (global.fetch as jest.Mock).mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve({
-          access_token: 'access-token',
-          refresh_token: 'refresh-token',
-          id_token: 'id-token',
-        }),
+        json: () =>
+          Promise.resolve({
+            access_token: 'access-token',
+            refresh_token: 'refresh-token',
+            id_token: 'id-token',
+          }),
       });
       jwksClient.verifyIdToken.mockRejectedValue(new Error('nonce mismatch'));
 

@@ -113,7 +113,9 @@ describe('BulkImportCategoriesCommand', () => {
   it('skips existing category slugs when onDuplicate is skip', async () => {
     categoryRepository.findBySlug.mockImplementation((slug: string) =>
       Promise.resolve(
-        slug === 'indoor-plants' ? ({ id: 'existing-root', slug } as never) : undefined,
+        slug === 'indoor-plants'
+          ? ({ id: 'existing-root', slug } as never)
+          : undefined,
       ),
     );
     categoryAdminRepository.getMaxAncestorDepth.mockResolvedValue(0);
