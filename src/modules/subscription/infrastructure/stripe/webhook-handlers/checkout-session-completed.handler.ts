@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import type Stripe from 'stripe';
 import { SubscriptionBillingProviderEnum } from '@/_db/drizzle/enum/subscription-billing-provider.enum';
 import { SubscriptionInvoiceStatusEnum } from '@/_db/drizzle/enum/subscription-invoice-status.enum';
@@ -43,12 +43,30 @@ export class CheckoutSessionCompletedHandler {
       tx,
     );
 
-    const pendingInvoice =
+    let pendingInvoice =
       await this.subscriptionInvoiceRepository.findByProviderAndExternalId(
         SubscriptionBillingProviderEnum.STRIPE,
         session.id,
         tx,
       );
+
+    const attemptId = session.metadata?.checkoutAttemptId;
+    if (!pendingInvoice && attemptId) {
+      const attempt = await this.subscriptionInvoiceRepository.findById(
+        attemptId,
+        tx,
+      );
+      if (
+        !attempt ||
+        attempt.shopId !== shopId ||
+        attempt.planId !== planId ||
+        attempt.provider !== SubscriptionBillingProviderEnum.STRIPE ||
+        (attempt.externalId && attempt.externalId !== session.id)
+      ) {
+        throw new ConflictException('Stripe checkout attempt is inconsistent');
+      }
+      pendingInvoice = attempt;
+    }
 
     const paidAt = new Date();
     const { periodStart, periodEnd } =
@@ -60,6 +78,7 @@ export class CheckoutSessionCompletedHandler {
       await this.subscriptionInvoiceRepository.update(
         pendingInvoice.id,
         {
+          externalId: session.id,
           status: SubscriptionInvoiceStatusEnum.PAID,
           paidAt,
           periodStart: periodStartDate,

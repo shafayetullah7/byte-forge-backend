@@ -16,7 +16,7 @@ describe('ExtendShopSubscriptionCommand', () => {
   let subscriptionInvoiceRepository: {
     create: jest.Mock;
     findByShopId: jest.Mock;
-    findLatestPendingStripeCheckout: jest.Mock;
+    findPendingStripeCheckouts: jest.Mock;
   };
   let command: ExtendShopSubscriptionCommand;
 
@@ -57,7 +57,7 @@ describe('ExtendShopSubscriptionCommand', () => {
 
     subscriptionInvoiceRepository = {
       create: jest.fn().mockResolvedValue({ id: 'invoice-1' }),
-      findLatestPendingStripeCheckout: jest.fn().mockResolvedValue(null),
+      findPendingStripeCheckouts: jest.fn().mockResolvedValue([]),
       findByShopId: jest.fn().mockResolvedValue([]),
     };
 

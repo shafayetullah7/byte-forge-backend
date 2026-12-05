@@ -180,13 +180,13 @@ Used by: coupon redeem, admin extend, Stripe checkout, webhook handlers. See exe
 
 - Requires plan with `stripe_price_id` set.
 - Checkout Session `mode: subscription` with metadata `{ shopId, planId, domain: 'subscription' }`.
-- Pending checkout tracked as `PENDING` invoice (`external_id` = session id); open sessions within 30 minutes are reused on repeat POST.
+- A PENDING invoice is committed before Stripe session creation. Its ID is the provider idempotency key, and the session ID is recorded after creation. All pending sessions are examined; only expired sessions are voided, and matching open sessions are reused regardless of age. Unknown, completed, mismatched or multiple outstanding attempts require reconciliation. Unresolved creation attempts can be retried with the same inputs for up to 23 hours; after that, support must reconcile the attempt before new checkout.
 - Redirects: `/app/seller/subscription?checkout=success|cancel` on `FRONTEND_URL`.
 
 ### Billing portal
 
 - Requires `stripe_customer_id` on the shop subscription row.
-- Coupon-only or admin-managed shops receive **400** with a clear message.
+- Shops without a Stripe customer receive **400** with a clear message. Shops with historical Stripe customers retain portal access for billing history.
 - Return URL: `/app/seller/subscription` on `FRONTEND_URL`.
 
 ### Webhooks

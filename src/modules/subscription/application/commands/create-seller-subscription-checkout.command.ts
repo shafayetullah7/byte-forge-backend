@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -23,13 +24,13 @@ import type { TSubscriptionPlan } from '@/_db/drizzle/schema/subscription/subscr
 import type { TSubscriptionInvoice } from '@/_db/drizzle/schema/subscription/subscription-invoices.schema';
 import type { DrizzleTx } from '@/libs/db/types';
 
-const CHECKOUT_IDEMPOTENCY_WINDOW_MS = 30 * 60 * 1000;
-const INCOMPLETE_STRIPE_SUBSCRIPTION_STATUSES = new Set([
-  'incomplete',
-  'incomplete_expired',
-  'past_due',
-  'unpaid',
-]);
+// Keep retries inside Stripe's minimum idempotency-key retention window.
+const CHECKOUT_RETRY_LIMIT_MS = 23 * 60 * 60 * 1000;
+
+type PreparedCheckout =
+  | { checkout: SellerSubscriptionCheckoutResponse }
+  | { invoiceId: string };
+
 
 @Injectable()
 export class CreateSellerSubscriptionCheckoutCommand {
@@ -49,67 +50,86 @@ export class CreateSellerSubscriptionCheckoutCommand {
     const sellerEmail = await this.resolveSellerEmail(userId);
 
     try {
-      return await this.db.transaction(async (tx) => {
-        await this.shopSubscriptionRepository.acquireShopLock(shopId, tx);
-        const plan = await this.subscriptionPlanRepository.findById(
-          dto.planId,
-          tx,
-          'share',
-        );
-        this.assertPlanAvailableForCheckout(plan, dto.planId);
-        await this.stripeSubscriptionProvider.assertPriceMatchesPlan(plan);
+      const prepared = await this.db.transaction(
+        async (tx): Promise<PreparedCheckout> => {
+          await this.shopSubscriptionRepository.acquireShopLock(shopId, tx);
+          const plan = await this.loadPlan(dto.planId, tx);
+          const existing = await this.assertCheckoutAllowed(shopId, tx);
+          const pending = await this.resolvePendingCheckout(shopId, plan, tx);
+          if (pending) return pending;
 
-        const existingSubscription =
-          await this.shopSubscriptionRepository.findByShopId(shopId, tx);
-        const now = new Date();
-
-        assertCanRedeemCoupon(
-          existingSubscription?.currentPeriodEnd ?? null,
-          now,
-        );
-
-        await this.assertNoIncompleteStripeSubscription(existingSubscription);
-
-        const reusableCheckout = await this.resolveReusableCheckoutSession(
-          shopId,
-          dto.planId,
-          now,
-          tx,
-        );
-        if (reusableCheckout) {
-          return toSellerSubscriptionCheckoutResponse(reusableCheckout);
-        }
-
-        const checkout =
-          await this.stripeSubscriptionProvider.createSubscriptionCheckoutSession(
+          const input = this.checkoutInput(shopId, plan, existing, sellerEmail);
+          const invoice = await this.subscriptionInvoiceRepository.create(
             {
               shopId,
               planId: plan.id,
-              stripePriceId: plan.stripePriceId,
-              stripeCustomerId: existingSubscription?.stripeCustomerId ?? null,
-              customerEmail: sellerEmail,
+              amountBdt: plan.priceBdt,
+              currency: 'BDT',
+              provider: SubscriptionBillingProviderEnum.STRIPE,
+              status: SubscriptionInvoiceStatusEnum.PENDING,
+              metadata: {
+                planId: plan.id,
+                stripePriceId: plan.stripePriceId,
+                inputHash: this.inputHash(input),
+                checkoutStatus: 'creating',
+                source: 'seller_stripe_checkout',
+              },
             },
+            tx,
           );
+          return { invoiceId: invoice.id };
+        },
+      );
+      if ('checkout' in prepared) return prepared.checkout;
 
-        await this.subscriptionInvoiceRepository.create(
+      // Commit the intent before contacting Stripe. A retry uses the same
+      // invoice ID as its idempotency key even after a local write failure.
+      return await this.db.transaction(async (tx) => {
+        await this.shopSubscriptionRepository.acquireShopLock(shopId, tx);
+        const invoice = await this.subscriptionInvoiceRepository.findById(
+          prepared.invoiceId,
+          tx,
+        );
+        if (
+          !invoice ||
+          invoice.shopId !== shopId ||
+          invoice.status !== SubscriptionInvoiceStatusEnum.PENDING
+        ) {
+          throw new ConflictException('Checkout attempt is no longer pending');
+        }
+        const plan = await this.loadPlan(dto.planId, tx);
+        const existing = await this.assertCheckoutAllowed(shopId, tx);
+        if (invoice.externalId) {
+          return this.requireOpenCheckout(invoice, plan);
+        }
+        const input = this.checkoutInput(shopId, plan, existing, sellerEmail);
+        if (
+          invoice.metadata?.inputHash !== this.inputHash(input) ||
+          Date.now() - invoice.createdAt.getTime() >= CHECKOUT_RETRY_LIMIT_MS
+        ) {
+          throw new ConflictException(
+            'Checkout attempt requires reconciliation',
+          );
+        }
+        const checkout =
+          await this.stripeSubscriptionProvider.createSubscriptionCheckoutSession(
+            { ...input, checkoutAttemptId: invoice.id },
+          );
+        const updated = await this.subscriptionInvoiceRepository.update(
+          invoice.id,
           {
-            shopId,
-            planId: plan.id,
-            amountBdt: plan.priceBdt,
-            currency: 'BDT',
-            provider: SubscriptionBillingProviderEnum.STRIPE,
-            status: SubscriptionInvoiceStatusEnum.PENDING,
             externalId: checkout.sessionId,
             metadata: {
+              ...invoice.metadata,
               checkoutSessionId: checkout.sessionId,
-              planId: plan.id,
               checkoutStatus: 'open',
-              source: 'seller_stripe_checkout',
             },
           },
           tx,
         );
-
+        if (!updated) {
+          throw new ConflictException('Checkout attempt disappeared');
+        }
         return toSellerSubscriptionCheckoutResponse(checkout);
       });
     } catch (error) {
@@ -162,82 +182,149 @@ export class CreateSellerSubscriptionCheckoutCommand {
     return row?.email ?? null;
   }
 
-  private async assertNoIncompleteStripeSubscription(
-    existing: Awaited<ReturnType<ShopSubscriptionRepository['findByShopId']>>,
-  ): Promise<void> {
-    if (!existing?.stripeSubscriptionId) {
-      return;
-    }
-
-    const subscription =
-      await this.stripeSubscriptionProvider.retrieveSubscription(
-        existing.stripeSubscriptionId,
-      );
-
-    if (INCOMPLETE_STRIPE_SUBSCRIPTION_STATUSES.has(subscription.status)) {
-      throw new ConflictException(
-        'Shop already has an incomplete Stripe subscription. Complete or cancel it before starting a new checkout.',
-      );
-    }
+  private async loadPlan(planId: string, tx: DrizzleTx) {
+    const plan = await this.subscriptionPlanRepository.findById(
+      planId,
+      tx,
+      'share',
+    );
+    this.assertPlanAvailableForCheckout(plan, planId);
+    await this.stripeSubscriptionProvider.assertPriceMatchesPlan(plan);
+    return plan;
   }
 
-  private async resolveReusableCheckoutSession(
+  private async assertCheckoutAllowed(shopId: string, tx: DrizzleTx) {
+    const existing = await this.shopSubscriptionRepository.findByShopId(
+      shopId,
+      tx,
+    );
+    assertCanRedeemCoupon(existing?.currentPeriodEnd ?? null);
+    if (existing?.stripeSubscriptionId) {
+      const subscription =
+        await this.stripeSubscriptionProvider.retrieveSubscription(
+          existing.stripeSubscriptionId,
+        );
+      if (
+        subscription.status !== 'canceled' &&
+        subscription.status !== 'incomplete_expired'
+      ) {
+        throw new ConflictException(
+          'Resolve the existing Stripe subscription before starting checkout',
+        );
+      }
+    }
+    return existing;
+  }
+
+  private checkoutInput(
     shopId: string,
-    planId: string,
-    now: Date,
-    tx: DrizzleTx,
-  ): Promise<{ url: string; sessionId: string } | null> {
-    const pending =
-      await this.subscriptionInvoiceRepository.findLatestPendingStripeCheckout(
-        shopId,
-        tx,
-      );
-
-    if (!pending?.externalId) {
-      return null;
-    }
-
-    if (!this.isWithinCheckoutWindow(pending, now)) {
-      return null;
-    }
-
-    const pendingPlanId = extractMetadataString(pending, 'planId');
-    const session =
-      await this.stripeSubscriptionProvider.retrieveCheckoutSession(
-        pending.externalId,
-      );
-
-    if (session.status !== 'open' || !session.url) {
-      return null;
-    }
-
-    if (pendingPlanId && pendingPlanId !== planId) {
-      throw new ConflictException(
-        'A Stripe checkout is already in progress for another plan. Complete or cancel it first.',
-      );
-    }
-
+    plan: TSubscriptionPlan & { stripePriceId: string },
+    existing: Awaited<ReturnType<ShopSubscriptionRepository['findByShopId']>>,
+    sellerEmail: string | null,
+  ) {
+    const stripeCustomerId = existing?.stripeCustomerId ?? null;
     return {
-      url: session.url,
-      sessionId: session.id,
+      shopId,
+      planId: plan.id,
+      stripePriceId: plan.stripePriceId,
+      stripeCustomerId,
+      customerEmail: stripeCustomerId ? null : sellerEmail,
     };
   }
 
-  private isWithinCheckoutWindow(
-    invoice: TSubscriptionInvoice,
-    now: Date,
-  ): boolean {
-    return (
-      now.getTime() - invoice.createdAt.getTime() <=
-      CHECKOUT_IDEMPOTENCY_WINDOW_MS
-    );
+  private inputHash(
+    input: ReturnType<CreateSellerSubscriptionCheckoutCommand['checkoutInput']>,
+  ): string {
+    return createHash('sha256').update(JSON.stringify(input)).digest('hex');
   }
-}
 
-function extractMetadataString(
-  invoice: TSubscriptionInvoice,
-  key: string,
-): string | null {
-  const value = invoice.metadata?.[key];
-  return typeof value === 'string' ? value : null;
+  private async resolvePendingCheckout(
+    shopId: string,
+    plan: TSubscriptionPlan & { stripePriceId: string },
+    tx: DrizzleTx,
+  ): Promise<PreparedCheckout | null> {
+    const pending =
+      await this.subscriptionInvoiceRepository.findPendingStripeCheckouts(
+        shopId,
+        tx,
+      );
+    let reusable: PreparedCheckout | null = null;
+    for (const invoice of pending) {
+      let candidate: PreparedCheckout;
+      if (invoice.externalId) {
+        const session =
+          await this.stripeSubscriptionProvider.retrieveCheckoutSession(
+            invoice.externalId,
+          );
+        if (session.status === 'expired') {
+          await this.subscriptionInvoiceRepository.update(
+            invoice.id,
+            { status: SubscriptionInvoiceStatusEnum.VOID },
+            tx,
+          );
+          continue;
+        }
+        this.assertSessionReusable(invoice, plan, session);
+        candidate = {
+          checkout: toSellerSubscriptionCheckoutResponse({
+            url: session.url!,
+            sessionId: session.id,
+          }),
+        };
+      } else {
+        if (
+          invoice.planId !== plan.id ||
+          invoice.metadata?.stripePriceId !== plan.stripePriceId ||
+          typeof invoice.metadata?.inputHash !== 'string'
+        ) {
+          throw new ConflictException(
+            'Checkout attempt requires reconciliation',
+          );
+        }
+        candidate = { invoiceId: invoice.id };
+      }
+      if (reusable) {
+        throw new ConflictException(
+          'Multiple Stripe checkouts require reconciliation',
+        );
+      }
+      reusable = candidate;
+    }
+    return reusable;
+  }
+
+  private async requireOpenCheckout(
+    invoice: TSubscriptionInvoice,
+    plan: TSubscriptionPlan & { stripePriceId: string },
+  ): Promise<SellerSubscriptionCheckoutResponse> {
+    const session =
+      await this.stripeSubscriptionProvider.retrieveCheckoutSession(
+        invoice.externalId!,
+      );
+    this.assertSessionReusable(invoice, plan, session);
+    return toSellerSubscriptionCheckoutResponse({
+      url: session.url!,
+      sessionId: session.id,
+    });
+  }
+
+  private assertSessionReusable(
+    invoice: TSubscriptionInvoice,
+    plan: TSubscriptionPlan & { stripePriceId: string },
+    session: Awaited<
+      ReturnType<StripeSubscriptionProvider['retrieveCheckoutSession']>
+    >,
+  ): void {
+    if (session.status !== 'open' || !session.url) {
+      throw new ConflictException('Resolve the existing Stripe checkout first');
+    }
+    if (
+      invoice.planId !== plan.id ||
+      invoice.metadata?.stripePriceId !== plan.stripePriceId
+    ) {
+      throw new ConflictException(
+        'A checkout for a different or older plan price is still open',
+      );
+    }
+  }
 }

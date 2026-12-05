@@ -12,14 +12,14 @@ export async function assertLocalGrantAllowed(
   stripe: StripeSubscriptionProvider,
   tx: DrizzleTx,
 ): Promise<void> {
-  const pending = await invoices.findLatestPendingStripeCheckout(shopId, tx);
-  if (pending) {
-    if (!pending.externalId) {
+  const pending = await invoices.findPendingStripeCheckouts(shopId, tx);
+  for (const invoice of pending) {
+    if (!invoice.externalId) {
       throw new ConflictException(
         'Pending Stripe checkout requires reconciliation',
       );
     }
-    const session = await stripe.retrieveCheckoutSession(pending.externalId);
+    const session = await stripe.retrieveCheckoutSession(invoice.externalId);
     if (session.status !== 'expired') {
       throw new ConflictException(
         'Resolve the pending Stripe checkout before granting a subscription',

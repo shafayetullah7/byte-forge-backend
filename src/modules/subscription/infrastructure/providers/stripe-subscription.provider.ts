@@ -11,6 +11,7 @@ export type CreateStripeSubscriptionCheckoutInput = {
   stripePriceId: string;
   stripeCustomerId?: string | null;
   customerEmail?: string | null;
+  checkoutAttemptId?: string;
 };
 
 export type StripeSubscriptionCheckoutResult = {
@@ -48,9 +49,12 @@ export class StripeSubscriptionProvider {
       shopId: input.shopId,
       planId: input.planId,
       domain: CHECKOUT_METADATA_DOMAIN,
+      ...(input.checkoutAttemptId
+        ? { checkoutAttemptId: input.checkoutAttemptId }
+        : {}),
     };
 
-    const session = await stripe.checkout.sessions.create({
+    const params: Stripe.Checkout.SessionCreateParams = {
       mode: 'subscription',
       line_items: [{ price: input.stripePriceId, quantity: 1 }],
       success_url: `${frontendUrl}/app/seller/subscription?checkout=success`,
@@ -62,7 +66,13 @@ export class StripeSubscriptionProvider {
         : input.customerEmail
           ? { customer_email: input.customerEmail }
           : {}),
-    });
+    };
+    const session = await stripe.checkout.sessions.create(
+      params,
+      input.checkoutAttemptId
+        ? { idempotencyKey: `subscription-checkout-${input.checkoutAttemptId}` }
+        : undefined,
+    );
 
     if (!session.url) {
       throw new Error('Stripe Checkout session did not return a URL');

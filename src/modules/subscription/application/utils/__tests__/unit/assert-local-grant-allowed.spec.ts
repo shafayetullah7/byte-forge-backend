@@ -4,7 +4,7 @@ describe('assertLocalGrantAllowed', () => {
   function setup() {
     const tx = {};
     const invoices = {
-      findLatestPendingStripeCheckout: jest.fn().mockResolvedValue(null),
+      findPendingStripeCheckouts: jest.fn().mockResolvedValue([]),
     };
     const stripe = {
       retrieveCheckoutSession: jest.fn(),
@@ -33,9 +33,9 @@ describe('assertLocalGrantAllowed', () => {
     'blocks a %s checkout before local grants',
     async (status) => {
       const { run, invoices, stripe } = setup();
-      invoices.findLatestPendingStripeCheckout.mockResolvedValue({
-        externalId: 'cs_old',
-      });
+      invoices.findPendingStripeCheckouts.mockResolvedValue([
+        { externalId: 'cs_old' },
+      ]);
       stripe.retrieveCheckoutSession.mockResolvedValue({ status });
       await expect(run()).rejects.toThrow(
         'Resolve the pending Stripe checkout',
@@ -45,9 +45,9 @@ describe('assertLocalGrantAllowed', () => {
 
   it('allows an expired checkout', async () => {
     const { run, invoices, stripe } = setup();
-    invoices.findLatestPendingStripeCheckout.mockResolvedValue({
-      externalId: 'cs_old',
-    });
+    invoices.findPendingStripeCheckouts.mockResolvedValue([
+      { externalId: 'cs_old' },
+    ]);
     stripe.retrieveCheckoutSession.mockResolvedValue({ status: 'expired' });
     await expect(run()).resolves.toBeUndefined();
   });

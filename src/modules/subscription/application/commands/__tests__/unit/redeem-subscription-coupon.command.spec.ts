@@ -47,7 +47,7 @@ describe('RedeemSubscriptionCouponCommand', () => {
   };
   let subscriptionInvoiceRepository: {
     create: jest.Mock;
-    findLatestPendingStripeCheckout: jest.Mock;
+    findPendingStripeCheckouts: jest.Mock;
   };
   let subscriptionPlanRepository: { findAll: jest.Mock };
   let command: RedeemSubscriptionCouponCommand;
@@ -86,7 +86,7 @@ describe('RedeemSubscriptionCouponCommand', () => {
 
     subscriptionInvoiceRepository = {
       create: jest.fn().mockResolvedValue({ id: 'invoice-1' }),
-      findLatestPendingStripeCheckout: jest.fn().mockResolvedValue(null),
+      findPendingStripeCheckouts: jest.fn().mockResolvedValue([]),
     };
 
     subscriptionPlanRepository = {

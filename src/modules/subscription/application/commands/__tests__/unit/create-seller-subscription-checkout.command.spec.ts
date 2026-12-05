@@ -42,8 +42,10 @@ describe('CreateSellerSubscriptionCheckoutCommand', () => {
   };
   let subscriptionPlanRepository: { findById: jest.Mock };
   let subscriptionInvoiceRepository: {
-    findLatestPendingStripeCheckout: jest.Mock;
+    findPendingStripeCheckouts: jest.Mock;
     create: jest.Mock;
+    findById: jest.Mock;
+    update: jest.Mock;
   };
   let stripeSubscriptionProvider: {
     assertPriceMatchesPlan: jest.Mock;
@@ -83,9 +85,15 @@ describe('CreateSellerSubscriptionCheckoutCommand', () => {
       findById: jest.fn().mockResolvedValue(plan),
     };
 
+    let invoice: Record<string, unknown> | undefined;
     subscriptionInvoiceRepository = {
-      findLatestPendingStripeCheckout: jest.fn().mockResolvedValue(null),
-      create: jest.fn().mockResolvedValue({ id: 'invoice-1' }),
+      findPendingStripeCheckouts: jest.fn().mockResolvedValue([]),
+      create: jest.fn((data: Record<string, unknown>) => {
+        invoice = { ...data, id: 'invoice-1', createdAt: new Date() };
+        return Promise.resolve(invoice);
+      }),
+      findById: jest.fn(() => Promise.resolve(invoice)),
+      update: jest.fn().mockResolvedValue({ id: 'invoice-1' }),
     };
 
     stripeSubscriptionProvider = {
@@ -126,6 +134,7 @@ describe('CreateSellerSubscriptionCheckoutCommand', () => {
         planId,
         stripePriceId: 'price_1',
         customerEmail: 'seller@example.com',
+        checkoutAttemptId: 'invoice-1',
       }),
     );
     expect(subscriptionPlanRepository.findById).toHaveBeenCalledWith(
@@ -137,19 +146,25 @@ describe('CreateSellerSubscriptionCheckoutCommand', () => {
       stripeSubscriptionProvider.assertPriceMatchesPlan,
     ).toHaveBeenCalledWith(plan);
     expect(subscriptionInvoiceRepository.create).toHaveBeenCalled();
+    expect(subscriptionInvoiceRepository.update).toHaveBeenCalledWith(
+      'invoice-1',
+      expect.objectContaining({ externalId: 'cs_test_123' }),
+      expect.anything(),
+    );
     expect(result.url).toContain('checkout.stripe.com');
     expect(result.sessionId).toBe('cs_test_123');
   });
 
   it('returns existing open checkout session when one is pending', async () => {
     const now = new Date();
-    subscriptionInvoiceRepository.findLatestPendingStripeCheckout.mockResolvedValue(
+    subscriptionInvoiceRepository.findPendingStripeCheckouts.mockResolvedValue([
       {
         externalId: 'cs_test_existing',
-        createdAt: now,
-        metadata: { planId },
+        planId,
+        createdAt: new Date(now.getTime() - 60 * 60 * 1000),
+        metadata: { planId, stripePriceId: 'price_1' },
       },
-    );
+    ]);
     stripeSubscriptionProvider.retrieveCheckoutSession.mockResolvedValue({
       id: 'cs_test_existing',
       status: 'open',
@@ -192,4 +207,51 @@ describe('CreateSellerSubscriptionCheckoutCommand', () => {
       command.execute(shopId, userId, { planId }),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
+
+  it('blocks complete sessions awaiting webhook reconciliation', async () => {
+    subscriptionInvoiceRepository.findPendingStripeCheckouts.mockResolvedValue([
+      { id: 'old', externalId: 'cs_old', planId },
+    ]);
+    stripeSubscriptionProvider.retrieveCheckoutSession.mockResolvedValue({
+      status: 'complete',
+    });
+    await expect(command.execute(shopId, userId, { planId })).rejects.toThrow(
+      ConflictException,
+    );
+    expect(
+      stripeSubscriptionProvider.createSubscriptionCheckoutSession,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('voids expired attempts before creating a new checkout', async () => {
+    subscriptionInvoiceRepository.findPendingStripeCheckouts.mockResolvedValue([
+      { id: 'old', externalId: 'cs_old', planId },
+    ]);
+    stripeSubscriptionProvider.retrieveCheckoutSession.mockResolvedValue({
+      status: 'expired',
+    });
+    await command.execute(shopId, userId, { planId });
+    expect(subscriptionInvoiceRepository.update).toHaveBeenCalledWith(
+      'old',
+      { status: 'VOID' },
+      expect.anything(),
+    );
+  });
+
+  it.each(['active', 'trialing', 'past_due', 'paused', 'unpaid', 'incomplete'])(
+    'blocks checkout while Stripe subscription is %s',
+    async (status) => {
+      shopSubscriptionRepository.findByShopId.mockResolvedValue({
+        stripeSubscriptionId: 'sub_old',
+        currentPeriodEnd: null,
+      });
+      stripeSubscriptionProvider.retrieveSubscription.mockResolvedValue({
+        status,
+      });
+      await expect(command.execute(shopId, userId, { planId })).rejects.toThrow(
+        ConflictException,
+      );
+      expect(subscriptionInvoiceRepository.create).not.toHaveBeenCalled();
+    },
+  );
 });

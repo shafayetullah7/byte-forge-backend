@@ -96,6 +96,31 @@ export class SubscriptionInvoiceRepository {
       .execute();
   }
 
+  async findPendingStripeCheckouts(
+    shopId: string,
+    tx: DrizzleTx,
+  ): Promise<TSubscriptionInvoice[]> {
+    return this.db
+      .getExecutor(tx)
+      .select()
+      .from(subscriptionInvoicesTable)
+      .where(
+        and(
+          eq(subscriptionInvoicesTable.shopId, shopId),
+          eq(
+            subscriptionInvoicesTable.status,
+            SubscriptionInvoiceStatusEnum.PENDING,
+          ),
+          eq(
+            subscriptionInvoicesTable.provider,
+            SubscriptionBillingProviderEnum.STRIPE,
+          ),
+        ),
+      )
+      .orderBy(desc(subscriptionInvoicesTable.createdAt))
+      .execute();
+  }
+
   async findLatestPendingStripeCheckout(
     shopId: string,
     tx?: DrizzleTx,
