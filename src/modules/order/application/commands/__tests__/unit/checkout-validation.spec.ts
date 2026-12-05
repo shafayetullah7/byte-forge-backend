@@ -25,7 +25,10 @@ describe('PlaceOrderCommand checkout validation', () => {
       getCartWithItemsAndShopById: jest.fn().mockResolvedValue(cart),
       getInventoryByVariantIds: jest.fn(),
     };
-    const orderRepository = { createOrderGroup: jest.fn() };
+    const orderRepository = {
+      findCheckoutGroup: jest.fn().mockResolvedValue(undefined),
+      createOrderGroup: jest.fn(),
+    };
     const db = {
       transaction: (callback: (value: typeof tx) => Promise<unknown>) =>
         callback(tx),

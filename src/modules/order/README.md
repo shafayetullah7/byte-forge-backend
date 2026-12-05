@@ -53,3 +53,12 @@ repositories/      Order persistence (owns order schema imports)
 - Services/commands own transactions; repositories accept optional `{ tx }`.
 - Only `repositories/` imports order Drizzle schema tables.
 - API routes and response shapes are unchanged from pre-refactor.
+
+## Checkout retries
+
+New checkout groups use a deterministic UUID derived from the buyer, cart,
+selected item IDs (sorted), shipping address, payment method and notes. An
+identical retry returns the existing committed group without re-emitting the
+placement event or reserving stock again. Shop display names are resolved in
+the requested locale at replay time. A changed request is not a replay and must
+pass normal cart validation. Existing historical order groups are unaffected.

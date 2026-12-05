@@ -399,6 +399,27 @@ export class OrderRepository {
     return row?.districtName ?? '';
   }
 
+  async findCheckoutGroup(groupId: string, userId: string, tx: DrizzleTx) {
+    return tx.query.orderGroupsTable.findFirst({
+      where: and(
+        eq(orderGroupsTable.id, groupId),
+        eq(orderGroupsTable.userId, userId),
+      ),
+      with: {
+        orders: {
+          orderBy: [
+            sql`length(${ordersTable.orderNumber})`,
+            ordersTable.orderNumber,
+          ],
+          with: {
+            items: { columns: { id: true } },
+            shop: { with: { translations: true } },
+          },
+        },
+      },
+    });
+  }
+
   async getOrderGroupWithOrders(
     groupId: string,
   ): Promise<(TOrderGroup & { orders: TOrder[] }) | undefined> {

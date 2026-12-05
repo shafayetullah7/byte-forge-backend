@@ -2,6 +2,7 @@ import {
   BadRequestException,
   HttpStatus,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -33,6 +34,7 @@ import { ErrorCode } from '@/libs/modules/response/dto/error.schema';
 import { InventoryCommandService } from '@/modules/inventory/application/commands/inventory.command';
 import { PaymentQueryService } from '@/modules/payment/application/queries';
 import { CheckSellerSubscriptionQuery } from '@/modules/subscription/application/queries/check-seller-subscription.query';
+import { checkoutGroupId } from '../utils/checkout-group-id';
 import { OrderRepository } from '../../repositories/order.repository';
 import type {
   PlaceOrderItem,
@@ -46,6 +48,8 @@ import type {
  */
 @Injectable()
 export class PlaceOrderCommand {
+  private readonly logger = new Logger(PlaceOrderCommand.name);
+
   constructor(
     private readonly cartIntegration: OrderCartIntegration,
     private readonly addressIntegration: OrderUserAddressIntegration,
@@ -61,27 +65,56 @@ export class PlaceOrderCommand {
   async execute(params: PlaceOrderParams): Promise<PlaceOrderResult> {
     const lang = params.lang ?? 'en';
 
-    const catalogMethod =
-      await this.paymentQueryService.resolveActivePaymentMethod(
-        params.paymentMethod,
-      );
+    const groupId = checkoutGroupId(params);
 
-    const address = await this.addressIntegration.findById(params.addressId);
-    if (!address) {
-      throw new NotFoundException('Shipping address not found');
-    }
-
-    if (address.userId !== params.userId) {
-      throw new BadRequestException('This address does not belong to you');
-    }
-
-    const result = await this.db.transaction(async (tx) => {
+    const { result, replayed } = await this.db.transaction(async (tx) => {
       const lockedCart = await this.cartIntegration.getCartById(params.cartId, {
         tx,
         lock: true,
       });
       if (!lockedCart || lockedCart.userId !== params.userId) {
         throw new NotFoundException('Cart not found');
+      }
+
+      const existing = await this.orderRepository.findCheckoutGroup(
+        groupId,
+        params.userId,
+        tx,
+      );
+      if (existing) {
+        const orders = existing.orders.map((order) => ({
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          shopId: order.shopId,
+          shopName:
+            resolveTranslation(order.shop?.translations, lang)?.name ??
+            'Unknown Shop',
+          total: order.total,
+          itemCount: order.items.length,
+        }));
+        return {
+          replayed: true,
+          result: {
+            orderGroupId: existing.id,
+            orderNumbers: orders.map((order) => order.orderNumber),
+            totalAmount: existing.totalAmount,
+            orders,
+          },
+        };
+      }
+
+      const catalogMethod =
+        await this.paymentQueryService.resolveActivePaymentMethod(
+          params.paymentMethod,
+        );
+
+      const address = await this.addressIntegration.findById(params.addressId);
+      if (!address) {
+        throw new NotFoundException('Shipping address not found');
+      }
+
+      if (address.userId !== params.userId) {
+        throw new BadRequestException('This address does not belong to you');
       }
 
       const cart = await this.cartIntegration.getCartWithItemsAndShopById(
@@ -223,6 +256,7 @@ export class PlaceOrderCommand {
 
       const orderGroup = await this.orderRepository.createOrderGroup(
         {
+          id: groupId,
           userId: params.userId,
           totalAmount: '0',
         },
@@ -331,28 +365,40 @@ export class PlaceOrderCommand {
       );
 
       return {
-        orderGroupId: orderGroup.id,
-        orderNumbers,
-        totalAmount: formatMoney(groupTotal),
-        orders: orderResults,
+        replayed: false,
+        result: {
+          orderGroupId: orderGroup.id,
+          orderNumbers,
+          totalAmount: formatMoney(groupTotal),
+          orders: orderResults,
+        },
       };
     });
 
-    this.eventEmitter.emit(
-      NotificationEventNames.ORDER_PLACED,
-      new OrderPlacedEvent({
-        orderGroupId: result.orderGroupId,
-        buyerUserId: params.userId,
-        totalAmount: result.totalAmount,
-        orders: result.orders.map((o) => ({
-          orderId: o.orderId,
-          orderNumber: o.orderNumber,
-          shopId: o.shopId,
-          shopName: o.shopName,
-          total: o.total,
-        })),
-      }),
-    );
+    if (!replayed) {
+      try {
+        this.eventEmitter.emit(
+          NotificationEventNames.ORDER_PLACED,
+          new OrderPlacedEvent({
+            orderGroupId: result.orderGroupId,
+            buyerUserId: params.userId,
+            totalAmount: result.totalAmount,
+            orders: result.orders.map((o) => ({
+              orderId: o.orderId,
+              orderNumber: o.orderNumber,
+              shopId: o.shopId,
+              shopName: o.shopName,
+              total: o.total,
+            })),
+          }),
+        );
+      } catch (error) {
+        this.logger.error(
+          `Order placement notification failed for group ${result.orderGroupId}`,
+          error instanceof Error ? error.stack : undefined,
+        );
+      }
+    }
 
     return result;
   }
