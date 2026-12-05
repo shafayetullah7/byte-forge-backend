@@ -19,6 +19,10 @@ import type {
 export class SubscriptionCouponRepository {
   constructor(private readonly db: DrizzleService) {}
 
+  async lockCatalog(tx: DrizzleTx): Promise<void> {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(419076, 1)`);
+  }
+
   private buildWhere(filters?: SubscriptionCouponFilters): SQL[] {
     if (!filters) return [];
 
@@ -55,14 +59,15 @@ export class SubscriptionCouponRepository {
   async findById(
     id: string,
     tx?: DrizzleTx,
+    lock = false,
   ): Promise<TSubscriptionCoupon | null> {
     const executor = this.db.getExecutor(tx);
-    const [row] = await executor
+    const query = executor
       .select()
       .from(subscriptionCouponsTable)
       .where(eq(subscriptionCouponsTable.id, id))
-      .limit(1)
-      .execute();
+      .limit(1);
+    const [row] = await (lock ? query.for('update') : query).execute();
 
     return row ?? null;
   }

@@ -83,12 +83,12 @@ describe('subscription-policy', () => {
         SubscriptionDurationUnit.MONTH,
         jan31_2026,
       );
-      expect(result.toISOString()).toBe('2026-02-28T00:00:00.000Z');
+      expect(result.toISOString()).toBe('2026-02-28T12:00:00.000Z');
     });
 
-    it('rejects non-positive duration', () => {
+    it.each([0, 1.5, 2147483647])('rejects invalid duration %s', (value) => {
       expect(() =>
-        extendPeriod(null, 0, SubscriptionDurationUnit.DAY, jan31_2026),
+        extendPeriod(null, value, SubscriptionDurationUnit.DAY, jan31_2026),
       ).toThrow(SubscriptionDomainError);
     });
   });
@@ -138,6 +138,15 @@ describe('subscription-policy', () => {
         assertCouponDefinitionValid(
           { ...baseCoupon, validUntil: jan31_2026 },
           mar1_2026,
+        ),
+      ).toThrow(/expired/);
+    });
+
+    it('expires exactly at the validity end', () => {
+      expect(() =>
+        assertCouponDefinitionValid(
+          { ...baseCoupon, validUntil: feb15_2026 },
+          feb15_2026,
         ),
       ).toThrow(/expired/);
     });

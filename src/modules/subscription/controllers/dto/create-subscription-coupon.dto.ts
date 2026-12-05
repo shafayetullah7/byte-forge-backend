@@ -14,9 +14,15 @@ export const subscriptionCouponDateSchema = z
 
 const createSubscriptionCouponSchema = z.object({
   code: z.string().trim().min(1).max(64),
-  durationValue: z.coerce.number().int().positive(),
+  durationValue: z.coerce.number().int().positive().max(2147483647),
   durationUnit: durationUnitSchema,
-  maxRedemptions: z.coerce.number().int().positive().optional().nullable(),
+  maxRedemptions: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(2147483647)
+    .optional()
+    .nullable(),
   validFrom: subscriptionCouponDateSchema,
   validUntil: subscriptionCouponDateSchema,
 });

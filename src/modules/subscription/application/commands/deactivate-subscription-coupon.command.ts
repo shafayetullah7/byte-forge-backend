@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import {
   toSubscriptionCouponResponse,
   type SubscriptionCouponResponse,
@@ -9,19 +10,28 @@ import { SubscriptionCouponRepository } from '../../repositories/subscription-co
 export class DeactivateSubscriptionCouponCommand {
   constructor(
     private readonly subscriptionCouponRepository: SubscriptionCouponRepository,
+    private readonly db: DrizzleService,
   ) {}
 
   async execute(id: string): Promise<SubscriptionCouponResponse> {
-    const existing = await this.subscriptionCouponRepository.findById(id);
-    if (!existing) {
-      throw new NotFoundException('Subscription coupon not found');
-    }
+    return this.db.transaction(async (tx) => {
+      await this.subscriptionCouponRepository.lockCatalog(tx);
+      const existing = await this.subscriptionCouponRepository.findById(
+        id,
+        tx,
+        true,
+      );
+      if (!existing) {
+        throw new NotFoundException('Subscription coupon not found');
+      }
 
-    const row = await this.subscriptionCouponRepository.deactivate(id);
-    if (!row) {
-      throw new NotFoundException('Subscription coupon not found');
-    }
+      if (!existing.isActive) return toSubscriptionCouponResponse(existing);
+      const row = await this.subscriptionCouponRepository.deactivate(id, tx);
+      if (!row) {
+        throw new NotFoundException('Subscription coupon not found');
+      }
 
-    return toSubscriptionCouponResponse(row);
+      return toSubscriptionCouponResponse(row);
+    });
   }
 }

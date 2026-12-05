@@ -38,7 +38,7 @@ const invoice = {
 };
 const price = {
   id: 'price_fixture', object: 'price', active: true, currency: 'bdt',
-  unit_amount: 12345, recurring: { interval: 'month' },
+  unit_amount: 12345, product: 'prod_fixture', recurring: { interval: 'month', interval_count: 1 },
 };
 const replies = new Map([
   ['POST /v1/checkout/sessions', checkout],
@@ -148,7 +148,7 @@ try {
     update: async (_id, changes) => (plan = { ...plan, ...changes }),
     appendPreviousStripePriceId: async () => { throw Error('Unexpected price replacement'); },
   };
-  const sync = new SyncPlanToStripeCommand(repository, stripeClientService);
+  const sync = new SyncPlanToStripeCommand(repository, stripeClientService, { transaction: async (callback) => callback({}) });
   await sync.execute(plan.id);
   assert.equal(plan.stripeProductId, 'prod_fixture');
   assert.equal(plan.stripePriceId, 'price_fixture');

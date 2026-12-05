@@ -95,7 +95,7 @@ describe('SyncPlanToStripeCommand', () => {
         currency: 'bdt',
         unit_amount: 49900,
       }),
-      expect.objectContaining({ idempotencyKey: expect.any(String) }),
+      expect.objectContaining({ idempotencyKey: expect.any(String) as unknown }),
     );
     expect(result.stripeProductId).toBe('prod_1');
     expect(result.stripePriceId).toBe('price_1');
@@ -161,7 +161,7 @@ describe('SyncPlanToStripeCommand', () => {
     });
     expect(stripe.prices.create).toHaveBeenCalledWith(
       expect.objectContaining({ unit_amount: 59900 }),
-      expect.objectContaining({ idempotencyKey: expect.any(String) }),
+      expect.objectContaining({ idempotencyKey: expect.any(String) as unknown }),
     );
     expect(result.stripePriceId).toBe('price_new');
   });

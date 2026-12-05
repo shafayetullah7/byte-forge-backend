@@ -3,6 +3,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { DrizzleService } from '@/_db/drizzle/drizzle.service';
+import { validateCouponConfiguration } from '../utils/validate-coupon-configuration';
 import type { UpdateSubscriptionCouponDto } from '../../controllers/dto/update-subscription-coupon.dto';
 import {
   toSubscriptionCouponResponse,
@@ -15,49 +17,64 @@ import type { SubscriptionCouponUpdateInput } from '../../repositories/subscript
 export class UpdateSubscriptionCouponCommand {
   constructor(
     private readonly subscriptionCouponRepository: SubscriptionCouponRepository,
+    private readonly db: DrizzleService,
   ) {}
 
   async execute(
     id: string,
     dto: UpdateSubscriptionCouponDto,
   ): Promise<SubscriptionCouponResponse> {
-    const existing = await this.subscriptionCouponRepository.findById(id);
-    if (!existing) {
-      throw new NotFoundException('Subscription coupon not found');
-    }
-
-    if (dto.code) {
-      const normalizedCode = dto.code.trim().toUpperCase();
-      const duplicate =
-        await this.subscriptionCouponRepository.findByCode(normalizedCode);
-      if (duplicate && duplicate.id !== id) {
-        throw new BadRequestException(
-          `Subscription coupon with code '${normalizedCode}' already exists`,
-        );
+    return this.db.transaction(async (tx) => {
+      await this.subscriptionCouponRepository.lockCatalog(tx);
+      const existing = await this.subscriptionCouponRepository.findById(
+        id,
+        tx,
+        true,
+      );
+      if (!existing) {
+        throw new NotFoundException('Subscription coupon not found');
       }
-    }
 
-    const patch: SubscriptionCouponUpdateInput = {};
-    if (dto.code !== undefined) patch.code = dto.code;
-    if (dto.durationValue !== undefined)
-      patch.durationValue = dto.durationValue;
-    if (dto.durationUnit !== undefined) patch.durationUnit = dto.durationUnit;
-    if (dto.maxRedemptions !== undefined) {
-      patch.maxRedemptions = dto.maxRedemptions;
-    }
-    if (dto.validFrom !== undefined) {
-      patch.validFrom = dto.validFrom ? new Date(dto.validFrom) : null;
-    }
-    if (dto.validUntil !== undefined) {
-      patch.validUntil = dto.validUntil ? new Date(dto.validUntil) : null;
-    }
-    if (dto.isActive !== undefined) patch.isActive = dto.isActive;
+      if (dto.code) {
+        const normalizedCode = dto.code.trim().toUpperCase();
+        const duplicate = await this.subscriptionCouponRepository.findByCode(
+          normalizedCode,
+          tx,
+        );
+        if (duplicate && duplicate.id !== id) {
+          throw new BadRequestException(
+            `Subscription coupon with code '${normalizedCode}' already exists`,
+          );
+        }
+      }
 
-    const row = await this.subscriptionCouponRepository.update(id, patch);
-    if (!row) {
-      throw new NotFoundException('Subscription coupon not found');
-    }
+      const patch: SubscriptionCouponUpdateInput = {};
+      if (dto.code !== undefined) patch.code = dto.code.trim().toUpperCase();
+      if (dto.durationValue !== undefined) {
+        patch.durationValue = dto.durationValue;
+      }
+      if (dto.durationUnit !== undefined) patch.durationUnit = dto.durationUnit;
+      if (dto.maxRedemptions !== undefined) {
+        patch.maxRedemptions = dto.maxRedemptions;
+      }
+      if (dto.validFrom !== undefined) {
+        patch.validFrom = dto.validFrom ? new Date(dto.validFrom) : null;
+      }
+      if (dto.validUntil !== undefined) {
+        patch.validUntil = dto.validUntil ? new Date(dto.validUntil) : null;
+      }
+      if (dto.isActive !== undefined) patch.isActive = dto.isActive;
 
-    return toSubscriptionCouponResponse(row);
+      if (Object.keys(patch).length === 0) {
+        throw new BadRequestException('At least one field must be provided');
+      }
+      validateCouponConfiguration({ ...existing, ...patch });
+      const row = await this.subscriptionCouponRepository.update(id, patch, tx);
+      if (!row) {
+        throw new NotFoundException('Subscription coupon not found');
+      }
+
+      return toSubscriptionCouponResponse(row);
+    });
   }
 }

@@ -31,8 +31,8 @@ export function extendPeriod(
   unit: SubscriptionDurationUnit,
   now: Date = new Date(),
 ): Date {
-  if (!Number.isFinite(durationValue) || durationValue <= 0) {
-    throw new SubscriptionDomainError('Duration must be a positive number');
+  if (!Number.isSafeInteger(durationValue) || durationValue <= 0) {
+    throw new SubscriptionDomainError('Duration must be a positive integer');
   }
 
   const baseMs = Math.max(
@@ -41,16 +41,20 @@ export function extendPeriod(
   );
   const base = new Date(baseMs);
 
+  let end: Date;
   if (unit === SubscriptionDurationUnit.DAY) {
-    return addCalendarDays(base, durationValue);
+    end = addCalendarDays(base, durationValue);
+  } else if (unit === SubscriptionDurationUnit.MONTH) {
+    end = addCalendarMonths(base, durationValue);
+  } else {
+    throw new SubscriptionDomainError(
+      `Unsupported duration unit: ${String(unit)}`,
+    );
   }
-  if (unit === SubscriptionDurationUnit.MONTH) {
-    return addCalendarMonths(base, durationValue);
+  if (!Number.isFinite(end.getTime()) || end.getTime() <= baseMs) {
+    throw new SubscriptionDomainError('Subscription period is out of range');
   }
-
-  throw new SubscriptionDomainError(
-    `Unsupported duration unit: ${String(unit)}`,
-  );
+  return end;
 }
 
 /** Rejects coupon redeem while an active paid period is still in effect. */
@@ -86,7 +90,7 @@ export function assertCouponDefinitionValid(
     throw new SubscriptionDomainError('Coupon is not yet valid');
   }
 
-  if (coupon.validUntil && now.getTime() > coupon.validUntil.getTime()) {
+  if (coupon.validUntil && now.getTime() >= coupon.validUntil.getTime()) {
     throw new SubscriptionDomainError('Coupon has expired');
   }
 
@@ -118,6 +122,14 @@ function addCalendarMonths(date: Date, months: number): Date {
   ).getUTCDate();
 
   return new Date(
-    Date.UTC(targetYear, normalizedMonth, Math.min(day, lastDayOfTargetMonth)),
+    Date.UTC(
+      targetYear,
+      normalizedMonth,
+      Math.min(day, lastDayOfTargetMonth),
+      date.getUTCHours(),
+      date.getUTCMinutes(),
+      date.getUTCSeconds(),
+      date.getUTCMilliseconds(),
+    ),
   );
 }
