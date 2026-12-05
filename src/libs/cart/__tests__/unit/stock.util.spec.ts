@@ -6,7 +6,9 @@ import {
   UNTRACKED_AVAILABLE_QUANTITY,
 } from '../../stock.util';
 
-function inventory(overrides: Partial<TInventory> & Pick<TInventory, 'id'>): TInventory {
+function inventory(
+  overrides: Partial<TInventory> & Pick<TInventory, 'id'>,
+): TInventory {
   return {
     id: overrides.id,
     variantId: overrides.variantId ?? 'variant-1',
@@ -34,7 +36,12 @@ describe('toVariantStockProjection', () => {
 
   it('maps low stock when available is at threshold', () => {
     const result = toVariantStockProjection(
-      inventory({ id: '1', quantity: 5, reservedQuantity: 0, lowStockThreshold: 5 }),
+      inventory({
+        id: '1',
+        quantity: 5,
+        reservedQuantity: 0,
+        lowStockThreshold: 5,
+      }),
     );
     expect(result).toEqual({
       availableQuantity: 5,

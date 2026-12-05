@@ -124,8 +124,7 @@ describe('envSchema OIDC', () => {
       OIDC_ISSUER: 'http://localhost:3010',
       OIDC_DEFAULT_RESOURCE: 'http://127.0.0.1:3005',
       OIDC_CLIENT_ID: 'byte-forge-web',
-      OIDC_REDIRECT_URI:
-        'http://localhost:3005/api/v1/user/auth/oidc/callback',
+      OIDC_REDIRECT_URI: 'http://localhost:3005/api/v1/user/auth/oidc/callback',
       OIDC_POST_LOGOUT_REDIRECT_URI: 'http://localhost:3000/',
     });
 

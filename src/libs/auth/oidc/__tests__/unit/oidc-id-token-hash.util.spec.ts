@@ -1,4 +1,7 @@
-import { computeOidcAtHash, assertOidcAtHash } from '../../oidc-id-token-hash.util';
+import {
+  computeOidcAtHash,
+  assertOidcAtHash,
+} from '../../oidc-id-token-hash.util';
 
 describe('oidc-id-token-hash.util', () => {
   const accessToken = 'access-token-value';
