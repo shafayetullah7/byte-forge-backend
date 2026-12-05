@@ -4,7 +4,7 @@ Plant and nursery marketplace API under the Aponika ecosystem. NestJS, PostgreSQ
 
 ## Local development
 
-Use Node 26.14.0 and pnpm 12.27.0 (pinned in .nvmrc and package.json). Install with `nvm install && nvm use`, then `npm install --global pnpm@12.27.0`. Docker Compose v2 is required for the Compose overrides.
+Use Node 26.14.0 and pnpm 12.27.0 (pinned in .nvmrc and package.json). Install with `nvm install && nvm use`, then `npm install --global --allow-scripts=pnpm pnpm@12.27.0`. Docker Compose v2 is required for the Compose overrides.
 
 ```bash
 pnpm install --frozen-lockfile

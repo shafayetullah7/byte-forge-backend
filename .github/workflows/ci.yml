@@ -50,7 +50,7 @@ jobs:
 
       - name: Install pinned pnpm
         run: |
-          npm install --global pnpm@12.27.0
+          npm install --global --allow-scripts=pnpm pnpm@12.27.0
           test "$(node --version)" = "v26.14.0"
           test "$(pnpm --version)" = "12.27.0"
 
@@ -75,7 +75,7 @@ jobs:
           node-version-file: .nvmrc
       - name: Install pinned pnpm
         run: |
-          npm install --global pnpm@12.27.0
+          npm install --global --allow-scripts=pnpm pnpm@12.27.0
           test "$(node --version)" = "v26.14.0"
           test "$(pnpm --version)" = "12.27.0"
       - name: Install dependencies
@@ -155,17 +155,18 @@ jobs:
 
       - name: Install pinned pnpm
         run: |
-          npm install --global pnpm@12.27.0
+          npm install --global --allow-scripts=pnpm pnpm@12.27.0
           test "$(node --version)" = "v26.14.0"
           test "$(pnpm --version)" = "12.27.0"
-      - name: Check existing lockfile
+      - name: Check existing lockfile in Alpine
         id: frozen
         continue-on-error: true
-        run: pnpm install --lockfile-only --frozen-lockfile
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work node:26.14.0-alpine sh -ec 'npm install --global --allow-scripts=pnpm pnpm@12.27.0; pnpm install --frozen-lockfile'
       - name: Generate candidate only if necessary
         if: steps.frozen.outcome == 'failure'
         run: |
-          pnpm install --lockfile-only --no-frozen-lockfile
+          docker run --rm -v "$PWD:/work" -w /work node:26.14.0-alpine sh -ec 'npm install --global --allow-scripts=pnpm pnpm@12.27.0; pnpm install --lockfile-only --no-frozen-lockfile'
           git diff --stat
           git diff -- pnpm-lock.yaml pnpm-workspace.yaml
       - name: Upload candidate for review

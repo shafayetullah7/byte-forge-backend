@@ -1,7 +1,7 @@
 FROM node:26.14.0-alpine AS base
 
 # Install the pinned native pnpm release without Corepack.
-RUN npm install --global pnpm@12.27.0 && pnpm --version
+RUN npm install --global --allow-scripts=pnpm pnpm@12.27.0 && pnpm --version
 
 WORKDIR /app
 
