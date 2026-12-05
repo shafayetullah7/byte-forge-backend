@@ -216,7 +216,7 @@ jobs:
           retention-days: 30
 
   framework-peer-audit:
-    name: Framework peer compatibility inventory
+    name: Dependency peer compatibility
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -228,7 +228,7 @@ jobs:
           node-version-file: .nvmrc
       - run: npm install --global --allow-scripts=pnpm pnpm@12.27.0
       - run: pnpm install --frozen-lockfile
-      - name: Report actual peer mismatches
+      - name: Require compatible peer dependencies
         run: pnpm peers check
       - name: Reject obsolete adapter imports
         run: '! git grep -n "nestjs-zod" -- src tests'

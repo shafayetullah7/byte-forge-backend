@@ -56,6 +56,22 @@ const swagger = await request('/swagger-json');
 assert.equal(swagger.status, 200);
 const document = await swagger.json();
 assert.ok(document.openapi);
+
+// Validate every local OpenAPI reference; prevents regression of the pagination
+// response component defect found during the NestJS validation migration.
+function verifyLocalReferences(value) {
+  if (!value || typeof value !== 'object') return;
+  if (typeof value.$ref === 'string' && value.$ref.startsWith('#/')) {
+    const target = value.$ref
+      .slice(2)
+      .split('/')
+      .map((part) => decodeURIComponent(part).replaceAll('~1', '/').replaceAll('~0', '~'))
+      .reduce((current, part) => current?.[part], document);
+    assert.ok(target !== undefined, 'Unresolved OpenAPI reference: ' + value.$ref);
+  }
+  for (const child of Object.values(value)) verifyLocalReferences(child);
+}
+verifyLocalReferences(document);
 const login = document.paths?.['/api/v1/admin/auth/login']?.post;
 assert.ok(login);
 const loginSchema = login.requestBody?.content?.['application/json']?.schema;
