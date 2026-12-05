@@ -3,6 +3,7 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
+import type { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { SubscriptionBillingProviderEnum } from '@/_db/drizzle/enum/subscription-billing-provider.enum';
 import { SubscriptionDurationUnitEnum } from '@/_db/drizzle/enum/subscription-duration-unit.enum';
 import { SubscriptionStatusEnum } from '@/_db/drizzle/enum/subscription-status.enum';
@@ -49,8 +50,11 @@ describe('RedeemSubscriptionCouponCommand', () => {
   let command: RedeemSubscriptionCouponCommand;
 
   beforeEach(() => {
+    jest.useFakeTimers().setSystemTime(now);
     db = {
-      transaction: jest.fn(async (callback) => callback({})),
+      transaction: jest.fn((callback: (tx: object) => Promise<unknown>) =>
+        callback({}),
+      ),
     };
 
     shopSubscriptionRepository = {
@@ -86,17 +90,19 @@ describe('RedeemSubscriptionCouponCommand', () => {
     };
 
     command = new RedeemSubscriptionCouponCommand(
-      db as never,
-      shopSubscriptionRepository as never,
-      subscriptionCouponRepository as never,
-      subscriptionInvoiceRepository as never,
-      subscriptionPlanRepository as never,
+      db as unknown as DrizzleService,
+      shopSubscriptionRepository as unknown as ShopSubscriptionRepository,
+      subscriptionCouponRepository as unknown as SubscriptionCouponRepository,
+      subscriptionInvoiceRepository as unknown as SubscriptionInvoiceRepository,
+      subscriptionPlanRepository as unknown as SubscriptionPlanRepository,
     );
   });
 
-  it('redeems coupon and extends subscription', async () => {
-    jest.useFakeTimers().setSystemTime(now);
+  afterEach(() => {
+    jest.useRealTimers();
+  });
 
+  it('redeems coupon and extends subscription', async () => {
     const result = await command.execute(shopId, { code: 'welcome30' });
 
     expect(shopSubscriptionRepository.acquireShopLock).toHaveBeenCalledWith(
@@ -117,7 +123,6 @@ describe('RedeemSubscriptionCouponCommand', () => {
     expect(result.status).toBe(SubscriptionStatus.ACTIVE);
     expect(result.active).toBe(true);
 
-    jest.useRealTimers();
   });
 
   it('throws 404 when coupon code is unknown', async () => {

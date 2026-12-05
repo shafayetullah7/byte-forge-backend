@@ -80,7 +80,7 @@ export class MediaController {
   async uploadFile(
     @UploadedFile() file: Express.Multer.File,
     @AuthenticUser() authenticUser: TAuthenticUser,
-    @Req() req: Request,
+    @Req() req: Request<Record<string, string>, unknown, { folder?: unknown }>,
     @I18nLang() lang: string,
   ) {
     if (!file) {
