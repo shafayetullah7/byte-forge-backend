@@ -67,6 +67,9 @@ export class ShopVerificationRepository {
   ): Promise<TShopVerification[]> {
     const executor = this.db.getExecutor(tx);
     const where = this.buildWhere(options);
+    if (where.length === 0 || (!options.id && !options.shopId)) {
+      throw new Error('Verification update requires an id or shop id');
+    }
     return await executor
       .update(shopVerificationTable)
       .set(data)

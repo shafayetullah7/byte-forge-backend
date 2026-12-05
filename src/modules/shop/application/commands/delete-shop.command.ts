@@ -1,13 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotImplementedException } from '@nestjs/common';
 
-/**
- * Placeholder — full delete needs orders module coordination.
- */
+/** Deletion requires order and inventory retention rules. */
 @Injectable()
 export class DeleteShopCommand {
-  // eslint-disable-next-line @typescript-eslint/require-await
-  async execute(shopId: string, lang: string): Promise<void> {
-    void lang;
-    console.log('Delete shop:', shopId);
+  execute(_shopId: string, _lang: string): Promise<void> {
+    throw new NotImplementedException('Shop deletion is not supported yet');
   }
 }

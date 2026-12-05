@@ -107,9 +107,7 @@ describe('OrderPaymentService', () => {
   });
 
   it('rejects paid cancellation without a real refund', async () => {
-    const { service, repository } = setup(
-      payment(PaymentStatusEnum.COMPLETED),
-    );
+    const { service, repository } = setup(payment(PaymentStatusEnum.COMPLETED));
     await expect(
       service.synchronize(order, PaymentStatusEnum.COMPLETED, 'cancel', tx),
     ).rejects.toThrow('Payment must be resolved before cancellation');
@@ -117,9 +115,7 @@ describe('OrderPaymentService', () => {
   });
 
   it('preserves refunded status without issuing another refund', async () => {
-    const { service, repository } = setup(
-      payment(PaymentStatusEnum.REFUNDED),
-    );
+    const { service, repository } = setup(payment(PaymentStatusEnum.REFUNDED));
     await expect(
       service.synchronize(order, PaymentStatusEnum.REFUNDED, 'cancel', tx),
     ).resolves.toBe(PaymentStatusEnum.REFUNDED);

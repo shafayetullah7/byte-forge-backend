@@ -5,7 +5,10 @@ import type { TNewShop, TShop } from '@/_db/drizzle/schema';
 import { MediaRepository } from '@/modules/media/repositories/media.repository';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import { ErrorCode } from '@/libs/modules/response/dto/error.schema';
-import { SlugSchema, type ApplySellerDto } from '../../controllers/dto/apply-seller.dto';
+import {
+  SlugSchema,
+  type ApplySellerDto,
+} from '../../controllers/dto/apply-seller.dto';
 import { ShopRepository } from '../../repositories/shop.repository';
 import { generateShopSlug } from '../utils/generate-shop-slug.util';
 

@@ -15,22 +15,25 @@ export class DeactivateShopCommand {
   ) {}
 
   async execute(shopId: string, dto: AdminDeactivateShopDto) {
-    const shop = await this.shopRepository.getShopEntityById(shopId);
-
-    if (!shop) {
-      throw new NotFoundException('Shop not found');
-    }
-
-    const previousStatus = shop.status;
-
-    try {
-      shop.deactivate();
-    } catch (error) {
-      throwIfShopDomainError(error);
-      throw error;
-    }
-
     await this.db.transaction(async (tx) => {
+      const shop = await this.shopRepository.getShopEntityById(shopId, {
+        tx,
+        lock: true,
+      });
+
+      if (!shop) {
+        throw new NotFoundException('Shop not found');
+      }
+
+      const previousStatus = shop.status;
+
+      try {
+        shop.deactivate();
+      } catch (error) {
+        throwIfShopDomainError(error);
+        throw error;
+      }
+
       await this.shopRepository.updateShopEntity(shop, tx);
 
       await this.shopVerificationHistoryRepository.create(

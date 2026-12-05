@@ -83,7 +83,11 @@ describe('payment catalog transaction guards', () => {
       db as never,
     );
     await expect(
-      command.execute(row.id, { logoId: row.logoId }, 'admin'),
+      command.execute(
+        row.id,
+        { logoId: row.logoId, description: undefined },
+        'admin',
+      ),
     ).resolves.toMatchObject({ logoId: row.logoId });
     expect(logo.applyLogoChange).toHaveBeenCalledWith(
       row.logoId,

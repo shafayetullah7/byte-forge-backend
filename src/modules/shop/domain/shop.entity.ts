@@ -112,6 +112,7 @@ export class Shop {
   reactivate(): void {
     assertCanReactivateShop(this.status);
     this.transitionTo(ShopStatus.ACTIVE);
+    this.isVerified = true;
   }
 
   markDeleted(): void {
