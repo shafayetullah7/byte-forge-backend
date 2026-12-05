@@ -7,7 +7,7 @@ import {
 import { DeviceInfo, TAdmin, TSession } from '@/_db/drizzle/schema';
 import { AppConfigService } from '@/libs/modules/app-config/app-config.service';
 import { HashingService } from '@/libs/modules/hashing/hashing.service';
-import { JwtService } from '@nestjs/jwt';
+import { JwtService, type JwtSignOptions } from '@nestjs/jwt';
 import { CreateLocalAdminDto } from '../controllers/dto/create.local.admin.dto';
 import { CompleteLocalAdminDto } from '../controllers/dto/complete.local.admin.dto';
 import { AdminLocalAuthService } from './admin-local-auth.service';
@@ -77,30 +77,37 @@ export class AdminAuthService {
   }
 
   async generateAccessToken(admin: TAdmin, session: TSession) {
-    const payload = {
-      sub: admin.id,
-      sessionId: session.id,
-      role: 'admin',
-    };
-
-    return this.jwtService.signAsync(payload, {
-      secret: this.configService.jwtAdminAccessSecret,
-      expiresIn: this.configService.jwtAdminAccessExp as unknown as number,
-    });
+    return this.signAdminToken(
+      admin,
+      session,
+      this.configService.jwtAdminAccessSecret,
+      this.configService.jwtAdminAccessExp,
+    );
   }
 
   async generateRefreshToken(admin: TAdmin, session: TSession) {
-    const payload = {
-      sub: admin.id,
-      sessionId: session.id,
-      role: 'admin',
-    };
+    return this.signAdminToken(
+      admin,
+      session,
+      this.configService.jwtAdminRefreshSecret,
+      this.configService.jwtAdminRefreshExp,
+    );
+  }
 
-    return this.jwtService.signAsync(payload, {
-      secret: this.configService.jwtAdminRefreshSecret,
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-      expiresIn: this.configService.jwtAdminRefreshExp as any,
-    });
+  private signAdminToken(
+    admin: TAdmin,
+    session: TSession,
+    secret: string,
+    expiration: string,
+  ) {
+    return this.jwtService.signAsync(
+      { sub: admin.id, sessionId: session.id, role: 'admin' },
+      {
+        secret,
+        // The environment schema validates duration strings; preserve JWT units.
+        expiresIn: expiration as NonNullable<JwtSignOptions['expiresIn']>,
+      },
+    );
   }
 
   async refreshTokens(currentRefreshToken: string) {
