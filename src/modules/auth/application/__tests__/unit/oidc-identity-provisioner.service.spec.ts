@@ -64,19 +64,40 @@ describe('OidcIdentityProvisionerService', () => {
 
   beforeEach(() => {
     userIdentityRepository = {
-      findByAuthSub: jest.fn(),
-      findByLocalUserId: jest.fn(),
-      create: jest.fn(),
+      findByAuthSub: jest.fn<
+        ReturnType<UserIdentityRepository['findByAuthSub']>,
+        Parameters<UserIdentityRepository['findByAuthSub']>
+      >(),
+      findByLocalUserId: jest.fn<
+        ReturnType<UserIdentityRepository['findByLocalUserId']>,
+        Parameters<UserIdentityRepository['findByLocalUserId']>
+      >(),
+      create: jest.fn<
+        ReturnType<UserIdentityRepository['create']>,
+        Parameters<UserIdentityRepository['create']>
+      >(),
     };
 
     createUserCommand = {
-      execute: jest.fn(),
+      execute: jest.fn<
+        ReturnType<CreateUserCommand['execute']>,
+        Parameters<CreateUserCommand['execute']>
+      >(),
     };
 
     userQueryService = {
-      findById: jest.fn(),
-      findByEmail: jest.fn(),
-      findByUserName: jest.fn().mockResolvedValue(null),
+      findById: jest.fn<
+        ReturnType<UserQueryService['findById']>,
+        Parameters<UserQueryService['findById']>
+      >(),
+      findByEmail: jest.fn<
+        ReturnType<UserQueryService['findByEmail']>,
+        Parameters<UserQueryService['findByEmail']>
+      >(),
+      findByUserName: jest.fn<
+        ReturnType<UserQueryService['findByUserName']>,
+        Parameters<UserQueryService['findByUserName']>
+      >().mockResolvedValue(null),
     };
 
     drizzle = {
@@ -408,15 +429,33 @@ describe('OidcIdentityProvisionerService.resolveFromToken', () => {
 
   beforeEach(() => {
     userIdentityRepository = {
-      findByAuthSub: jest.fn(),
-      findByLocalUserId: jest.fn(),
-      create: jest.fn(),
+      findByAuthSub: jest.fn<
+        ReturnType<UserIdentityRepository['findByAuthSub']>,
+        Parameters<UserIdentityRepository['findByAuthSub']>
+      >(),
+      findByLocalUserId: jest.fn<
+        ReturnType<UserIdentityRepository['findByLocalUserId']>,
+        Parameters<UserIdentityRepository['findByLocalUserId']>
+      >(),
+      create: jest.fn<
+        ReturnType<UserIdentityRepository['create']>,
+        Parameters<UserIdentityRepository['create']>
+      >(),
     };
 
     userQueryService = {
-      findById: jest.fn(),
-      findByEmail: jest.fn(),
-      findByUserName: jest.fn(),
+      findById: jest.fn<
+        ReturnType<UserQueryService['findById']>,
+        Parameters<UserQueryService['findById']>
+      >(),
+      findByEmail: jest.fn<
+        ReturnType<UserQueryService['findByEmail']>,
+        Parameters<UserQueryService['findByEmail']>
+      >(),
+      findByUserName: jest.fn<
+        ReturnType<UserQueryService['findByUserName']>,
+        Parameters<UserQueryService['findByUserName']>
+      >(),
     };
 
     service = new OidcIdentityProvisionerService(
