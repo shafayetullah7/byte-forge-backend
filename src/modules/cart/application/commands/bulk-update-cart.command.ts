@@ -64,9 +64,10 @@ export class BulkUpdateCartCommand {
               }
 
               if (updateItem.quantity === 0) {
-                await this.cartCommandService.deleteCartItem(updateItem.itemId, {
-                  tx: itemTx,
-                });
+                await this.cartCommandService.deleteCartItem(
+                  updateItem.itemId,
+                  { tx: itemTx },
+                );
                 return {
                   removed: {
                     itemId: updateItem.itemId,

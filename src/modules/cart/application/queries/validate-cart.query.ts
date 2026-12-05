@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ProductStatusEnum } from '@/_db/drizzle/enum';
+import { getAvailableQuantity } from '../assert-cart-variant.util';
 import { CartQueryService } from './cart.query';
 import type {
   ValidateCartResult,
@@ -52,30 +53,28 @@ export class ValidateCartQuery {
           continue;
         }
 
+        const product = variant.product;
+        const translation = product?.translations?.find(
+          (t) => t.locale === locale,
+        );
+        const productName = translation?.name ?? 'Unknown Product';
+
         if (!variant.isActive) {
-          const product = variant.product;
-          const translation = product?.translations?.find(
-            (t) => t.locale === locale,
-          );
           issues.push({
             itemId: item.id,
             variantId: item.variantId,
-            productName: translation?.name ?? 'Unknown Product',
+            productName,
             issue: 'variant_deactivated',
             details: 'This product variant has been deactivated',
           });
           continue;
         }
 
-        const product = variant.product;
         if (!product || product.status !== ProductStatusEnum.ACTIVE) {
-          const translation = product?.translations?.find(
-            (t) => t.locale === locale,
-          );
           issues.push({
             itemId: item.id,
             variantId: item.variantId,
-            productName: translation?.name ?? 'Unknown Product',
+            productName,
             issue: 'product_unavailable',
             details: `Product status: ${product?.status ?? 'unknown'}`,
           });
@@ -83,23 +82,17 @@ export class ValidateCartQuery {
         }
 
         const inventory = inventoryMap.get(item.variantId) ?? null;
-        if (inventory?.trackInventory) {
-          const availableQuantity =
-            inventory.quantity - inventory.reservedQuantity;
-          if (availableQuantity < item.quantity) {
-            const translation = product?.translations?.find(
-              (t) => t.locale === locale,
-            );
-            issues.push({
-              itemId: item.id,
-              variantId: item.variantId,
-              productName: translation?.name ?? 'Unknown Product',
-              issue: 'insufficient_stock',
-              details: `Only ${availableQuantity} items available. Cart quantity: ${item.quantity}`,
-              availableQuantity,
-            });
-            continue;
-          }
+        const availableQuantity = getAvailableQuantity(inventory);
+        if (availableQuantity !== null && availableQuantity < item.quantity) {
+          issues.push({
+            itemId: item.id,
+            variantId: item.variantId,
+            productName,
+            issue: 'insufficient_stock',
+            details: `Only ${availableQuantity} items available. Cart quantity: ${item.quantity}`,
+            availableQuantity,
+          });
+          continue;
         }
 
         validCount++;

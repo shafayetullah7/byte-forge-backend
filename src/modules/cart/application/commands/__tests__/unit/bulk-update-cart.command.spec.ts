@@ -7,9 +7,8 @@ describe('BulkUpdateCartCommand savepoints', () => {
     const third = {};
     const savepoints = [first, second, third];
     const tx = {
-      transaction: jest.fn(
-        (callback: (itemTx: object) => Promise<unknown>) =>
-          callback(savepoints.shift()!),
+      transaction: jest.fn((callback: (itemTx: object) => Promise<unknown>) =>
+        callback(savepoints.shift()!),
       ),
     };
     const repository = {

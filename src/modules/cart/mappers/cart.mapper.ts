@@ -17,19 +17,19 @@ type CartLineItem = CartWithItems['items'][number];
 
 export function mapVariantRowToCartItemResult(
   item: { id: string; variantId: string; quantity: number },
-  variant: CartVariantForOperation,
+  variant: CartVariantForOperation | CartLineItem['variant'],
   inventory: TInventory | null,
   locale: string,
 ): CartItemResult {
-  const product = variant.product;
+  const product = variant?.product;
   const translation = product?.translations?.find((t) => t.locale === locale);
-  const variantTranslation = variant.translations?.find(
+  const variantTranslation = variant?.translations?.find(
     (t) => t.locale === locale,
   );
-  const price = variant.price ?? '0.00';
+  const price = variant?.price ?? '0.00';
   const stockInfo = computeStockStatus(inventory);
 
-  const variantAttributes = variant.plantAttributes
+  const variantAttributes = variant?.plantAttributes
     ? {
         growthStage: variant.plantAttributes.growthStage ?? undefined,
         plantForm: variant.plantAttributes.plantForm ?? undefined,
@@ -58,7 +58,7 @@ export function mapVariantRowToCartItemResult(
     maxQuantity: Math.min(stockInfo.maxQuantity, MAX_CART_ITEM_QUANTITY),
     variantAttributes,
     variantTitle: variantTranslation?.title ?? undefined,
-    sku: variant.sku ?? undefined,
+    sku: variant?.sku ?? undefined,
   };
 }
 
@@ -67,48 +67,7 @@ export function mapCartItemToResult(
   locale: string,
   inventory: TInventory | null,
 ): CartItemResult {
-  const variant = item.variant;
-  const product = variant?.product;
-  const translation = product?.translations?.find((t) => t.locale === locale);
-  const variantTranslation = variant?.translations?.find(
-    (t) => t.locale === locale,
-  );
-  const stockInfo = computeStockStatus(inventory);
-
-  const price = variant?.price ?? '0.00';
-  const lineTotal = computeLineTotal(price, item.quantity);
-
-  const variantAttributes = variant?.plantAttributes
-    ? {
-        growthStage: variant.plantAttributes.growthStage ?? undefined,
-        plantForm: variant.plantAttributes.plantForm ?? undefined,
-        variegation: variant.plantAttributes.variegation ?? undefined,
-        leafDensity: variant.plantAttributes.leafDensity ?? undefined,
-        containerType: variant.plantAttributes.containerType ?? undefined,
-        containerSize: variant.plantAttributes.containerSize ?? undefined,
-      }
-    : null;
-
-  return {
-    id: item.id,
-    variantId: item.variantId,
-    quantity: item.quantity,
-    price,
-    lineTotal,
-    productName: translation?.name ?? 'Unknown Product',
-    productSlug: product?.slug ?? '',
-    productType: product?.productType ?? '',
-    shopId: product?.shopId ?? '',
-    thumbnail: product?.thumbnail
-      ? { id: product.thumbnail.id, url: product.thumbnail.url }
-      : null,
-    stockStatus: stockInfo.stockStatus,
-    availableQuantity: stockInfo.availableQuantity,
-    maxQuantity: Math.min(stockInfo.maxQuantity, MAX_CART_ITEM_QUANTITY),
-    variantAttributes,
-    variantTitle: variantTranslation?.title ?? undefined,
-    sku: variant?.sku ?? undefined,
-  };
+  return mapVariantRowToCartItemResult(item, item.variant, inventory, locale);
 }
 
 export function mapCartWithItemsToResult(
