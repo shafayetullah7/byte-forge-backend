@@ -128,9 +128,11 @@
     "rootDir": "src",
     "testRegex": ".*\\.spec\\.ts$",
     "transform": {
-      "^.+\\.(t|j)s$": "ts-jest"
+      "^.+\\.ts$": "ts-jest"
     },
-    "transformIgnorePatterns": [],
+    "transformIgnorePatterns": [
+      "/node_modules/"
+    ],
     "collectCoverageFrom": [
       "**/*.(t|j)s",
       "!**/__tests__/**"
