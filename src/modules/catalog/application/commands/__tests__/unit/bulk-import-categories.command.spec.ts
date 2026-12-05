@@ -81,7 +81,10 @@ describe('BulkImportCategoriesCommand', () => {
   it('creates nested categories in one transaction', async () => {
     categoryRepository.create
       .mockResolvedValueOnce({ id: 'cat-root', slug: 'indoor-plants' } as never)
-      .mockResolvedValueOnce({ id: 'cat-child', slug: 'foliage-plants' } as never);
+      .mockResolvedValueOnce({
+        id: 'cat-child',
+        slug: 'foliage-plants',
+      } as never);
 
     const result = await command.execute({
       items: [

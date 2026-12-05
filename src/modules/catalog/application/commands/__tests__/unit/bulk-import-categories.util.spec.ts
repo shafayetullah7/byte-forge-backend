@@ -1,4 +1,7 @@
-import { assignFlatDepths, flattenCategoryImportNodes } from '../../bulk-import-categories.util';
+import {
+  assignFlatDepths,
+  flattenCategoryImportNodes,
+} from '../../bulk-import-categories.util';
 
 describe('bulk-import-categories.util', () => {
   it('flattens nested category trees', () => {

@@ -27,7 +27,9 @@ describe('UpdatePlantStatusCommand subscription gate', () => {
 
   beforeEach(() => {
     checkSellerSubscription = { execute: jest.fn() };
-    plantPublishValidator = { assertPublishReady: jest.fn().mockResolvedValue(undefined) };
+    plantPublishValidator = {
+      assertPublishReady: jest.fn().mockResolvedValue(undefined),
+    };
     getSellerPlantByIdQuery = {
       executeForShop: jest.fn().mockResolvedValue({ id: plantId }),
     };
@@ -58,8 +60,9 @@ describe('UpdatePlantStatusCommand subscription gate', () => {
     };
 
     const db = {
-      transaction: jest.fn(async (callback: (innerTx: typeof tx) => Promise<unknown>) =>
-        callback(tx),
+      transaction: jest.fn(
+        async (callback: (innerTx: typeof tx) => Promise<unknown>) =>
+          callback(tx),
       ),
     };
 

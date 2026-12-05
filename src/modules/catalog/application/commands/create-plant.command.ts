@@ -71,12 +71,7 @@ export class CreatePlantCommand {
       this.validateMediaDuplicates(dto, lang);
 
       // === 2. Pre-verification draft cap (trust gate; independent of subscription) ===
-      await this.assertPreVerificationDraftCap(
-        shopId,
-        targetStatus,
-        tx,
-        lang,
-      );
+      await this.assertPreVerificationDraftCap(shopId, targetStatus, tx, lang);
 
       // === 3. Collect and validate ALL media IDs ===
       const allMediaIds = this.collectAllMediaIds(dto);

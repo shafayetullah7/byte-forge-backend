@@ -78,10 +78,10 @@ export class OidcAuthService {
 
     const pkce = this.readPkceCookies(req);
     if (
-      !pkce.verifier
-      || !pkce.state
-      || !pkce.nonce
-      || pkce.state !== query.state
+      !pkce.verifier ||
+      !pkce.state ||
+      !pkce.nonce ||
+      pkce.state !== query.state
     ) {
       this.cookieService.clearOidcPkceCookies(res);
       return buildOidcLoginErrorUrl(frontendUrl, 'failed');
@@ -149,7 +149,9 @@ export class OidcAuthService {
    * (`browser.`) or every device (`all.`).
    */
   async completeFederatedLogout(req: Request, res: Response): Promise<string> {
-    const refreshToken = (req.cookies?.bfRefreshToken as string | undefined)?.trim();
+    const refreshToken = (
+      req.cookies?.bfRefreshToken as string | undefined
+    )?.trim();
 
     this.cookieService.clearOidcSessionCookies(res);
     this.cookieService.clearOidcPkceCookies(res);
@@ -160,7 +162,9 @@ export class OidcAuthService {
 
     const issuer = this.appConfig.oidcIssuer.replace(/\/$/, '');
     const endSessionEndpoint = `${issuer}/session/end`;
-    const statePrefix = this.isAllDevicesFederatedLogout(req) ? 'all.' : 'browser.';
+    const statePrefix = this.isAllDevicesFederatedLogout(req)
+      ? 'all.'
+      : 'browser.';
     const state = `${statePrefix}${randomUUID()}`;
     const postLogoutRedirectUri = this.appConfig.oidcPostLogoutRedirectUri;
     const clientId = this.appConfig.oidcClientId;
@@ -210,8 +214,9 @@ export class OidcAuthService {
   }
 
   private isAllDevicesFederatedLogout(req: Request): boolean {
-    const raw = (req.body as Record<string, unknown> | undefined)?.allDevices
-      ?? req.query?.allDevices;
+    const raw =
+      (req.body as Record<string, unknown> | undefined)?.allDevices ??
+      req.query?.allDevices;
     return raw === true || raw === '1' || raw === 'true';
   }
 
@@ -280,7 +285,9 @@ export class OidcAuthService {
     return (await response.json()) as OidcTokenResponse;
   }
 
-  private async refreshTokens(refreshToken: string): Promise<OidcTokenResponse> {
+  private async refreshTokens(
+    refreshToken: string,
+  ): Promise<OidcTokenResponse> {
     const issuer = this.appConfig.oidcInternalIssuer.replace(/\/$/, '');
     const body = new URLSearchParams({
       grant_type: 'refresh_token',
@@ -361,8 +368,8 @@ export class OidcAuthService {
 
 function isAbortOrTimeout(error: unknown): boolean {
   return (
-    error instanceof Error
-    && (error.name === 'TimeoutError' || error.name === 'AbortError')
+    error instanceof Error &&
+    (error.name === 'TimeoutError' || error.name === 'AbortError')
   );
 }
 

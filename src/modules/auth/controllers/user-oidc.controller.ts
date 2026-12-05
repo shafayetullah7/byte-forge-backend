@@ -58,7 +58,10 @@ export class UserOidcController {
   @ApiResponse({ status: 200, description: 'OIDC tokens refreshed' })
   @UseGuards(UserCsrfGuard)
   @Post('refresh')
-  async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+  async refresh(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     try {
       await this.oidcAuthService.refreshSession(req, res);
     } catch (error) {

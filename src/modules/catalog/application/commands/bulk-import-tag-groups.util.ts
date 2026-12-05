@@ -3,7 +3,10 @@ import type {
   TagGroupImportInput,
   TagImportInput,
 } from '../../controllers/dto/bulk-import-tag-groups.dto';
-import type { NormalizedGroupImport, NormalizedTagImport } from './bulk-import-tag-groups.types';
+import type {
+  NormalizedGroupImport,
+  NormalizedTagImport,
+} from './bulk-import-tag-groups.types';
 
 type TranslationInput = TagImportInput['translations'];
 

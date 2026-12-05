@@ -144,7 +144,12 @@ export class OidcIdentityProvisionerService {
     emailVerified: boolean,
   ): Promise<OidcProvisionedUser> {
     const user = await this.resolveLinkedUserReadOnly(localUserId, email);
-    const synced = await this.ensureUserEmail(user, email, undefined, emailVerified);
+    const synced = await this.ensureUserEmail(
+      user,
+      email,
+      undefined,
+      emailVerified,
+    );
     return { ...synced, email: synced.email ?? email };
   }
 
@@ -158,10 +163,8 @@ export class OidcIdentityProvisionerService {
       throw new ForbiddenException('Account is inactive');
     }
 
-    const existingIdentity = await this.userIdentityRepository.findByLocalUserId(
-      user.id,
-      tx,
-    );
+    const existingIdentity =
+      await this.userIdentityRepository.findByLocalUserId(user.id, tx);
     if (existingIdentity) {
       if (existingIdentity.authSub === token.sub) {
         const synced = await this.ensureUserEmail(
@@ -172,9 +175,7 @@ export class OidcIdentityProvisionerService {
         );
         return { ...synced, email: synced.email ?? email };
       }
-      throw new ConflictException(
-        'Account already linked to another identity',
-      );
+      throw new ConflictException('Account already linked to another identity');
     }
 
     await this.createIdentityWithRaceRecovery(token.sub, user.id, tx);
@@ -272,16 +273,16 @@ export class OidcIdentityProvisionerService {
     tx: DrizzleTx,
   ): Promise<void> {
     try {
-      await this.userIdentityRepository.create(
-        { authSub, localUserId },
-        tx,
-      );
+      await this.userIdentityRepository.create({ authSub, localUserId }, tx);
     } catch (error) {
       if (!isPostgresUniqueViolation(error)) {
         throw error;
       }
 
-      const linked = await this.userIdentityRepository.findByAuthSub(authSub, tx);
+      const linked = await this.userIdentityRepository.findByAuthSub(
+        authSub,
+        tx,
+      );
       if (linked) {
         return;
       }

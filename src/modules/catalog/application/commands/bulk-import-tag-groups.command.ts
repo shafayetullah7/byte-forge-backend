@@ -19,7 +19,9 @@ export class BulkImportTagGroupsCommand {
     private readonly tagRepository: TagRepository,
   ) {}
 
-  async execute(dto: BulkImportTagGroupsDto): Promise<BulkImportTagGroupsResult> {
+  async execute(
+    dto: BulkImportTagGroupsDto,
+  ): Promise<BulkImportTagGroupsResult> {
     const options = {
       dryRun: dto.options?.dryRun ?? false,
       onDuplicate: dto.options?.onDuplicate ?? 'skip',
@@ -31,7 +33,9 @@ export class BulkImportTagGroupsCommand {
     this.assertUniqueGroupSlugsInBatch(groups);
     this.assertUniqueTagSlugsInBatch(groups);
 
-    const allTagSlugs = groups.flatMap((group) => group.tags.map((tag) => tag.slug));
+    const allTagSlugs = groups.flatMap((group) =>
+      group.tags.map((tag) => tag.slug),
+    );
     const existingTags = await this.tagRepository.findBySlugs(allTagSlugs);
     const existingTagBySlug = new Map(
       existingTags.map((tag) => [tag.slug, tag]),
@@ -238,7 +242,11 @@ export class BulkImportTagGroupsCommand {
               groupUpdatePayload.isActive = group.isActive;
             }
             if (Object.keys(groupUpdatePayload).length > 0) {
-              await this.tagGroupRepository.update(groupId, groupUpdatePayload, tx);
+              await this.tagGroupRepository.update(
+                groupId,
+                groupUpdatePayload,
+                tx,
+              );
             }
             if (group.translations?.length) {
               await this.tagGroupRepository.upsertTranslations(

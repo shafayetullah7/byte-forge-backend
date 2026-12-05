@@ -50,7 +50,10 @@ export class AdminAuthController {
     description:
       'Starts admin registration. Sends a one-time code to the gatekeeper email configured in ADMIN_REGISTRATION_OTP_EMAIL (global limit: 1 request per minute).',
   })
-  @ApiResponse({ status: 200, description: 'Registration OTP sent to gatekeeper' })
+  @ApiResponse({
+    status: 200,
+    description: 'Registration OTP sent to gatekeeper',
+  })
   @ApiBadRequestResponse()
   @ApiConflictResponse('Email or username already exists', 'DUPLICATE_ENTRY')
   @ApiErrorResponse(429, 'Rate limit exceeded', 'TOO_MANY_REQUESTS')

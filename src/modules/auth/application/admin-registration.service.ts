@@ -161,7 +161,10 @@ export class AdminRegistrationService {
     return admin;
   }
 
-  private async assertEmailAvailable(email: string, lang: string): Promise<void> {
+  private async assertEmailAvailable(
+    email: string,
+    lang: string,
+  ): Promise<void> {
     const existing = await this.adminLocalAuthRepository.findOne({ email });
 
     if (existing) {

@@ -27,7 +27,9 @@ export class BulkImportCategoriesCommand {
     private readonly categoryAdminRepository: CategoryAdminRepository,
   ) {}
 
-  async execute(dto: BulkImportCategoriesDto): Promise<BulkImportCategoriesResult> {
+  async execute(
+    dto: BulkImportCategoriesDto,
+  ): Promise<BulkImportCategoriesResult> {
     const options = {
       dryRun: dto.options?.dryRun ?? false,
       onDuplicate: dto.options?.onDuplicate ?? 'skip',
@@ -75,7 +77,12 @@ export class BulkImportCategoriesCommand {
       const parentId = this.resolveParentId(node, slugToId, existingBySlug);
 
       if (node.parentSlug && parentId === undefined) {
-        results.push(this.errorRow(node, `Parent category '${node.parentSlug}' was not found`));
+        results.push(
+          this.errorRow(
+            node,
+            `Parent category '${node.parentSlug}' was not found`,
+          ),
+        );
         continue;
       }
 
@@ -146,7 +153,10 @@ export class BulkImportCategoriesCommand {
       return this.buildResult(options.dryRun, false, results);
     }
 
-    if (options.dryRun || (nodesToCreate.length === 0 && nodesToUpdate.length === 0)) {
+    if (
+      options.dryRun ||
+      (nodesToCreate.length === 0 && nodesToUpdate.length === 0)
+    ) {
       return this.buildResult(options.dryRun, true, results);
     }
 
@@ -186,7 +196,7 @@ export class BulkImportCategoriesCommand {
 
         for (const node of nodesToCreate) {
           const parentId = node.parentSlug
-            ? createdSlugToId.get(node.parentSlug) ?? null
+            ? (createdSlugToId.get(node.parentSlug) ?? null)
             : null;
 
           const payload: TNewCategory = {
@@ -211,7 +221,11 @@ export class BulkImportCategoriesCommand {
           await this.hierarchyRepository.insertNode(tx, parentId, category.id);
 
           if (parentId) {
-            await this.categoryRepository.incrementChildrenCount(parentId, 1, tx);
+            await this.categoryRepository.incrementChildrenCount(
+              parentId,
+              1,
+              tx,
+            );
           }
 
           createdSlugToId.set(node.slug, category.id);
