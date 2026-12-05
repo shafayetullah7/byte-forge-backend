@@ -273,9 +273,13 @@ describe('CreateSellerSubscriptionCheckoutCommand', () => {
       stripeSubscriptionProvider.createSubscriptionCheckoutSession,
     ).toHaveBeenCalledTimes(2);
     expect(
-      stripeSubscriptionProvider.createSubscriptionCheckoutSession.mock.calls[0],
+      stripeSubscriptionProvider.createSubscriptionCheckoutSession.mock.calls[
+        0
+      ],
     ).toEqual(
-      stripeSubscriptionProvider.createSubscriptionCheckoutSession.mock.calls[1],
+      stripeSubscriptionProvider.createSubscriptionCheckoutSession.mock.calls[
+        1
+      ],
     );
   });
 

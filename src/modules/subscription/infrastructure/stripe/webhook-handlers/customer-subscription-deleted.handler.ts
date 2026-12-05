@@ -1,12 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type Stripe from 'stripe';
-import { SubscriptionBillingProviderEnum } from '@/_db/drizzle/enum/subscription-billing-provider.enum';
 import type { DrizzleTx } from '@/libs/db/types';
-import { computeStatus } from '../../../domain';
-import {
-  mapStripeSubscriptionToUpsert,
-  stripeUnixToDate,
-} from '../stripe-webhook.util';
+import { mapStripeSubscriptionToUpsert } from '../stripe-webhook.util';
 import { StripeSubscriptionWebhookContextService } from '../stripe-subscription-webhook-context.service';
 import { ShopSubscriptionRepository } from '../../../repositories/shop-subscription.repository';
 
@@ -22,23 +17,15 @@ export class CustomerSubscriptionDeletedHandler {
     shopId: string,
     tx: DrizzleTx,
   ): Promise<void> {
-    const subscription = event.data.object as Stripe.Subscription;
-    const planId = this.contextService.resolvePlanIdFromEvent(event);
-    const base = mapStripeSubscriptionToUpsert(subscription, planId);
-
-    const periodEnd = subscription.ended_at
-      ? stripeUnixToDate(subscription.ended_at)
-      : base.currentPeriodEnd;
-
+    const snapshot = event.data.object as Stripe.Subscription;
+    const subscription = await this.contextService.retrieveShopSubscription(
+      snapshot.id,
+      shopId,
+    );
+    const planId = subscription.metadata.planId ?? null;
     await this.shopSubscriptionRepository.applyStripeState(
       shopId,
-      {
-        ...base,
-        currentPeriodEnd: periodEnd,
-        status: computeStatus(periodEnd),
-        billingProvider: SubscriptionBillingProviderEnum.STRIPE,
-        cancelAtPeriodEnd: false,
-      },
+      mapStripeSubscriptionToUpsert(subscription, planId),
       tx,
     );
   }

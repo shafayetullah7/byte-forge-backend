@@ -85,6 +85,7 @@ export class ProcessStripeSubscriptionWebhookCommand {
   ): Promise<void> {
     switch (event.type) {
       case 'checkout.session.completed':
+      case 'checkout.session.async_payment_succeeded':
         await this.checkoutSessionCompletedHandler.handle(event, shopId, tx);
         return;
       case 'invoice.paid':

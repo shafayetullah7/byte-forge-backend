@@ -14,6 +14,7 @@ export class StripeSubscriptionWebhookContextService {
   async resolveShopId(event: Stripe.Event): Promise<string | null> {
     switch (event.type) {
       case 'checkout.session.completed':
+      case 'checkout.session.async_payment_succeeded':
         return this.shopIdFromCheckoutSession(event.data.object);
       case 'invoice.paid':
         return this.shopIdFromInvoice(event.data.object);
@@ -23,6 +24,21 @@ export class StripeSubscriptionWebhookContextService {
       default:
         return null;
     }
+  }
+
+  async retrieveShopSubscription(
+    subscriptionId: string,
+    shopId: string,
+  ): Promise<Stripe.Subscription> {
+    const subscription = await this.retrieveSubscription(subscriptionId);
+    if (
+      subscription.id !== subscriptionId ||
+      !isSubscriptionStripeMetadata(subscription.metadata) ||
+      subscription.metadata.shopId !== shopId
+    ) {
+      throw new Error('Stripe subscription does not belong to this shop');
+    }
+    return subscription;
   }
 
   async retrieveSubscription(
@@ -83,6 +99,7 @@ export class StripeSubscriptionWebhookContextService {
   resolvePlanIdFromEvent(event: Stripe.Event): string | null {
     switch (event.type) {
       case 'checkout.session.completed':
+      case 'checkout.session.async_payment_succeeded':
         return extractPlanIdFromMetadata(event.data.object.metadata);
       case 'invoice.paid':
         return extractPlanIdFromMetadata(event.data.object.metadata);

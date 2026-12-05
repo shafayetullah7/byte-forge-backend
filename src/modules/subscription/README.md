@@ -193,7 +193,7 @@ Used by: coupon redeem, admin extend, Stripe checkout, webhook handlers. See exe
 
 - Requires `rawBody: true` in `main.ts` for signature verification.
 - Header: `Stripe-Signature`.
-- Handlers: `checkout.session.completed`, `invoice.paid`, `customer.subscription.updated`, `customer.subscription.deleted`.
+- Handlers: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `invoice.paid`, `customer.subscription.updated`, `customer.subscription.deleted`.
 - Only events with metadata `domain: 'subscription'` are processed; others return `{ received: true, ignored: true }`.
 - Duplicate delivery (same `stripe_event_id`) is ignored after the first successful handling.
 
@@ -243,3 +243,5 @@ billing history and delayed-event protection, but use ADMIN or COUPON as the
 current entitlement provider. Delayed events for that historical subscription
 cannot replace the local grant. Non-terminal Stripe agreements must be resolved
 through Stripe before manual grants are made.
+
+Webhook entitlement updates retrieve the current Stripe subscription while holding the shop lock. Only active or trialing agreements provide access; unpaid, incomplete, paused, past-due or canceled agreements do not. Historical agreements cannot replace a current subscription; a verified pending checkout can establish a replacement after the prior entitlement expires. Paid initial invoices carrying a checkout attempt ID are reconciled into the same checkout record. Configure asynchronous checkout success events if asynchronous payment methods are enabled.

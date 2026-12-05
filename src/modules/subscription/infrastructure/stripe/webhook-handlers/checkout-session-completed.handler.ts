@@ -28,20 +28,23 @@ export class CheckoutSessionCompletedHandler {
     tx: DrizzleTx,
   ): Promise<void> {
     const session = event.data.object as Stripe.Checkout.Session;
+    if (
+      session.payment_status !== 'paid' &&
+      session.payment_status !== 'no_payment_required'
+    ) {
+      return;
+    }
     const subscriptionId = resolveStripeId(session.subscription);
     if (!subscriptionId) {
       return;
     }
 
     const subscription =
-      await this.contextService.retrieveSubscription(subscriptionId);
-    const planId = this.contextService.resolvePlanIdFromEvent(event);
-
-    await this.shopSubscriptionRepository.applyStripeState(
-      shopId,
-      mapStripeSubscriptionToUpsert(subscription, planId),
-      tx,
-    );
+      await this.contextService.retrieveShopSubscription(subscriptionId, shopId);
+    const planId = subscription.metadata.planId ?? null;
+    if (session.metadata?.planId !== planId) {
+      throw new ConflictException('Stripe checkout plan is inconsistent');
+    }
 
     let pendingInvoice =
       await this.subscriptionInvoiceRepository.findByProviderAndExternalId(
@@ -68,22 +71,61 @@ export class CheckoutSessionCompletedHandler {
       pendingInvoice = attempt;
     }
 
-    const paidAt = new Date();
+    if (
+      pendingInvoice &&
+      (pendingInvoice.shopId !== shopId || pendingInvoice.planId !== planId)
+    ) {
+      throw new ConflictException('Stripe checkout attempt is inconsistent');
+    }
+    if (
+      session.currency !== 'bdt' ||
+      session.amount_total == null ||
+      !Number.isSafeInteger(session.amount_total) ||
+      session.amount_total < 0
+    ) {
+      throw new ConflictException('Invalid Stripe checkout amount or currency');
+    }
+    await this.shopSubscriptionRepository.applyStripeState(
+      shopId,
+      mapStripeSubscriptionToUpsert(subscription, planId),
+      tx,
+      pendingInvoice?.status === SubscriptionInvoiceStatusEnum.PENDING ||
+        (pendingInvoice?.status === SubscriptionInvoiceStatusEnum.PAID &&
+          !pendingInvoice.externalId),
+    );
+    const paidAt = stripeUnixToDate(event.created);
+    const amountBdt = stripeUnitAmountToBdtDecimal(session.amount_total);
     const { periodStart, periodEnd } =
       getSubscriptionPeriodBounds(subscription);
     const periodStartDate = stripeUnixToDate(periodStart);
     const periodEndDate = stripeUnixToDate(periodEnd);
 
     if (pendingInvoice) {
+      if (
+        pendingInvoice.status === SubscriptionInvoiceStatusEnum.PAID &&
+        pendingInvoice.externalId
+      ) return;
+      const hasPaidInvoice =
+        typeof pendingInvoice.metadata?.stripeInvoiceId === 'string';
       await this.subscriptionInvoiceRepository.update(
         pendingInvoice.id,
         {
           externalId: session.id,
           status: SubscriptionInvoiceStatusEnum.PAID,
-          paidAt,
-          periodStart: periodStartDate,
-          periodEnd: periodEndDate,
-          receiptUrl: session.url ?? pendingInvoice.receiptUrl,
+          ...(hasPaidInvoice
+            ? {}
+            : {
+                amountBdt,
+                paidAt,
+                periodStart: periodStartDate,
+                periodEnd: periodEndDate,
+              }),
+          metadata: {
+            ...pendingInvoice.metadata,
+            checkoutSessionId: session.id,
+            stripeSubscriptionId: subscription.id,
+            checkoutStatus: 'complete',
+          },
         },
         tx,
       );
@@ -94,15 +136,12 @@ export class CheckoutSessionCompletedHandler {
       {
         shopId,
         planId,
-        amountBdt:
-          session.amount_total != null
-            ? stripeUnitAmountToBdtDecimal(session.amount_total)
-            : '0.00',
+        amountBdt,
         currency: 'BDT',
         provider: SubscriptionBillingProviderEnum.STRIPE,
         status: SubscriptionInvoiceStatusEnum.PAID,
         externalId: session.id,
-        receiptUrl: session.url ?? null,
+        receiptUrl: null,
         periodStart: periodStartDate,
         periodEnd: periodEndDate,
         paidAt,

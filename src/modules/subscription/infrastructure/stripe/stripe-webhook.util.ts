@@ -8,6 +8,7 @@ export const SUBSCRIPTION_STRIPE_METADATA_DOMAIN = 'subscription';
 
 export const HANDLED_STRIPE_SUBSCRIPTION_EVENT_TYPES = new Set([
   'checkout.session.completed',
+  'checkout.session.async_payment_succeeded',
   'invoice.paid',
   'customer.subscription.updated',
   'customer.subscription.deleted',
@@ -48,27 +49,44 @@ export function getSubscriptionPeriodBounds(
     throw new Error('Stripe subscription has no line items');
   }
 
-  return {
-    periodStart: Math.min(...items.map((item) => item.current_period_start)),
-    periodEnd: Math.max(...items.map((item) => item.current_period_end)),
-  };
+  const periodStart = Math.min(
+    ...items.map((item) => item.current_period_start),
+  );
+  const periodEnd = Math.max(...items.map((item) => item.current_period_end));
+  if (
+    !Number.isSafeInteger(periodStart) ||
+    !Number.isSafeInteger(periodEnd) ||
+    periodEnd <= periodStart
+  ) {
+    throw new Error('Stripe subscription has invalid period bounds');
+  }
+  return { periodStart, periodEnd };
 }
 
 export function mapStripeSubscriptionToUpsert(
   subscription: Stripe.Subscription,
   planId: string | null,
+  now = new Date(),
 ): ShopSubscriptionUpsertInput {
-  const { periodEnd } = getSubscriptionPeriodBounds(subscription);
-  const currentPeriodEnd = stripeUnixToDate(periodEnd);
+  const eligible =
+    subscription.status === 'active' || subscription.status === 'trialing';
+  const periodEnd = eligible
+    ? stripeUnixToDate(getSubscriptionPeriodBounds(subscription).periodEnd)
+    : subscription.ended_at
+      ? stripeUnixToDate(subscription.ended_at)
+      : now;
+  const currentPeriodEnd = eligible
+    ? periodEnd
+    : new Date(Math.min(periodEnd.getTime(), now.getTime()));
 
   return {
-    status: computeStatus(currentPeriodEnd),
+    status: computeStatus(currentPeriodEnd, now),
     currentPeriodEnd,
     billingProvider: SubscriptionBillingProviderEnum.STRIPE,
     planId,
     stripeCustomerId: resolveStripeCustomerId(subscription.customer),
     stripeSubscriptionId: subscription.id,
-    cancelAtPeriodEnd: subscription.cancel_at_period_end,
+    cancelAtPeriodEnd: eligible && subscription.cancel_at_period_end,
   };
 }
 
@@ -91,7 +109,10 @@ export function resolveInvoiceSubscriptionId(
 }
 
 export function stripeInvoiceAmountBdt(invoice: Stripe.Invoice): string {
-  const paid = invoice.amount_paid ?? invoice.amount_due ?? 0;
+  const paid = invoice.amount_paid;
+  if (invoice.currency !== 'bdt' || !Number.isSafeInteger(paid) || paid < 0) {
+    throw new Error('Invalid paid Stripe invoice amount or currency');
+  }
   return stripeUnitAmountToBdtDecimal(paid);
 }
 

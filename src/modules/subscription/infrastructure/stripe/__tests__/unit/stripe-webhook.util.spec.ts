@@ -16,6 +16,7 @@ describe('stripe-webhook.util', () => {
     const upsert = mapStripeSubscriptionToUpsert(
       {
         id: 'sub_123',
+        status: 'active',
         customer: 'cus_123',
         cancel_at_period_end: true,
         metadata: {

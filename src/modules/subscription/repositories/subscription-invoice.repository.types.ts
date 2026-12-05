@@ -13,6 +13,7 @@ export type SubscriptionInvoiceFilters = {
 
 export type SubscriptionInvoiceUpdateInput = Partial<{
   status: TSubscriptionInvoiceStatus;
+  amountBdt: string;
   externalId: string | null;
   receiptUrl: string | null;
   periodStart: Date | null;

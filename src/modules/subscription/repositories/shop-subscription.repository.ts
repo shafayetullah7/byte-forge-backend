@@ -1,5 +1,5 @@
 import { SubscriptionBillingProviderEnum } from '@/_db/drizzle/enum/subscription-billing-provider.enum';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import {
@@ -15,6 +15,8 @@ import type {
 
 @Injectable()
 export class ShopSubscriptionRepository {
+  private readonly logger = new Logger(ShopSubscriptionRepository.name);
+
   /** Namespace for pg_advisory_xact_lock (subscription shop writers). */
   private static readonly SHOP_LOCK_CLASS_ID = 910_001;
 
@@ -84,20 +86,38 @@ export class ShopSubscriptionRepository {
     return row ?? null;
   }
 
-  /** Preserve local grants when delayed events refer to the previous billing agreement. */
+  /** Call under the shop lock; only a verified new checkout may replace an agreement. */
   async applyStripeState(
     shopId: string,
     data: ShopSubscriptionUpsertInput,
     tx: DrizzleTx,
+    allowReplacement = false,
   ): Promise<void> {
     const existing = await this.findByShopId(shopId, tx);
-    if (
-      existing &&
-      existing.billingProvider !== SubscriptionBillingProviderEnum.STRIPE &&
-      existing.stripeSubscriptionId &&
-      existing.stripeSubscriptionId === data.stripeSubscriptionId
-    ) {
-      return;
+    if (existing) {
+      const sameAgreement =
+        existing.stripeSubscriptionId === data.stripeSubscriptionId;
+      if (
+        sameAgreement &&
+        existing.billingProvider !== SubscriptionBillingProviderEnum.STRIPE
+      ) {
+        return;
+      }
+      if (!sameAgreement) {
+        if (!allowReplacement || data.status !== 'ACTIVE') return;
+        if (
+          existing.currentPeriodEnd &&
+          existing.currentPeriodEnd > new Date()
+        ) {
+          this.logger.warn(
+            `Stripe agreement replacement requires reconciliation for shop ${shopId}`,
+          );
+          return;
+        }
+      }
+      if (sameAgreement) {
+        data = { ...data, planId: data.planId ?? existing.planId };
+      }
     }
     await this.upsertByShopId(shopId, data, tx);
   }

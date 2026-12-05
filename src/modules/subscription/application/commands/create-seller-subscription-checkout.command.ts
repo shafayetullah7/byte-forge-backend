@@ -27,9 +27,9 @@ import type { DrizzleTx } from '@/libs/db/types';
 // Keep retries inside Stripe's minimum idempotency-key retention window.
 const CHECKOUT_RETRY_LIMIT_MS = 23 * 60 * 60 * 1000;
 
-type PreparedCheckout =
-  | { checkout: SellerSubscriptionCheckoutResponse }
-  | { invoiceId: string };
+type PreparedCheckout = { checkout: SellerSubscriptionCheckoutResponse } | {
+  invoiceId: string;
+};
 
 @Injectable()
 export class CreateSellerSubscriptionCheckoutCommand {

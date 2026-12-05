@@ -17,8 +17,12 @@ export class CustomerSubscriptionUpdatedHandler {
     shopId: string,
     tx: DrizzleTx,
   ): Promise<void> {
-    const subscription = event.data.object as Stripe.Subscription;
-    const planId = this.contextService.resolvePlanIdFromEvent(event);
+    const snapshot = event.data.object as Stripe.Subscription;
+    const subscription = await this.contextService.retrieveShopSubscription(
+      snapshot.id,
+      shopId,
+    );
+    const planId = subscription.metadata.planId ?? null;
 
     await this.shopSubscriptionRepository.applyStripeState(
       shopId,

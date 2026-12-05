@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import type Stripe from 'stripe';
 import { SubscriptionBillingProviderEnum } from '@/_db/drizzle/enum/subscription-billing-provider.enum';
 import { SubscriptionInvoiceStatusEnum } from '@/_db/drizzle/enum/subscription-invoice-status.enum';
@@ -28,24 +28,22 @@ export class InvoicePaidHandler {
     tx: DrizzleTx,
   ): Promise<void> {
     const invoice = event.data.object as Stripe.Invoice;
+    if (invoice.status !== 'paid') {
+      throw new ConflictException('Stripe invoice is not paid');
+    }
+    const amountBdt = stripeInvoiceAmountBdt(invoice);
     const subscriptionId = resolveInvoiceSubscriptionId(invoice);
     if (!subscriptionId) {
       return;
     }
 
     const subscription =
-      await this.contextService.retrieveSubscription(subscriptionId);
-    const planId =
-      this.contextService.resolvePlanIdFromEvent(event) ??
-      (typeof subscription.metadata?.planId === 'string'
-        ? subscription.metadata.planId
-        : null);
-
-    await this.shopSubscriptionRepository.applyStripeState(
-      shopId,
-      mapStripeSubscriptionToUpsert(subscription, planId),
-      tx,
-    );
+      await this.contextService.retrieveShopSubscription(subscriptionId, shopId);
+    const planId = subscription.metadata.planId ?? null;
+    const eventPlanId = this.contextService.resolvePlanIdFromEvent(event);
+    if (eventPlanId && eventPlanId !== planId) {
+      throw new ConflictException('Stripe invoice plan is inconsistent');
+    }
 
     const existing =
       await this.subscriptionInvoiceRepository.findByProviderAndExternalId(
@@ -54,6 +52,9 @@ export class InvoicePaidHandler {
         tx,
       );
     if (existing) {
+      if (existing.shopId !== shopId) {
+        throw new ConflictException('Stripe invoice belongs to another shop');
+      }
       return;
     }
 
@@ -63,11 +64,60 @@ export class InvoicePaidHandler {
     const { periodStart, periodEnd } =
       getSubscriptionPeriodBounds(subscription);
 
+    const attemptId = subscription.metadata.checkoutAttemptId;
+    const attempt =
+      invoice.billing_reason === 'subscription_create' && attemptId
+        ? await this.subscriptionInvoiceRepository.findById(attemptId, tx)
+        : null;
+    if (
+      attempt &&
+      (attempt.shopId !== shopId ||
+        attempt.planId !== planId ||
+        attempt.provider !== SubscriptionBillingProviderEnum.STRIPE)
+    ) {
+      throw new ConflictException(
+        'Stripe invoice checkout attempt is inconsistent',
+      );
+    }
+    const recordedInvoiceId = attempt?.metadata?.stripeInvoiceId;
+    if (recordedInvoiceId && recordedInvoiceId !== invoice.id) {
+      throw new ConflictException(
+        'Checkout attempt already has another Stripe invoice',
+      );
+    }
+    await this.shopSubscriptionRepository.applyStripeState(
+      shopId,
+      mapStripeSubscriptionToUpsert(subscription, planId),
+      tx,
+      attempt?.status === SubscriptionInvoiceStatusEnum.PENDING,
+    );
+    if (attempt) {
+      if (recordedInvoiceId === invoice.id) return;
+      await this.subscriptionInvoiceRepository.update(
+        attempt.id,
+        {
+          status: SubscriptionInvoiceStatusEnum.PAID,
+          amountBdt,
+          paidAt,
+          receiptUrl: invoice.hosted_invoice_url ?? null,
+          periodStart: stripeUnixToDate(invoice.period_start ?? periodStart),
+          periodEnd: stripeUnixToDate(invoice.period_end ?? periodEnd),
+          metadata: {
+            ...attempt.metadata,
+            stripeInvoiceId: invoice.id,
+            stripeSubscriptionId: subscription.id,
+          },
+        },
+        tx,
+      );
+      return;
+    }
+
     await this.subscriptionInvoiceRepository.create(
       {
         shopId,
         planId,
-        amountBdt: stripeInvoiceAmountBdt(invoice),
+        amountBdt,
         currency: (invoice.currency ?? 'bdt').toUpperCase(),
         provider: SubscriptionBillingProviderEnum.STRIPE,
         status: SubscriptionInvoiceStatusEnum.PAID,
