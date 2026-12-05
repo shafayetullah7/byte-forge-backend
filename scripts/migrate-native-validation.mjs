@@ -149,6 +149,34 @@ for (const sf of files) {
         return;
       }
     }
+    if (filename(sf) === 'src/modules/inventory/controllers/seller-inventory.controller.ts' &&
+      info.name === 'GetMovementsQueryDto' && ts.isPropertyAssignment(p) &&
+      p.name.getText(sf) === 'type' && p.initializer === node &&
+      ts.isObjectLiteralExpression(p.parent) && p.parent.properties.length === 1 &&
+      ts.isCallExpression(p.parent.parent) &&
+      p.parent.parent.expression.getText(sf) === 'ApiQuery' &&
+      ts.isDecorator(p.parent.parent.parent)) {
+      // Native Query schema metadata supplies this documentation. Keep the
+      // actual pre-migration document as the comparison gate.
+      const decorator = p.parent.parent.parent;
+      edit(sf, decorator.getStart(sf), decorator.getEnd(), '');
+      const apiQueryImport = sf.statements.filter(ts.isImportDeclaration)
+        .find((imp) => imp.moduleSpecifier.getText(sf) === "'@nestjs/swagger'");
+      const binding = apiQueryImport?.importClause?.namedBindings;
+      const spec = binding && ts.isNamedImports(binding) &&
+        binding.elements.find((el) => el.name.text === 'ApiQuery');
+      if (!spec || (sf.text.match(/\bApiQuery\b/g) ?? []).length !== 2) {
+        report(sf, node, 'unexpected ApiQuery imports or other usages');
+        return;
+      }
+      const next = binding.elements[binding.elements.indexOf(spec) + 1];
+      if (!next) {
+        report(sf, node, 'unexpected final import specifier');
+        return;
+      }
+      edit(sf, spec.getStart(sf), next.getStart(sf), '');
+      return;
+    }
     report(sf, node, 'runtime DTO reference requires review: ' + info.name + ' in ' + p.getText(sf).slice(0, 140));
   });
 }

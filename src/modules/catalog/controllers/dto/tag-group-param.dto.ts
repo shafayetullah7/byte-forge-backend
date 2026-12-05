@@ -1,4 +1,5 @@
-import { GroupIdParamDto, groupIdParamSchema } from './group-id-param.dto';
+import { createZodDto } from 'nestjs-zod';
+import { groupIdParamSchema } from './group-id-param.dto';
 
 export const tagGroupParamSchema = groupIdParamSchema;
-export class TagGroupParamDto extends GroupIdParamDto {}
+export class TagGroupParamDto extends createZodDto(tagGroupParamSchema) {}
