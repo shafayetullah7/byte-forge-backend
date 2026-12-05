@@ -37,8 +37,10 @@ export class InvoicePaidHandler {
       return;
     }
 
-    const subscription =
-      await this.contextService.retrieveShopSubscription(subscriptionId, shopId);
+    const subscription = await this.contextService.retrieveShopSubscription(
+      subscriptionId,
+      shopId,
+    );
     const planId = subscription.metadata.planId ?? null;
     const eventPlanId = this.contextService.resolvePlanIdFromEvent(event);
     if (eventPlanId && eventPlanId !== planId) {
@@ -90,6 +92,7 @@ export class InvoicePaidHandler {
       mapStripeSubscriptionToUpsert(subscription, planId),
       tx,
       attempt?.status === SubscriptionInvoiceStatusEnum.PENDING,
+      true,
     );
     if (attempt) {
       if (recordedInvoiceId === invoice.id) return;

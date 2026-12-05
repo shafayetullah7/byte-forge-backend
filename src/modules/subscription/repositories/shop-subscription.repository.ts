@@ -92,8 +92,10 @@ export class ShopSubscriptionRepository {
     data: ShopSubscriptionUpsertInput,
     tx: DrizzleTx,
     allowReplacement = false,
+    allowInitial = false,
   ): Promise<void> {
     const existing = await this.findByShopId(shopId, tx);
+    if (!existing && !allowInitial) return;
     if (existing) {
       const sameAgreement =
         existing.stripeSubscriptionId === data.stripeSubscriptionId;

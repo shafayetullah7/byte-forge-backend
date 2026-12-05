@@ -42,4 +42,24 @@ describe('stripe-webhook.util', () => {
     expect(upsert.status).toBe(SubscriptionStatus.ACTIVE);
     expect(upsert.currentPeriodEnd).toEqual(stripeUnixToDate(1_893_456_000));
   });
+
+  it.each(['incomplete', 'past_due', 'unpaid', 'paused', 'canceled'])(
+    'does not grant access for %s subscriptions',
+    (status) => {
+      const now = new Date('2026-12-01T00:00:00Z');
+      const result = mapStripeSubscriptionToUpsert(
+        {
+          id: 'sub_old',
+          status,
+          customer: 'cus_old',
+          cancel_at_period_end: false,
+          items: { data: [] },
+        } as never,
+        'plan',
+        now,
+      );
+      expect(result.status).toBe(SubscriptionStatus.EXPIRED);
+      expect(result.currentPeriodEnd).toEqual(now);
+    },
+  );
 });

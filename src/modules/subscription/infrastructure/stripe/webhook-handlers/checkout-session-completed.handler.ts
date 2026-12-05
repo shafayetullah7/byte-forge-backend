@@ -39,8 +39,10 @@ export class CheckoutSessionCompletedHandler {
       return;
     }
 
-    const subscription =
-      await this.contextService.retrieveShopSubscription(subscriptionId, shopId);
+    const subscription = await this.contextService.retrieveShopSubscription(
+      subscriptionId,
+      shopId,
+    );
     const planId = subscription.metadata.planId ?? null;
     if (session.metadata?.planId !== planId) {
       throw new ConflictException('Stripe checkout plan is inconsistent');
@@ -92,6 +94,7 @@ export class CheckoutSessionCompletedHandler {
       pendingInvoice?.status === SubscriptionInvoiceStatusEnum.PENDING ||
         (pendingInvoice?.status === SubscriptionInvoiceStatusEnum.PAID &&
           !pendingInvoice.externalId),
+      true,
     );
     const paidAt = stripeUnixToDate(event.created);
     const amountBdt = stripeUnitAmountToBdtDecimal(session.amount_total);
@@ -104,7 +107,9 @@ export class CheckoutSessionCompletedHandler {
       if (
         pendingInvoice.status === SubscriptionInvoiceStatusEnum.PAID &&
         pendingInvoice.externalId
-      ) return;
+      ) {
+        return;
+      }
       const hasPaidInvoice =
         typeof pendingInvoice.metadata?.stripeInvoiceId === 'string';
       await this.subscriptionInvoiceRepository.update(
