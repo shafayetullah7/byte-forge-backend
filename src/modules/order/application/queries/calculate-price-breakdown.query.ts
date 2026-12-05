@@ -103,7 +103,9 @@ export class CalculatePriceBreakdownQuery {
         return {
           ...preview,
           lineTotal: computeLineTotal(mapped.price, mapped.quantity),
-          thumbnail: thumbnail ? { id: thumbnail.id, url: thumbnail.url } : null,
+          thumbnail: thumbnail
+            ? { id: thumbnail.id, url: thumbnail.url }
+            : null,
           stockStatus: stockInfo.stockStatus,
           availableQuantity: stockInfo.availableQuantity,
         };

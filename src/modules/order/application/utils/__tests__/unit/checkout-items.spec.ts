@@ -27,7 +27,12 @@ describe('checkout item helpers', () => {
   it('preserves the missing variant fallback for checkout previews', () => {
     expect(
       mapCheckoutItem(
-        { id: 'item', variantId: 'variant', quantity: 2, variant: null } as never,
+        {
+          id: 'item',
+          variantId: 'variant',
+          quantity: 2,
+          variant: null,
+        } as never,
         'en',
       ),
     ).toMatchObject({

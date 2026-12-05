@@ -15,7 +15,10 @@ export function selectCheckoutItems<T extends { id: string }>(
   return items.filter((item) => selectedIds.has(item.id));
 }
 
-export function mapCheckoutItem(item: CartItem, locale: string): PlaceOrderItem {
+export function mapCheckoutItem(
+  item: CartItem,
+  locale: string,
+): PlaceOrderItem {
   const variant = item.variant;
   const product = variant?.product;
   const translation = product?.translations?.find((t) => t.locale === locale);
