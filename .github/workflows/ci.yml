@@ -84,7 +84,7 @@ jobs:
       - name: Capture read-only inventory
         run: node scripts/capture-modernization-baseline.mjs > modernization-inventory.json
       - name: Upload inventory
-        uses: actions/upload-artifact@v4.6.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: backend-inventory-${{ github.sha }}
           path: modernization-inventory.json
@@ -179,7 +179,7 @@ jobs:
           git diff --no-ext-diff -- package.json pnpm-lock.yaml pnpm-workspace.yaml
           echo 'END_TOOLING_CANDIDATE_PATCH'
       - name: Upload candidate before verification
-        uses: actions/upload-artifact@v4.6.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: tooling-candidate
           path: |
@@ -188,6 +188,7 @@ jobs:
             pnpm-workspace.yaml
           retention-days: 7
       - name: Install candidate
+        id: candidate_install
         run: pnpm install --frozen-lockfile
       - name: Check peer dependencies
         run: pnpm list --depth 0
@@ -195,14 +196,14 @@ jobs:
         if: success()
         run: pnpm exec tsc --noEmit
       - name: Lint
-        if: success() || failure()
+        if: '!cancelled() && steps.candidate_install.outcome == ''success'''
         run: pnpm lint
       - name: Unit tests
-        if: success() || failure()
+        if: '!cancelled() && steps.candidate_install.outcome == ''success'''
         run: pnpm test --runInBand
       - name: HTTP smoke
-        if: success() || failure()
+        if: '!cancelled() && steps.candidate_install.outcome == ''success'''
         run: pnpm test:e2e --runInBand
       - name: Build
-        if: success() || failure()
+        if: '!cancelled() && steps.candidate_install.outcome == ''success'''
         run: pnpm build
