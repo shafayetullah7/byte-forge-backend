@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { I18nService } from 'nestjs-i18n';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
@@ -60,6 +64,19 @@ export class UpdateSellerOrderStatusCommand {
       assertOrderNotStale(order.updatedAt, params.expectedUpdatedAt);
 
       const previousStatus = order.status;
+      const shipment =
+        params.status === OrderStatus.DELIVERED
+          ? await this.orderRepository.getShipmentByOrderId(orderId, tx)
+          : undefined;
+      if (
+        params.status === OrderStatus.DELIVERED &&
+        shipment?.shippingMethod !== 'SELF_DELIVERY' &&
+        shipment?.shippingMethod !== 'CUSTOMER_PICKUP'
+      ) {
+        throw new BadRequestException(
+          'Only self-delivery or customer pickup can be marked delivered by the seller.',
+        );
+      }
 
       try {
         order.updateStatusBySeller(params.status);
@@ -69,22 +86,21 @@ export class UpdateSellerOrderStatusCommand {
 
       await this.orderRepository.save(order, { tx });
 
-      if (params.status === OrderStatus.DELIVERED) {
-        const shipment =
-          await this.orderRepository.getShipmentByOrderId(orderId);
-        if (shipment) {
-          await this.orderRepository.updateShipment(
-            orderId,
-            {
-              deliveredAt: new Date(),
-              status: ShippingStatusEnum.DELIVERED,
-            },
-            { tx },
-          );
-        }
+      if (params.status === OrderStatus.DELIVERED && shipment) {
+        await this.orderRepository.updateShipment(
+          orderId,
+          {
+            deliveredAt: new Date(),
+            status: ShippingStatusEnum.DELIVERED,
+          },
+          { tx },
+        );
       }
 
-      const historyNotes = buildSellerStatusHistoryNotes(params);
+      const historyNotes = buildSellerStatusHistoryNotes(
+        params,
+        order.paymentMethod,
+      );
 
       await this.orderRepository.createOrderStatusHistory(
         {
@@ -98,7 +114,7 @@ export class UpdateSellerOrderStatusCommand {
       );
 
       const updated = requireSellerOrderDetail(
-        await this.orderRepository.getSellerOrderDetail(orderId, shop.id),
+        await this.orderRepository.getSellerOrderDetail(orderId, shop.id, tx),
         'Order not found after update',
       );
 
@@ -134,6 +150,7 @@ export class UpdateSellerOrderStatusCommand {
 
 function buildSellerStatusHistoryNotes(
   params: UpdateSellerOrderStatusParams,
+  paymentMethod: string | null,
 ): string {
   if (params.notes) {
     return params.notes;
@@ -147,7 +164,9 @@ function buildSellerStatusHistoryNotes(
     case OrderStatus.DELIVERED:
       return 'Order marked as delivered by seller';
     case OrderStatus.COMPLETED:
-      return 'COD payment confirmed by seller';
+      return paymentMethod === 'COD'
+        ? 'COD payment confirmed by seller'
+        : 'Order completed by seller';
     default:
       return `Status updated to ${params.status} by seller`;
   }

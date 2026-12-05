@@ -157,8 +157,12 @@ export class OrderRepository {
     return order;
   }
 
-  async getOrderItemsByOrderId(orderId: string): Promise<TOrderItem[]> {
-    return await this.db.client
+  async getOrderItemsByOrderId(
+    orderId: string,
+    tx?: DrizzleTx,
+  ): Promise<TOrderItem[]> {
+    return await this.db
+      .getExecutor(tx)
       .select()
       .from(orderItemsTable)
       .where(eq(orderItemsTable.orderId, orderId))
@@ -178,8 +182,12 @@ export class OrderRepository {
     return shipment;
   }
 
-  async getShipmentByOrderId(orderId: string): Promise<TShipment | undefined> {
-    const [shipment] = await this.db.client
+  async getShipmentByOrderId(
+    orderId: string,
+    tx?: DrizzleTx,
+  ): Promise<TShipment | undefined> {
+    const [shipment] = await this.db
+      .getExecutor(tx)
       .select()
       .from(shipmentsTable)
       .where(eq(shipmentsTable.orderId, orderId))
@@ -731,8 +739,9 @@ export class OrderRepository {
   async getSellerOrderDetail(
     orderId: string,
     shopId: string,
+    tx?: DrizzleTx,
   ): Promise<SellerOrderWithRelations | null> {
-    const [order] = await this.db.client.query.ordersTable.findMany({
+    const [order] = await this.db.getExecutor(tx).query.ordersTable.findMany({
       where: and(eq(ordersTable.id, orderId), eq(ordersTable.shopId, shopId)),
       with: {
         items: true,

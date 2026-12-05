@@ -133,6 +133,9 @@ export class Order {
         'Use the cancel endpoint to cancel an order with a reason.',
       );
     }
+    if (nextStatus === OrderStatus.EXPIRED) {
+      throw new OrderDomainError('Only the system can expire an order.');
+    }
     if (nextStatus === OrderStatus.COMPLETED) {
       this.complete();
       return;

@@ -50,7 +50,7 @@ export class CancelSellerOrderCommand {
 
       if (order.isCancelledOrExpired()) {
         const existing = requireSellerOrderDetail(
-          await this.orderRepository.getSellerOrderDetail(orderId, shop.id),
+          await this.orderRepository.getSellerOrderDetail(orderId, shop.id, tx),
           'Order not found',
         );
         return {
@@ -73,7 +73,7 @@ export class CancelSellerOrderCommand {
       }
 
       const orderItems =
-        await this.orderRepository.getOrderItemsByOrderId(orderId);
+        await this.orderRepository.getOrderItemsByOrderId(orderId, tx);
 
       await this.orderRepository.save(order, { tx });
 
@@ -100,7 +100,7 @@ export class CancelSellerOrderCommand {
       );
 
       const updated = requireSellerOrderDetail(
-        await this.orderRepository.getSellerOrderDetail(orderId, shop.id),
+        await this.orderRepository.getSellerOrderDetail(orderId, shop.id, tx),
         'Order not found after cancellation',
       );
 

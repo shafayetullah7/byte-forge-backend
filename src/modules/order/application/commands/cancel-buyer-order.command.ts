@@ -51,7 +51,7 @@ export class CancelBuyerOrderCommand {
       }
 
       const orderItems =
-        await this.orderRepository.getOrderItemsByOrderId(orderId);
+        await this.orderRepository.getOrderItemsByOrderId(orderId, tx);
 
       await this.orderRepository.save(order, { tx });
 

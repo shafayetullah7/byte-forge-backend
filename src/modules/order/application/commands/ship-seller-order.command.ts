@@ -66,18 +66,16 @@ export class ShipSellerOrderCommand {
 
       assertOrderNotStale(order.updatedAt, params.expectedUpdatedAt);
 
-      if (order.status === OrderStatus.SHIPPED) {
-        const existingShipment =
-          await this.orderRepository.getShipmentByOrderId(orderId);
-        if (existingShipment) {
-          throw new BadRequestException('Order has already been shipped');
-        }
-      }
-
-      const existingShipment =
-        await this.orderRepository.getShipmentByOrderId(orderId);
+      const existingShipment = await this.orderRepository.getShipmentByOrderId(
+        orderId,
+        tx,
+      );
       if (existingShipment) {
-        throw new BadRequestException('Shipment already exists for this order');
+        throw new BadRequestException(
+          order.status === OrderStatus.SHIPPED
+            ? 'Order has already been shipped'
+            : 'Shipment already exists for this order',
+        );
       }
 
       try {
@@ -87,7 +85,7 @@ export class ShipSellerOrderCommand {
       }
 
       const orderItems =
-        await this.orderRepository.getOrderItemsByOrderId(orderId);
+        await this.orderRepository.getOrderItemsByOrderId(orderId, tx);
 
       const previousStatus = order.status;
       const shippedAt = new Date();
@@ -146,7 +144,7 @@ export class ShipSellerOrderCommand {
       );
 
       const updated = requireSellerOrderDetail(
-        await this.orderRepository.getSellerOrderDetail(orderId, shop.id),
+        await this.orderRepository.getSellerOrderDetail(orderId, shop.id, tx),
         'Order not found after shipping',
       );
 

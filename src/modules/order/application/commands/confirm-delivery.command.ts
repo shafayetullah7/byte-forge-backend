@@ -47,7 +47,10 @@ export class ConfirmDeliveryCommand {
 
       await this.orderRepository.save(order, { tx });
 
-      const shipment = await this.orderRepository.getShipmentByOrderId(orderId);
+      const shipment = await this.orderRepository.getShipmentByOrderId(
+        orderId,
+        tx,
+      );
       if (shipment) {
         await this.orderRepository.updateShipment(
           orderId,
