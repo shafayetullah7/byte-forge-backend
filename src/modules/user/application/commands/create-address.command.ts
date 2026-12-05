@@ -24,6 +24,8 @@ export class CreateAddressCommand {
       );
 
       return await this.db.transaction(async (tx) => {
+        await this.addressRepository.lockOwner(userId, tx);
+
         if (dto.isDefault) {
           await this.addressRepository.update(
             { isDefault: false },

@@ -16,6 +16,8 @@ export class SetDefaultAddressCommand {
   async execute(addressId: string, userId: string): Promise<TUserAddress> {
     try {
       return await this.db.transaction(async (tx) => {
+        await this.addressRepository.lockOwner(userId, tx);
+
         const address = await this.addressRepository.findOne(
           { id: addressId, userId },
           { tx, lock: true },

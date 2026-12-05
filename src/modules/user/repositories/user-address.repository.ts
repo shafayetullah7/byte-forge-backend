@@ -4,6 +4,7 @@ import {
   TNewUserAddress,
   TUserAddress,
   userAddressesTable,
+  userTable,
 } from '@/_db/drizzle/schema';
 import { Injectable } from '@nestjs/common';
 import type { DrizzleTx, TLockTransaction } from '@/libs/db/types';
@@ -18,6 +19,16 @@ export interface UserAddressQuery {
 @Injectable()
 export class UserAddressRepository {
   constructor(private readonly db: DrizzleService) {}
+
+  // Serialize address mutations even when the user has no addresses yet.
+  async lockOwner(userId: string, tx: DrizzleTx): Promise<void> {
+    await tx
+      .select({ id: userTable.id })
+      .from(userTable)
+      .where(eq(userTable.id, userId))
+      .for('update')
+      .execute();
+  }
 
   private buildWhere(options?: UserAddressQuery): SQL[] {
     if (!options) return [];

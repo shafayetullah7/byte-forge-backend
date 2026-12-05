@@ -11,7 +11,9 @@ describe('DeleteAddressCommand', () => {
     const findOne = jest
       .fn()
       .mockResolvedValue(found ? { id: addressId } : null);
-    const remove = jest.fn<Promise<boolean>, [SQL]>().mockResolvedValue(deleted);
+    const remove = jest
+      .fn<Promise<boolean>, [SQL]>()
+      .mockResolvedValue(deleted);
     const repository = {
       findOne,
       delete: remove,

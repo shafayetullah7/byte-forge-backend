@@ -22,6 +22,8 @@ export class UpdateAddressCommand {
   ): Promise<TUserAddress> {
     try {
       return await this.db.transaction(async (tx) => {
+        await this.addressRepository.lockOwner(userId, tx);
+
         const existing = await this.addressRepository.findOne(
           { id: addressId, userId },
           { tx, lock: true },
@@ -43,7 +45,12 @@ export class UpdateAddressCommand {
 
         const effectiveType = dto.type ?? existing.type;
 
-        if (dto.isDefault) {
+        const movesDefault =
+          effectiveType !== existing.type &&
+          existing.isDefault &&
+          dto.isDefault !== false;
+
+        if (dto.isDefault || movesDefault) {
           await this.addressRepository.update(
             { isDefault: false },
             { userId, type: effectiveType },
