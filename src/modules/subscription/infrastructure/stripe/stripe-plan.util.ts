@@ -22,7 +22,11 @@ export function stripePriceMatchesPlan(
   const expectedAmount = bdtDecimalToStripeUnitAmount(plan.priceBdt);
   const expectedInterval = mapPlanIntervalToStripe(plan.interval);
 
+  const productId =
+    typeof price.product === 'string' ? price.product : price.product?.id;
   return (
+    productId === plan.stripeProductId &&
+    price.recurring.interval_count === 1 &&
     price.currency === 'bdt' &&
     price.unit_amount === expectedAmount &&
     price.recurring.interval === expectedInterval

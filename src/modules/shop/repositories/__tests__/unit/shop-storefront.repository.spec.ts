@@ -40,9 +40,9 @@ describe('ShopStorefrontRepository list validation', () => {
     '%s rejects duplicate item IDs before writes',
     async (method) => {
       const { tx, repository } = setup();
-      await expect(
-        repository[method]('shop', [item, item]),
-      ).rejects.toThrow('Duplicate storefront item ID');
+      await expect(repository[method]('shop', [item, item])).rejects.toThrow(
+        'Duplicate storefront item ID',
+      );
       expect(tx.delete).not.toHaveBeenCalled();
       expect(tx.insert).not.toHaveBeenCalled();
       expect(tx.update).not.toHaveBeenCalled();

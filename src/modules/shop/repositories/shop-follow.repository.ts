@@ -9,7 +9,8 @@ export class ShopFollowRepository {
   constructor(private readonly db: DrizzleService) {}
 
   async follow(shopId: string, userId: string, tx?: DrizzleTx) {
-    const [row] = await this.db.getExecutor(tx)
+    const [row] = await this.db
+      .getExecutor(tx)
       .insert(shopFollowsTable)
       .values({ shopId, userId })
       .onConflictDoNothing({

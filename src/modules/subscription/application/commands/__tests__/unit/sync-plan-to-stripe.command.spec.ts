@@ -23,10 +23,7 @@ describe('SyncPlanToStripeCommand', () => {
   };
 
   let repository: jest.Mocked<
-    Pick<
-      SubscriptionPlanRepository,
-      'findById' | 'update' | 'appendPreviousStripePriceId'
-    >
+    Pick<SubscriptionPlanRepository, 'findById' | 'update'>
   >;
   let stripeClientService: { requireConfigured: jest.Mock };
   let stripe: {
@@ -50,11 +47,14 @@ describe('SyncPlanToStripeCommand', () => {
     repository = {
       findById: jest.fn(),
       update: jest.fn(),
-      appendPreviousStripePriceId: jest.fn(),
     };
     command = new SyncPlanToStripeCommand(
       repository as unknown as SubscriptionPlanRepository,
       stripeClientService as unknown as StripeClientService,
+      {
+        transaction: async (callback: (tx: object) => Promise<unknown>) =>
+          callback({}),
+      } as never,
     );
   });
 
@@ -80,13 +80,11 @@ describe('SyncPlanToStripeCommand', () => {
     repository.findById.mockResolvedValue(basePlan);
     stripe.products.create.mockResolvedValue({ id: 'prod_1' });
     stripe.prices.create.mockResolvedValue({ id: 'price_1' });
-    repository.update
-      .mockResolvedValueOnce({ ...basePlan, stripeProductId: 'prod_1' })
-      .mockResolvedValueOnce({
-        ...basePlan,
-        stripeProductId: 'prod_1',
-        stripePriceId: 'price_1',
-      });
+    repository.update.mockResolvedValueOnce({
+      ...basePlan,
+      stripeProductId: 'prod_1',
+      stripePriceId: 'price_1',
+    });
 
     const result = await command.execute(planId);
 
@@ -97,6 +95,7 @@ describe('SyncPlanToStripeCommand', () => {
         currency: 'bdt',
         unit_amount: 49900,
       }),
+      expect.objectContaining({ idempotencyKey: expect.any(String) }),
     );
     expect(result.stripeProductId).toBe('prod_1');
     expect(result.stripePriceId).toBe('price_1');
@@ -113,7 +112,8 @@ describe('SyncPlanToStripeCommand', () => {
       active: true,
       currency: 'bdt',
       unit_amount: 49900,
-      recurring: { interval: 'month' },
+      product: 'prod_1',
+      recurring: { interval: 'month', interval_count: 1 },
     });
 
     const result = await command.execute(planId);
@@ -134,13 +134,10 @@ describe('SyncPlanToStripeCommand', () => {
       active: true,
       currency: 'bdt',
       unit_amount: 49900,
-      recurring: { interval: 'month' },
+      product: 'prod_1',
+      recurring: { interval: 'month', interval_count: 1 },
     });
     stripe.prices.create.mockResolvedValue({ id: 'price_new' });
-    repository.appendPreviousStripePriceId.mockResolvedValue({
-      ...basePlan,
-      previousStripePriceIds: ['price_old'],
-    });
     repository.update.mockResolvedValue({
       ...basePlan,
       priceBdt: '599.00',
@@ -151,16 +148,84 @@ describe('SyncPlanToStripeCommand', () => {
 
     const result = await command.execute(planId);
 
-    expect(repository.appendPreviousStripePriceId).toHaveBeenCalledWith(
+    expect(repository.update).toHaveBeenCalledWith(
       planId,
-      'price_old',
+      expect.objectContaining({ previousStripePriceIds: ['price_old'] }),
+      expect.anything(),
+    );
+    expect(repository.update.mock.invocationCallOrder[0]).toBeLessThan(
+      stripe.prices.update.mock.invocationCallOrder[0],
     );
     expect(stripe.prices.update).toHaveBeenCalledWith('price_old', {
       active: false,
     });
     expect(stripe.prices.create).toHaveBeenCalledWith(
       expect.objectContaining({ unit_amount: 59900 }),
+      expect.objectContaining({ idempotencyKey: expect.any(String) }),
     );
     expect(result.stripePriceId).toBe('price_new');
+  });
+
+  it('does not archive an old price if the replacement creation fails', async () => {
+    repository.findById.mockResolvedValue({
+      ...basePlan,
+      stripeProductId: 'prod_1',
+      stripePriceId: 'price_old',
+    });
+    stripe.prices.retrieve.mockResolvedValue({ active: false });
+    stripe.prices.create.mockRejectedValue(new Error('Stripe unavailable'));
+
+    await expect(command.execute(planId)).rejects.toThrow('Stripe unavailable');
+    expect(repository.update).not.toHaveBeenCalled();
+    expect(stripe.prices.update).not.toHaveBeenCalled();
+  });
+
+  it('retries archival after a replacement has already been committed', async () => {
+    repository.findById.mockResolvedValue({
+      ...basePlan,
+      stripeProductId: 'prod_1',
+      stripePriceId: 'price_new',
+      previousStripePriceIds: ['price_old'],
+    });
+    stripe.prices.retrieve.mockResolvedValue({
+      id: 'price_new',
+      product: 'prod_1',
+      active: true,
+      currency: 'bdt',
+      unit_amount: 49900,
+      recurring: { interval: 'month', interval_count: 1 },
+    });
+    stripe.prices.update.mockRejectedValueOnce(new Error('Archive failed'));
+
+    await expect(command.execute(planId)).rejects.toThrow('Archive failed');
+    await expect(command.execute(planId)).resolves.toMatchObject({
+      stripePriceId: 'price_new',
+    });
+    expect(stripe.prices.create).not.toHaveBeenCalled();
+    expect(stripe.prices.update).toHaveBeenCalledTimes(2);
+  });
+
+  it('uses the same creation keys when the local write fails and is retried', async () => {
+    repository.findById.mockResolvedValue(basePlan);
+    stripe.products.create.mockResolvedValue({ id: 'prod_1' });
+    stripe.prices.create.mockResolvedValue({ id: 'price_1' });
+    repository.update
+      .mockRejectedValueOnce(new Error('Database unavailable'))
+      .mockResolvedValueOnce({
+        ...basePlan,
+        stripeProductId: 'prod_1',
+        stripePriceId: 'price_1',
+      });
+
+    await expect(command.execute(planId)).rejects.toThrow(
+      'Database unavailable',
+    );
+    await command.execute(planId);
+    expect(stripe.products.create.mock.calls[0]).toEqual(
+      stripe.products.create.mock.calls[1],
+    );
+    expect(stripe.prices.create.mock.calls[0]).toEqual(
+      stripe.prices.create.mock.calls[1],
+    );
   });
 });

@@ -172,7 +172,8 @@ Used by: coupon redeem, admin extend, Stripe checkout, webhook handlers. See exe
 ### Plan sync
 
 - First sync creates a Stripe Product + recurring Price (BDT) and stores IDs on the plan row.
-- Re-sync is idempotent when price/interval unchanged.
+- Re-sync uses an exclusive plan-row lock and deterministic Stripe creation keys. A matching active price must belong to the plan product and have the expected one-unit billing interval.
+- A replacement mapping commits before old prices are archived. Re-sync retries historical price archival if a previous archive call failed. Stripe creation keys are subject to the provider's retention window; prolonged or changed-input failures may require provider-side reconciliation.
 - If `priceBdt` or `interval` changed, a **new** Stripe Price is created; the old Price ID is appended to `previousStripePriceIds` and deactivated in Stripe (grandfathering).
 
 ### Seller checkout
