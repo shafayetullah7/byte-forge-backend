@@ -56,9 +56,9 @@ describe('HTTP DTO validation contract', () => {
   });
 
   it('rejects values beyond pagination bounds', () => {
-    expect(() =>
-      void pipe.transform({ page: '0', limit: '101' }, queryMetadata),
-    ).toThrow(ZodValidationException);
+    expect(() => {
+      pipe.transform({ page: '0', limit: '101' }, queryMetadata);
+    }).toThrow(ZodValidationException);
   });
 
   it('does not validate parameters without a schema DTO', () => {
