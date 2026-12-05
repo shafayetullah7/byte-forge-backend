@@ -97,7 +97,11 @@ export class TagGroupRepository {
 
   async upsertTranslations(
     groupId: string,
-    translations: { locale: string; name: string; description?: string | null }[],
+    translations: {
+      locale: string;
+      name: string;
+      description?: string | null;
+    }[],
     tx?: DrizzleTx,
   ) {
     if (!translations.length) return;

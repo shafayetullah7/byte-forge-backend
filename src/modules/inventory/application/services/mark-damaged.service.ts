@@ -135,7 +135,11 @@ export class MarkDamagedService {
         tx,
       );
 
-      await this.syncVariantProjection.syncFromInventory(variant.id, updated, tx);
+      await this.syncVariantProjection.syncFromInventory(
+        variant.id,
+        updated,
+        tx,
+      );
 
       this.logger.log(
         `Marked ${data.quantity} units as damaged for variant ${variant.id}. ` +

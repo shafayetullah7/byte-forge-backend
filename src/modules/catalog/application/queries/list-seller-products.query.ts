@@ -39,7 +39,10 @@ export class ListSellerProductsQuery {
     );
 
     const data: SellerProductListItem[] = rows.map((row) => {
-      const stock = mapVariantStockToApi(row.availableQuantity, row.stockStatus);
+      const stock = mapVariantStockToApi(
+        row.availableQuantity,
+        row.stockStatus,
+      );
       return {
         id: row.productId,
         slug: row.slug,

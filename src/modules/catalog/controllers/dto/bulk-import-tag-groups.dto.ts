@@ -39,11 +39,16 @@ const groupImportSchema = z.object({
 });
 
 const bulkImportTagGroupsSchema = z.object({
-  groups: z.array(groupImportSchema).min(1, 'At least one tag group is required'),
+  groups: z
+    .array(groupImportSchema)
+    .min(1, 'At least one tag group is required'),
   options: z
     .object({
       dryRun: z.boolean().optional().default(false),
-      onDuplicate: z.enum(['skip', 'error', 'upsert']).optional().default('skip'),
+      onDuplicate: z
+        .enum(['skip', 'error', 'upsert'])
+        .optional()
+        .default('skip'),
     })
     .optional()
     .default({ dryRun: false, onDuplicate: 'skip' }),
@@ -53,6 +58,8 @@ export class BulkImportTagGroupsDto extends createZodDto(
   bulkImportTagGroupsSchema,
 ) {}
 
-export type BulkImportTagGroupsInput = z.infer<typeof bulkImportTagGroupsSchema>;
+export type BulkImportTagGroupsInput = z.infer<
+  typeof bulkImportTagGroupsSchema
+>;
 export type TagGroupImportInput = z.infer<typeof groupImportSchema>;
 export type TagImportInput = z.infer<typeof tagImportSchema>;

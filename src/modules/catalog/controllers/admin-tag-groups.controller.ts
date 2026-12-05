@@ -77,7 +77,10 @@ export class AdminTagGroupsController {
   }
 
   @ApiOperation({ summary: 'Bulk import tag groups and tags from JSON' })
-  @ApiResponse({ status: 200, description: 'Bulk import completed or dry-run result' })
+  @ApiResponse({
+    status: 200,
+    description: 'Bulk import completed or dry-run result',
+  })
   @ApiBadRequestResponse()
   @Post('bulk-import')
   async bulkImport(@Body() dto: BulkImportTagGroupsDto) {

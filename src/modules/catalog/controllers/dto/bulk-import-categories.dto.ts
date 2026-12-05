@@ -49,11 +49,16 @@ export type CategoryImportNode = {
 };
 
 const bulkImportCategoriesSchema = z.object({
-  items: z.array(categoryImportNodeSchema).min(1, 'At least one category is required'),
+  items: z
+    .array(categoryImportNodeSchema)
+    .min(1, 'At least one category is required'),
   options: z
     .object({
       dryRun: z.boolean().optional().default(false),
-      onDuplicate: z.enum(['skip', 'error', 'upsert']).optional().default('skip'),
+      onDuplicate: z
+        .enum(['skip', 'error', 'upsert'])
+        .optional()
+        .default('skip'),
     })
     .optional()
     .default({ dryRun: false, onDuplicate: 'skip' }),

@@ -96,7 +96,13 @@ import {
 } from './repositories';
 
 @Module({
-  imports: [DrizzleModule, ShopModule, SubscriptionModule, MediaModule, forwardRef(() => InventoryModule)],
+  imports: [
+    DrizzleModule,
+    ShopModule,
+    SubscriptionModule,
+    MediaModule,
+    forwardRef(() => InventoryModule),
+  ],
   controllers: [
     AdminCategoriesController,
     AdminTagsController,
@@ -163,9 +169,9 @@ import {
     DeletePlantCommand,
     ArchiveAdminProductCommand,
     RestoreAdminProductCommand,
-  CreateCategoryCommand,
-  BulkImportCategoriesCommand,
-  UpdateCategoryCommand,
+    CreateCategoryCommand,
+    BulkImportCategoriesCommand,
+    UpdateCategoryCommand,
     DeleteCategoryCommand,
     UpsertCategoryTranslationCommand,
     DeleteCategoryTranslationCommand,

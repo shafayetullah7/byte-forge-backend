@@ -292,34 +292,34 @@ export class GetSellerPlantByIdQuery {
         isBase: v.isBase,
         isActive: v.isActive,
         plantAttributes: v.plantAttributes
-        ? {
-            id: v.plantAttributes.id,
-            growthStage: v.plantAttributes.growthStage,
-            plantForm: v.plantAttributes.plantForm,
-            variegation: v.plantAttributes.variegation,
-            leafDensity: v.plantAttributes.leafDensity,
-            stemCount: v.plantAttributes.stemCount ?? DEFAULT_STEM_COUNT,
-            currentHeight: v.plantAttributes.currentHeight,
-            currentSpread: v.plantAttributes.currentSpread,
-            propagationType: v.plantAttributes.propagationType,
-            containerType: v.plantAttributes.containerType,
-            containerSize: v.plantAttributes.containerSize,
-            bundleType: v.plantAttributes.bundleType,
-          }
-        : null,
-      translations: this.mapVariantTranslations(v.translations),
-      media: v.media
-        .filter(
-          (m): m is typeof m & { media: NonNullable<typeof m.media> } =>
-            m.media != null,
-        )
-        .map((m) => ({
-          id: m.id,
-          mediaId: m.mediaId,
-          displayOrder: m.displayOrder,
-          type: m.type,
-          url: m.media.url,
-        })),
+          ? {
+              id: v.plantAttributes.id,
+              growthStage: v.plantAttributes.growthStage,
+              plantForm: v.plantAttributes.plantForm,
+              variegation: v.plantAttributes.variegation,
+              leafDensity: v.plantAttributes.leafDensity,
+              stemCount: v.plantAttributes.stemCount ?? DEFAULT_STEM_COUNT,
+              currentHeight: v.plantAttributes.currentHeight,
+              currentSpread: v.plantAttributes.currentSpread,
+              propagationType: v.plantAttributes.propagationType,
+              containerType: v.plantAttributes.containerType,
+              containerSize: v.plantAttributes.containerSize,
+              bundleType: v.plantAttributes.bundleType,
+            }
+          : null,
+        translations: this.mapVariantTranslations(v.translations),
+        media: v.media
+          .filter(
+            (m): m is typeof m & { media: NonNullable<typeof m.media> } =>
+              m.media != null,
+          )
+          .map((m) => ({
+            id: m.id,
+            mediaId: m.mediaId,
+            displayOrder: m.displayOrder,
+            type: m.type,
+            url: m.media.url,
+          })),
       };
     });
 

@@ -294,34 +294,34 @@ export class GetPublicPlantBySlugQuery {
         inventoryCount: stock.inventoryCount,
         inStock: stock.inStock,
         title: resolveTranslation(v.translations, lang)?.title ?? null,
-      isBase: v.isBase,
-      isActive: v.isActive,
-      plantAttributes: v.plantAttributes
-        ? {
-            growthStage: v.plantAttributes.growthStage,
-            plantForm: v.plantAttributes.plantForm,
-            variegation: v.plantAttributes.variegation,
-            leafDensity: v.plantAttributes.leafDensity,
-            stemCount: v.plantAttributes.stemCount ?? 0,
-            currentHeight: v.plantAttributes.currentHeight,
-            currentSpread: v.plantAttributes.currentSpread,
-            propagationType: v.plantAttributes.propagationType,
-            containerType: v.plantAttributes.containerType,
-            containerSize: v.plantAttributes.containerSize,
-            bundleType: v.plantAttributes.bundleType,
-          }
-        : null,
-      media: v.media
-        .filter(
-          (m): m is typeof m & { media: NonNullable<typeof m.media> } =>
-            m.media != null,
-        )
-        .map((m) => ({
-          id: m.id,
-          url: m.media.url,
-          type: m.type,
-          displayOrder: m.displayOrder,
-        })),
+        isBase: v.isBase,
+        isActive: v.isActive,
+        plantAttributes: v.plantAttributes
+          ? {
+              growthStage: v.plantAttributes.growthStage,
+              plantForm: v.plantAttributes.plantForm,
+              variegation: v.plantAttributes.variegation,
+              leafDensity: v.plantAttributes.leafDensity,
+              stemCount: v.plantAttributes.stemCount ?? 0,
+              currentHeight: v.plantAttributes.currentHeight,
+              currentSpread: v.plantAttributes.currentSpread,
+              propagationType: v.plantAttributes.propagationType,
+              containerType: v.plantAttributes.containerType,
+              containerSize: v.plantAttributes.containerSize,
+              bundleType: v.plantAttributes.bundleType,
+            }
+          : null,
+        media: v.media
+          .filter(
+            (m): m is typeof m & { media: NonNullable<typeof m.media> } =>
+              m.media != null,
+          )
+          .map((m) => ({
+            id: m.id,
+            url: m.media.url,
+            type: m.type,
+            displayOrder: m.displayOrder,
+          })),
       };
     });
 

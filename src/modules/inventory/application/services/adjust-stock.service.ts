@@ -170,7 +170,11 @@ export class AdjustStockService {
         tx,
       );
 
-      await this.syncVariantProjection.syncFromInventory(variant.id, updated, tx);
+      await this.syncVariantProjection.syncFromInventory(
+        variant.id,
+        updated,
+        tx,
+      );
 
       this.logger.log(
         `Adjusted variant ${variant.id} by ${data.quantityChange} units. ` +

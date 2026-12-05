@@ -78,7 +78,10 @@ export class AdminCategoriesController {
   }
 
   @ApiOperation({ summary: 'Bulk import categories from JSON' })
-  @ApiResponse({ status: 200, description: 'Bulk import completed or dry-run result' })
+  @ApiResponse({
+    status: 200,
+    description: 'Bulk import completed or dry-run result',
+  })
   @ApiBadRequestResponse()
   @Post('bulk-import')
   async bulkImport(@Body() dto: BulkImportCategoriesDto) {

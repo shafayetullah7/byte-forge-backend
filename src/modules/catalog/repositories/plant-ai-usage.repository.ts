@@ -25,7 +25,10 @@ export class PlantAiUsageRepository {
    * Atomically reserves one daily generation slot for the shop.
    * @returns The new request count after increment.
    */
-  async reserveDailySlot(shopId: string, usageDate = utcPlantAiUsageDate()): Promise<number> {
+  async reserveDailySlot(
+    shopId: string,
+    usageDate = utcPlantAiUsageDate(),
+  ): Promise<number> {
     const [row] = await this.db.client
       .insert(plantAiUsageTable)
       .values({

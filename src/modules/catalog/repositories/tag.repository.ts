@@ -130,7 +130,11 @@ export class TagRepository {
 
   async upsertTranslations(
     tagId: string,
-    translations: { locale: string; name: string; description?: string | null }[],
+    translations: {
+      locale: string;
+      name: string;
+      description?: string | null;
+    }[],
     tx?: DrizzleTx,
   ) {
     if (!translations.length) return;
