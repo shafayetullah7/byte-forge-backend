@@ -1,4 +1,4 @@
-import { ProductStatusEnum } from '@/_db/drizzle/enum';
+import { ProductStatusEnum, ShopStatusEnum } from '@/_db/drizzle/enum';
 import { PaymentMethodEnum } from '@/_db/drizzle/enum/payment-method.enum';
 import { PlaceOrderCommand } from '../../place-order.command';
 import { checkoutGroupId } from '../../../utils/checkout-group-id';
@@ -27,6 +27,8 @@ describe('checkout orchestration regression', () => {
           shopId: `shop-${key}`,
           shop: {
             id: `shop-${key}`,
+            status: ShopStatusEnum.ACTIVE,
+            isVerified: true,
             translations: [{ locale: 'en', name: `Shop ${key}` }],
           },
         },
@@ -236,5 +238,30 @@ describe('checkout orchestration regression', () => {
       totalAmount: '4.20',
     });
     expect(s.committed).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects another buyer’s saved address in preview', async () => {
+    const s = setup();
+    s.address.findById.mockResolvedValueOnce({
+      userId: 'another-buyer',
+      districtId: 'district',
+    });
+    await expect(
+      s.preview.executeByCartId(
+        s.params.cartId,
+        s.params.addressId,
+        s.params.itemIds,
+      ),
+    ).rejects.toThrow('Shipping address not found');
+    expect(s.repository.getShopShippingRatesForDistrict).not.toHaveBeenCalled();
+  });
+
+  it('reads the shipping address under the order transaction lock', async () => {
+    const s = setup();
+    await s.command.execute(s.params);
+    expect(s.address.findById).toHaveBeenCalledWith(s.params.addressId, {
+      tx: s.tx,
+      lock: true,
+    });
   });
 });

@@ -1,4 +1,4 @@
-import { ProductStatusEnum } from '@/_db/drizzle/enum';
+import { ProductStatusEnum, ShopStatusEnum } from '@/_db/drizzle/enum';
 import { PaymentMethodEnum } from '@/_db/drizzle/enum/payment-method.enum';
 import { PlaceOrderCommand } from '../../place-order.command';
 
@@ -15,7 +15,14 @@ describe('PlaceOrderCommand checkout validation', () => {
           quantity: 2,
           variant: {
             isActive: true,
-            product: { status: ProductStatusEnum.ACTIVE, shop: { id: 'shop' } },
+            product: {
+              status: ProductStatusEnum.ACTIVE,
+              shop: {
+                id: 'shop',
+                status: ShopStatusEnum.ACTIVE as string,
+                isVerified: true,
+              },
+            },
           },
         },
       ],
@@ -88,6 +95,15 @@ describe('PlaceOrderCommand checkout validation', () => {
 
     await expect(command.execute(params)).rejects.toThrow(
       'Quantity cannot exceed 999',
+    );
+    expect(orderRepository.createOrderGroup).not.toHaveBeenCalled();
+  });
+
+  it('rejects a suspended shop even if its subscription is valid', async () => {
+    const { command, params, cart, orderRepository } = setup();
+    cart.items[0].variant.product.shop.status = ShopStatusEnum.SUSPENDED;
+    await expect(command.execute(params)).rejects.toThrow(
+      'Selected product is not available',
     );
     expect(orderRepository.createOrderGroup).not.toHaveBeenCalled();
   });

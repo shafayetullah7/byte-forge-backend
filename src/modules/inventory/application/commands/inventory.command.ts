@@ -91,31 +91,37 @@ export class InventoryCommandService {
     userId: string,
     tx: DrizzleTx,
   ): Promise<void> {
+    const grouped = this.groupOrderItems(items);
     await this.lockOrderVariants(
-      items.map((item) => item.variantId),
+      grouped.map((item) => item.variantId),
       tx,
     );
-    for (const item of items) {
-      if (!Number.isInteger(item.quantity) || item.quantity <= 0) {
-        throw new BadRequestException('Invalid order inventory quantity');
-      }
+    for (const item of grouped) {
       const row = await this.inventoryRepository.getOrCreateInventory(
         item.variantId,
         item.shopId,
         tx,
       );
+      if (row.shopId !== item.shopId) {
+        throw new BadRequestException('Order inventory shop is inconsistent');
+      }
       const inventory = mapInventoryRowToEntity(row);
       const movements = await this.inventoryRepository.findOrderMovements(
         inventory.id,
         orderId,
         tx,
       );
-      if (
-        movements.some(
-          (movement) =>
-            movement.movementType === InventoryMovementTypeEnum.ORDER_RESERVED,
-        )
-      ) {
+      const reserved = this.reservedForOrder(movements);
+      if (movements.length > 0) {
+        if (
+          this.isReservationClosed(movements) ||
+          reserved !== item.quantity ||
+          inventory.reservedQuantity < reserved
+        ) {
+          throw new BadRequestException(
+            'Order inventory reservation is inconsistent',
+          );
+        }
         continue;
       }
 
@@ -168,14 +174,12 @@ export class InventoryCommandService {
     userId: string,
     tx: DrizzleTx,
   ): Promise<void> {
+    const grouped = this.groupOrderItems(items);
     await this.lockOrderVariants(
-      items.map((item) => item.variantId),
+      grouped.map((item) => item.variantId),
       tx,
     );
-    for (const item of items) {
-      if (!Number.isInteger(item.quantity) || item.quantity <= 0) {
-        throw new BadRequestException('Invalid order inventory quantity');
-      }
+    for (const item of grouped) {
       const row = await this.inventoryRepository.findByVariantId(
         item.variantId,
         tx,
@@ -185,6 +189,9 @@ export class InventoryCommandService {
         continue;
       }
 
+      if (row.shopId !== item.shopId) {
+        throw new BadRequestException('Order inventory shop is inconsistent');
+      }
       const inventory = mapInventoryRowToEntity(row);
       if (!(await this.hasOpenReservation(inventory, item, orderId, tx))) {
         continue;
@@ -226,20 +233,21 @@ export class InventoryCommandService {
     userId: string,
     tx: DrizzleTx,
   ): Promise<void> {
+    const grouped = this.groupOrderItems(items);
     await this.lockOrderVariants(
-      items.map((item) => item.variantId),
+      grouped.map((item) => item.variantId),
       tx,
     );
-    for (const item of items) {
-      if (!Number.isInteger(item.quantity) || item.quantity <= 0) {
-        throw new BadRequestException('Invalid order inventory quantity');
-      }
+    for (const item of grouped) {
       const row = await this.inventoryRepository.findByVariantId(
         item.variantId,
         tx,
       );
       if (!row) continue;
 
+      if (row.shopId !== item.shopId) {
+        throw new BadRequestException('Order inventory shop is inconsistent');
+      }
       const inventory = mapInventoryRowToEntity(row);
       if (!(await this.hasOpenReservation(inventory, item, orderId, tx))) {
         continue;
@@ -287,16 +295,8 @@ export class InventoryCommandService {
       orderId,
       tx,
     );
-    const reserved = movements
-      .filter(
-        (m) => m.movementType === InventoryMovementTypeEnum.ORDER_RESERVED,
-      )
-      .reduce((sum, m) => sum + m.newReserved - m.previousReserved, 0);
-    const closed = movements.some(
-      (m) =>
-        m.movementType === InventoryMovementTypeEnum.ORDER_CANCELLED ||
-        m.movementType === InventoryMovementTypeEnum.ORDER_FULFILLED,
-    );
+    const reserved = this.reservedForOrder(movements);
+    const closed = this.isReservationClosed(movements);
     if (closed || reserved === 0) return false;
 
     if (
@@ -309,6 +309,46 @@ export class InventoryCommandService {
       );
     }
     return true;
+  }
+
+  private groupOrderItems(items: OrderInventoryItem[]): OrderInventoryItem[] {
+    const grouped = new Map<string, OrderInventoryItem>();
+    for (const item of items) {
+      if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0) {
+        throw new BadRequestException('Invalid order inventory quantity');
+      }
+      const existing = grouped.get(item.variantId);
+      const quantity = (existing?.quantity ?? 0) + item.quantity;
+      if (
+        !Number.isSafeInteger(quantity) ||
+        quantity > 2147483647 ||
+        (existing && existing.shopId !== item.shopId)
+      ) {
+        throw new BadRequestException('Invalid grouped order inventory item');
+      }
+      grouped.set(item.variantId, { ...item, quantity });
+    }
+    return [...grouped.values()];
+  }
+
+  private reservedForOrder(
+    movements: Awaited<ReturnType<InventoryRepository['findOrderMovements']>>,
+  ): number {
+    return movements
+      .filter(
+        (m) => m.movementType === InventoryMovementTypeEnum.ORDER_RESERVED,
+      )
+      .reduce((sum, m) => sum + m.newReserved - m.previousReserved, 0);
+  }
+
+  private isReservationClosed(
+    movements: Awaited<ReturnType<InventoryRepository['findOrderMovements']>>,
+  ): boolean {
+    return movements.some(
+      (m) =>
+        m.movementType === InventoryMovementTypeEnum.ORDER_CANCELLED ||
+        m.movementType === InventoryMovementTypeEnum.ORDER_FULFILLED,
+    );
   }
 
   private async syncProjection(

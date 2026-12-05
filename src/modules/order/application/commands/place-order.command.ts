@@ -12,6 +12,7 @@ import {
   OrderStatusEnum,
   PaymentStatusEnum,
   ProductStatusEnum,
+  ShopStatusEnum,
 } from '@/_db/drizzle/enum';
 import {
   OrderCartIntegration,
@@ -117,7 +118,10 @@ export class PlaceOrderCommand {
           tx,
         );
 
-      const address = await this.addressIntegration.findById(params.addressId);
+      const address = await this.addressIntegration.findById(params.addressId, {
+        tx,
+        lock: true,
+      });
       if (!address) {
         throw new NotFoundException('Shipping address not found');
       }
@@ -148,7 +152,9 @@ export class PlaceOrderCommand {
         if (
           !item.variant?.isActive ||
           item.variant.product?.status !== ProductStatusEnum.ACTIVE ||
-          !item.variant.product.shop
+          !item.variant.product.shop ||
+          !item.variant.product.shop.isVerified ||
+          item.variant.product.shop.status !== ShopStatusEnum.ACTIVE
         ) {
           throw new BadRequestException('Selected product is not available');
         }

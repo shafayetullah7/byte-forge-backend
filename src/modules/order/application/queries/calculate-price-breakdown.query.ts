@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
   OrderCartIntegration,
   OrderUserAddressIntegration,
@@ -66,16 +66,17 @@ export class CalculatePriceBreakdownQuery {
     locale: string = 'en',
   ): Promise<PriceBreakdownResult> {
     try {
-      const address = await this.addressIntegration.findById(addressId);
-      if (!address) {
-        return emptyBreakdown();
-      }
-
-      const districtId = address.districtId;
       const cart =
         await this.cartIntegration.getCartWithItemsAndShopById(cartId);
-
-      if (!cart || cart.items.length === 0) {
+      if (!cart || !cart.userId) {
+        throw new NotFoundException('Shipping address not found');
+      }
+      const address = await this.addressIntegration.findById(addressId);
+      if (!address || address.userId !== cart.userId) {
+        throw new NotFoundException('Shipping address not found');
+      }
+      const districtId = address.districtId;
+      if (cart.items.length === 0) {
         return emptyBreakdown();
       }
 

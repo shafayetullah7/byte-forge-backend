@@ -40,8 +40,11 @@ export class UserQueryService {
     return this.userRepository.findByEmail(email, transaction);
   }
 
-  getAddressById(addressId: string) {
-    return this.userAddressRepository.findById(addressId);
+  getAddressById(
+    addressId: string,
+    transaction?: Parameters<UserAddressRepository['findById']>[1],
+  ) {
+    return this.userAddressRepository.findById(addressId, transaction);
   }
 }
 

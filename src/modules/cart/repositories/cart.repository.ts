@@ -482,6 +482,8 @@ export class CartRepository {
                     shop: {
                       columns: {
                         id: true,
+                        status: true,
+                        isVerified: true,
                       },
                       with: {
                         translations: {

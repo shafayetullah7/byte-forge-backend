@@ -34,6 +34,7 @@ describe('InventoryCommandService reservation release', () => {
           : [],
       ),
       findByVariantId: jest.fn().mockResolvedValue(inventory),
+      getOrCreateInventory: jest.fn().mockResolvedValue(inventory),
       update: jest.fn().mockResolvedValue(undefined),
       createMovement: jest.fn().mockResolvedValue(undefined),
     };
@@ -133,6 +134,41 @@ describe('InventoryCommandService reservation release', () => {
 
     await command.fulfillOrder([item], 'order', 'user', tx);
 
+    expect(repository.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects a reservation retry with a changed quantity', async () => {
+    const { command, repository } = setup(row);
+    await expect(
+      command.reserveForOrder([{ ...item, quantity: 3 }], 'order', 'user', tx),
+    ).rejects.toThrow('Order inventory reservation is inconsistent');
+    expect(repository.update).not.toHaveBeenCalled();
+  });
+
+  it('treats an identical open reservation retry as a no-op', async () => {
+    const { command, repository } = setup(row);
+    await command.reserveForOrder([item], 'order', 'user', tx);
+    expect(repository.update).not.toHaveBeenCalled();
+    expect(repository.createMovement).not.toHaveBeenCalled();
+  });
+
+  it('aggregates repeated variants into one reservation movement', async () => {
+    const { command, repository } = setup(row);
+    repository.findOrderMovements.mockResolvedValueOnce([]);
+    await command.reserveForOrder([item, item], 'order', 'user', tx);
+    expect(repository.update).toHaveBeenCalledWith(
+      row.id,
+      { quantity: 10, reservedQuantity: 9 },
+      tx,
+    );
+    expect(repository.createMovement).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects inventory belonging to another shop', async () => {
+    const { command, repository } = setup({ ...row, shopId: 'other' });
+    await expect(
+      command.reserveForOrder([item], 'order', 'user', tx),
+    ).rejects.toThrow('Order inventory shop is inconsistent');
     expect(repository.update).not.toHaveBeenCalled();
   });
 });
