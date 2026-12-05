@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [dev]
+    branches: [dev, refactor/backend-modernization]
   pull_request:
     branches: [main, dev]
   workflow_dispatch:
@@ -53,3 +53,33 @@ jobs:
 
       - name: Run ${{ matrix.check }}
         run: ${{ matrix.command }}
+
+  inventory:
+    name: Baseline inventory
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.24.0
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Capture read-only inventory
+        run: node scripts/capture-modernization-baseline.mjs > modernization-inventory.json
+      - name: Upload inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-inventory-${{ github.sha }}
+          path: modernization-inventory.json
+          if-no-files-found: error
+          retention-days: 30
