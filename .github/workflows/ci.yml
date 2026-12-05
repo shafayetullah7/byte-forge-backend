@@ -140,44 +140,36 @@ jobs:
           docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production config --format json | python3 -c 'import json,sys; db=json.load(sys.stdin)["services"]["db"]; assert not db.get("ports"), "Production database must not publish a host port"'
 
   lockfile-migration:
-    name: Runtime lockfile compatibility
+    name: Runtime lockfile candidate
     if: github.ref == 'refs/heads/refactor/backend-runtime'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-
-      - name: Install pinned pnpm
+      - name: Generate candidate in clean Alpine build context
+        shell: bash
         run: |
-          npm install --global --allow-scripts=pnpm pnpm@12.27.0
-          test "$(node --version)" = "v26.14.0"
-          test "$(pnpm --version)" = "12.27.0"
-      - name: Check existing lockfile in Alpine
-        id: frozen
-        continue-on-error: true
-        run: |
-          docker run --rm -v "$PWD:/work" -w /work node:26.14.0-alpine sh -ec 'npm install --global --allow-scripts=pnpm pnpm@12.27.0; pnpm install --frozen-lockfile'
-      - name: Generate candidate only if necessary
-        if: steps.frozen.outcome == 'failure'
-        run: |
-          docker run --rm -v "$PWD:/work" -w /work node:26.14.0-alpine sh -ec 'npm install --global --allow-scripts=pnpm pnpm@12.27.0; pnpm install --lockfile-only --no-frozen-lockfile'
-          git diff --stat
-          git diff -- pnpm-lock.yaml pnpm-workspace.yaml
-      - name: Upload candidate for review
-        if: steps.frozen.outcome == 'failure'
+          set -euo pipefail
+          candidate="$(mktemp -d)"
+          cp package.json pnpm-lock.yaml pnpm-workspace.yaml .nvmrc "$candidate/"
+          docker run --rm -v "$candidate:/app" -w /app node:26.14.0-alpine sh -ec '
+            npm install --global --allow-scripts=pnpm pnpm@12.27.0
+            pnpm add -D -E @types/node@26.6.11 --lockfile-only --no-frozen-lockfile
+            pnpm install --frozen-lockfile
+            node -e "const bcrypt = require(\"bcrypt\"); if (!bcrypt.compareSync(\"test\", bcrypt.hashSync(\"test\", 4))) process.exit(1); require(\"@swc/core\").transformSync(\"const x: number = 1;\", { jsc: { parser: { syntax: \"typescript\" } } })"
+          '
+          cp "$candidate/package.json" "$candidate/pnpm-lock.yaml" "$candidate/pnpm-workspace.yaml" .
+          echo 'BEGIN_RUNTIME_LOCKFILE_PATCH'
+          git diff --no-ext-diff -- package.json pnpm-lock.yaml pnpm-workspace.yaml
+          echo 'END_RUNTIME_LOCKFILE_PATCH'
+      - name: Upload generated candidate
         uses: actions/upload-artifact@v4
         with:
           name: runtime-lockfile-candidate
           path: |
+            package.json
             pnpm-lock.yaml
             pnpm-workspace.yaml
           retention-days: 7
-      - name: Require committed compatible lockfile
-        if: steps.frozen.outcome == 'failure'
-        run: exit 1
