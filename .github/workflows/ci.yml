@@ -233,9 +233,8 @@ jobs:
       - name: Reject obsolete adapter imports
         run: '! git grep -n "nestjs-zod" -- src tests'
 
-  database-candidate:
-    name: Database modernization candidate
-    if: github.ref == 'refs/heads/refactor/backend-database'
+  database-regression:
+    name: Database migration and runtime regression
     runs-on: ubuntu-latest
     timeout-minutes: 25
     services:
@@ -273,9 +272,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          node -e 'const fs = require("fs"); const p = "src/_db/drizzle/migrations"; const j = require("./"+p+"/meta/_journal.json"); const files = fs.readdirSync(p).filter(x => x.endsWith(".sql")); if (j.entries.length !== 90 || files.length !== 90 || !j.entries.every(e => files.includes(e.tag+".sql"))) throw Error("Migration inventory mismatch"); console.log(j.entries.length+" historical migrations");'
+          node -e 'const fs = require("fs"); const p = "src/_db/drizzle/migrations"; const j = require("./"+p+"/meta/_journal.json"); const files = fs.readdirSync(p).filter(x => x.endsWith(".sql")); if (j.entries.length !== files.length || !j.entries.every(e => files.includes(e.tag+".sql"))) throw Error("Migration inventory mismatch"); console.log(j.entries.length+" historical migrations");'
           git ls-files -z src/_db/drizzle/migrations | xargs -0 sha256sum > "$RUNNER_TEMP/migration-hashes.txt"
-      - name: Replay current migration history and populate baseline
+      - name: Replay migration history and populate baseline
         shell: bash
         run: |
           set -euo pipefail
@@ -283,57 +282,7 @@ jobs:
           pnpm build
           node scripts/verify-database-runtime.mjs seed
           docker exec "${{ job.services.postgres.id }}" pg_dump -U ci_database --schema-only --no-owner --no-privileges ci_database | sed -E '/^\\(un)?restrict /d' > "$RUNNER_TEMP/database-baseline.sql"
-      - name: Resolve current stable database packages
-        shell: bash
-        run: |
-          set -euo pipefail
-          packages=(drizzle-orm drizzle-kit drizzle-seed pg)
-          specs=()
-          for package in "${packages[@]}"; do
-            version="$(npm view "$package@latest" version)"
-            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a stable version: $package@$version"; exit 1; }
-            echo "$package@$version"
-            npm view "$package@$version" peerDependencies --json
-            specs+=("$package@$version")
-          done
-          # Remove only the obsolete ORM override, preserving other pnpm policies.
-          node -e 'const fs=require("fs"),p="pnpm-workspace.yaml",s=fs.readFileSync(p,"utf8");const n=s.replace(/^overrides:\n  drizzle-orm: 0\.44\.7\n\n/m,"");if(n===s)throw Error("Expected ORM override not found");fs.writeFileSync(p,n)'
-          pnpm add -E "${specs[@]}" --lockfile-only --no-frozen-lockfile
-          pnpm add -D -E "@types/pg@$(npm view @types/pg@latest version)" --lockfile-only --no-frozen-lockfile
-          echo 'BEGIN_DATABASE_CANDIDATE_PATCH'
-          git diff --no-ext-diff -- package.json pnpm-lock.yaml pnpm-workspace.yaml
-          echo 'END_DATABASE_CANDIDATE_PATCH'
-      - name: Upload database dependency candidate
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: database-candidate
-          path: |
-            package.json
-            pnpm-lock.yaml
-            pnpm-workspace.yaml
-          retention-days: 7
-      - name: Install candidate
-        id: install
-        run: pnpm install --frozen-lockfile
-      - name: Require supported peers
-        if: '!cancelled() && steps.install.outcome == ''success'''
-        run: pnpm peers check
-      - name: Native typecheck
-        if: '!cancelled() && steps.install.outcome == ''success'''
-        run: pnpm typecheck
-      - name: Compatibility typecheck
-        if: '!cancelled() && steps.install.outcome == ''success'''
-        run: pnpm exec tsc6 --noEmit
-      - name: Lint
-        if: '!cancelled() && steps.install.outcome == ''success'''
-        run: pnpm lint
-      - name: Unit and HTTP tests
-        if: '!cancelled() && steps.install.outcome == ''success'''
-        run: |
-          pnpm test --runInBand
-          pnpm test:e2e --runInBand
-      - name: Verify candidate on existing and fresh databases
-        if: '!cancelled() && steps.install.outcome == ''success'''
+      - name: Verify migration idempotency and equivalent fresh database
         shell: bash
         run: |
           set -euo pipefail
@@ -350,7 +299,6 @@ jobs:
           sha256sum -c "$RUNNER_TEMP/migration-hashes.txt"
           git diff --exit-code -- src/_db/drizzle/migrations src/_db/drizzle/schema
       - name: Check schema generation without committing migrations
-        if: '!cancelled() && steps.install.outcome == ''success'''
         shell: bash
         run: |
           set -euo pipefail
