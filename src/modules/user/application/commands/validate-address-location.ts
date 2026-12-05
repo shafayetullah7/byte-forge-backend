@@ -36,8 +36,7 @@ export async function validateAddressLocation(
   if (district.divisionId !== division.id) {
     throw CustomException.badRequest({
       message: 'Invalid location',
-      details:
-        'The selected district does not belong to the selected division',
+      details: 'The selected district does not belong to the selected division',
     });
   }
 }
