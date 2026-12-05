@@ -1,3 +1,4 @@
+import { SubscriptionBillingProviderEnum } from '@/_db/drizzle/enum/subscription-billing-provider.enum';
 import { Injectable } from '@nestjs/common';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
@@ -20,7 +21,7 @@ export class ShopSubscriptionRepository {
   constructor(private readonly db: DrizzleService) {}
 
   async acquireShopLock(shopId: string, tx: DrizzleTx): Promise<void> {
-    const lockObjectId = this.uuidToHash(shopId);
+    const lockObjectId = this.uuidToHash(shopId.toLowerCase());
     await tx.execute(
       sql`SELECT pg_advisory_xact_lock(${ShopSubscriptionRepository.SHOP_LOCK_CLASS_ID}, ${lockObjectId})`,
     );
@@ -32,7 +33,7 @@ export class ShopSubscriptionRepository {
       hash = (hash << 5) - hash + uuid.charCodeAt(i);
       hash |= 0;
     }
-    return Math.abs(hash);
+    return hash === -2147483648 ? hash : Math.abs(hash);
   }
 
   async findByShopId(
@@ -81,6 +82,24 @@ export class ShopSubscriptionRepository {
       .execute();
 
     return row ?? null;
+  }
+
+  /** Preserve local grants when delayed events refer to the previous billing agreement. */
+  async applyStripeState(
+    shopId: string,
+    data: ShopSubscriptionUpsertInput,
+    tx: DrizzleTx,
+  ): Promise<void> {
+    const existing = await this.findByShopId(shopId, tx);
+    if (
+      existing &&
+      existing.billingProvider !== SubscriptionBillingProviderEnum.STRIPE &&
+      existing.stripeSubscriptionId &&
+      existing.stripeSubscriptionId === data.stripeSubscriptionId
+    ) {
+      return;
+    }
+    await this.upsertByShopId(shopId, data, tx);
   }
 
   async upsertByShopId(

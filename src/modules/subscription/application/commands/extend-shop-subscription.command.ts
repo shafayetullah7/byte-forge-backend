@@ -4,11 +4,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
+import { StripeSubscriptionProvider } from '../../infrastructure/providers/stripe-subscription.provider';
+import { assertLocalGrantAllowed } from '../utils/assert-local-grant-allowed';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { SubscriptionBillingProviderEnum } from '@/_db/drizzle/enum/subscription-billing-provider.enum';
 import { SubscriptionInvoiceStatusEnum } from '@/_db/drizzle/enum/subscription-invoice-status.enum';
 import { shopTable } from '@/_db/drizzle/schema';
-import type { TShopSubscription } from '@/_db/drizzle/schema/subscription/shop-subscriptions.schema';
 import {
   computeStatus,
   extendPeriod,
@@ -31,6 +32,7 @@ export class ExtendShopSubscriptionCommand {
     private readonly db: DrizzleService,
     private readonly shopSubscriptionRepository: ShopSubscriptionRepository,
     private readonly subscriptionInvoiceRepository: SubscriptionInvoiceRepository,
+    private readonly stripeSubscriptionProvider: StripeSubscriptionProvider,
   ) {}
 
   async execute(
@@ -39,10 +41,14 @@ export class ExtendShopSubscriptionCommand {
   ): Promise<AdminShopSubscriptionResponse> {
     await this.assertShopExists(shopId);
 
-    const durationValue = dto.days ?? dto.months!;
-    const durationUnit = dto.days
-      ? SubscriptionDurationUnit.DAY
-      : SubscriptionDurationUnit.MONTH;
+    if ((dto.days !== undefined) === (dto.months !== undefined)) {
+      throw new BadRequestException('Provide exactly one of days or months');
+    }
+    const durationValue = dto.days ?? dto.months ?? 0;
+    const durationUnit =
+      dto.days !== undefined
+        ? SubscriptionDurationUnit.DAY
+        : SubscriptionDurationUnit.MONTH;
 
     try {
       return await this.db.transaction(async (tx) => {
@@ -50,6 +56,13 @@ export class ExtendShopSubscriptionCommand {
 
         const existing = await this.shopSubscriptionRepository.findByShopId(
           shopId,
+          tx,
+        );
+        await assertLocalGrantAllowed(
+          shopId,
+          existing,
+          this.subscriptionInvoiceRepository,
+          this.stripeSubscriptionProvider,
           tx,
         );
         const now = new Date();
@@ -67,8 +80,6 @@ export class ExtendShopSubscriptionCommand {
           now,
         );
         const status = computeStatus(newPeriodEnd, now);
-        const billingProvider =
-          resolveBillingProviderAfterAdminExtend(existing);
 
         const subscription =
           await this.shopSubscriptionRepository.upsertByShopId(
@@ -76,11 +87,11 @@ export class ExtendShopSubscriptionCommand {
             {
               status,
               currentPeriodEnd: newPeriodEnd,
-              billingProvider,
+              billingProvider: SubscriptionBillingProviderEnum.ADMIN,
               planId: existing?.planId ?? null,
               stripeCustomerId: existing?.stripeCustomerId ?? null,
               stripeSubscriptionId: existing?.stripeSubscriptionId ?? null,
-              cancelAtPeriodEnd: existing?.cancelAtPeriodEnd ?? false,
+              cancelAtPeriodEnd: false,
             },
             tx,
           );
@@ -138,13 +149,4 @@ export class ExtendShopSubscriptionCommand {
       throw new NotFoundException('Shop not found');
     }
   }
-}
-
-function resolveBillingProviderAfterAdminExtend(
-  existing: TShopSubscription | null,
-): (typeof SubscriptionBillingProviderEnum)[keyof typeof SubscriptionBillingProviderEnum] {
-  if (existing?.stripeSubscriptionId) {
-    return SubscriptionBillingProviderEnum.STRIPE;
-  }
-  return SubscriptionBillingProviderEnum.ADMIN;
 }

@@ -30,7 +30,7 @@ export class CustomerSubscriptionDeletedHandler {
       ? stripeUnixToDate(subscription.ended_at)
       : base.currentPeriodEnd;
 
-    await this.shopSubscriptionRepository.upsertByShopId(
+    await this.shopSubscriptionRepository.applyStripeState(
       shopId,
       {
         ...base,

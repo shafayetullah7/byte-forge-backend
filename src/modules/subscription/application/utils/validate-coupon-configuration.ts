@@ -15,9 +15,7 @@ type CouponConfiguration = {
   validUntil: Date | null;
 };
 
-export function validateCouponConfiguration(
-  coupon: CouponConfiguration,
-): void {
+export function validateCouponConfiguration(coupon: CouponConfiguration): void {
   if (!coupon.code.trim() || coupon.code.length > 64) {
     throw new BadRequestException('Invalid coupon code');
   }

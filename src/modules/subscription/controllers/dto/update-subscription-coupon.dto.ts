@@ -10,7 +10,12 @@ const durationUnitSchema = z.enum([
 const updateSubscriptionCouponSchema = z
   .object({
     code: z.string().trim().min(1).max(64).optional(),
-    durationValue: z.coerce.number().int().positive().max(2147483647).optional(),
+    durationValue: z.coerce
+      .number()
+      .int()
+      .positive()
+      .max(2147483647)
+      .optional(),
     durationUnit: durationUnitSchema.optional(),
     maxRedemptions: z.coerce
       .number()

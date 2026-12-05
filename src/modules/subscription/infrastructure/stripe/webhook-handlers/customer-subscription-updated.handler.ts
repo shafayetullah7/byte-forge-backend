@@ -20,7 +20,7 @@ export class CustomerSubscriptionUpdatedHandler {
     const subscription = event.data.object as Stripe.Subscription;
     const planId = this.contextService.resolvePlanIdFromEvent(event);
 
-    await this.shopSubscriptionRepository.upsertByShopId(
+    await this.shopSubscriptionRepository.applyStripeState(
       shopId,
       mapStripeSubscriptionToUpsert(subscription, planId),
       tx,

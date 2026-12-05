@@ -232,3 +232,14 @@ v1 seller checkout uses **Stripe** and **coupons** only. Wallet gateways are def
 
 Direct wallet APIs can implement the same `IWalletSubscriptionProvider` interface. Keep gateway-specific code in `infrastructure/providers/` or `libs/gateways/` — business rules stay in subscription commands.
 
+
+### Local entitlement grants
+
+Manual extensions and coupon redemptions run under the shop lock. A pending
+Stripe checkout must be expired, and any linked Stripe subscription must be
+terminal (canceled or incomplete_expired), before local grants are permitted.
+Local grants retain the historical Stripe subscription and customer IDs for
+billing history and delayed-event protection, but use ADMIN or COUPON as the
+current entitlement provider. Delayed events for that historical subscription
+cannot replace the local grant. Non-terminal Stripe agreements must be resolved
+through Stripe before manual grants are made.

@@ -4,6 +4,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { StripeSubscriptionProvider } from '../../infrastructure/providers/stripe-subscription.provider';
+import { assertLocalGrantAllowed } from '../utils/assert-local-grant-allowed';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { SubscriptionBillingProviderEnum } from '@/_db/drizzle/enum/subscription-billing-provider.enum';
 import { SubscriptionInvoiceStatusEnum } from '@/_db/drizzle/enum/subscription-invoice-status.enum';
@@ -40,6 +42,7 @@ export class RedeemSubscriptionCouponCommand {
     private readonly shopSubscriptionRepository: ShopSubscriptionRepository,
     private readonly subscriptionCouponRepository: SubscriptionCouponRepository,
     private readonly subscriptionInvoiceRepository: SubscriptionInvoiceRepository,
+    private readonly stripeSubscriptionProvider: StripeSubscriptionProvider,
     private readonly subscriptionPlanRepository: SubscriptionPlanRepository,
   ) {}
 
@@ -69,6 +72,13 @@ export class RedeemSubscriptionCouponCommand {
           now,
         );
         assertCouponDefinitionValid(coupon, now);
+        await assertLocalGrantAllowed(
+          shopId,
+          existingSubscription,
+          this.subscriptionInvoiceRepository,
+          this.stripeSubscriptionProvider,
+          tx,
+        );
 
         const existingRedemption =
           await this.subscriptionCouponRepository.findRedemptionByShopAndCoupon(
@@ -113,14 +123,12 @@ export class RedeemSubscriptionCouponCommand {
             {
               status,
               currentPeriodEnd: newPeriodEnd,
-              billingProvider:
-                resolveBillingProviderAfterCouponRedeem(existingSubscription),
+              billingProvider: SubscriptionBillingProviderEnum.COUPON,
               planId: existingSubscription?.planId ?? null,
               stripeCustomerId: existingSubscription?.stripeCustomerId ?? null,
               stripeSubscriptionId:
                 existingSubscription?.stripeSubscriptionId ?? null,
-              cancelAtPeriodEnd:
-                existingSubscription?.cancelAtPeriodEnd ?? false,
+              cancelAtPeriodEnd: false,
             },
             tx,
           );
@@ -200,13 +208,4 @@ function toSubscriptionDurationUnit(
   throw new SubscriptionDomainError(
     `Unsupported duration unit: ${String(unit)}`,
   );
-}
-
-function resolveBillingProviderAfterCouponRedeem(
-  existing: Awaited<ReturnType<ShopSubscriptionRepository['findByShopId']>>,
-): (typeof SubscriptionBillingProviderEnum)[keyof typeof SubscriptionBillingProviderEnum] {
-  if (existing?.stripeSubscriptionId) {
-    return SubscriptionBillingProviderEnum.STRIPE;
-  }
-  return SubscriptionBillingProviderEnum.COUPON;
 }

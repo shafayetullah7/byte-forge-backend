@@ -41,7 +41,7 @@ export class InvoicePaidHandler {
         ? subscription.metadata.planId
         : null);
 
-    await this.shopSubscriptionRepository.upsertByShopId(
+    await this.shopSubscriptionRepository.applyStripeState(
       shopId,
       mapStripeSubscriptionToUpsert(subscription, planId),
       tx,
