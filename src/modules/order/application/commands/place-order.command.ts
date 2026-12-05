@@ -40,6 +40,7 @@ import {
   mapCheckoutItem,
   selectCheckoutItems,
 } from '../utils/checkout-items';
+import { OrderPaymentService } from '@/modules/payment/application/order-payment.service';
 import { OrderRepository } from '../../repositories/order.repository';
 import type {
   PlaceOrderItem,
@@ -65,6 +66,7 @@ export class PlaceOrderCommand {
     private readonly eventEmitter: EventEmitter2,
     private readonly checkSellerSubscription: CheckSellerSubscriptionQuery,
     private readonly i18n: I18nService,
+    private readonly orderPaymentService: OrderPaymentService,
   ) {}
 
   async execute(params: PlaceOrderParams): Promise<PlaceOrderResult> {
@@ -258,6 +260,13 @@ export class PlaceOrderCommand {
             notes: params.notes ?? null,
           },
           { tx },
+        );
+
+        await this.orderPaymentService.createPending(
+          order.id,
+          formatMoney(total),
+          catalogMethod.key,
+          tx,
         );
 
         orderNumbers.push(order.orderNumber);

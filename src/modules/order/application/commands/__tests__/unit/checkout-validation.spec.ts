@@ -45,6 +45,7 @@ describe('PlaceOrderCommand checkout validation', () => {
       {} as never,
       {} as never,
       {} as never,
+      { createPending: jest.fn() } as never,
     );
     const params = {
       cartId: 'cart',

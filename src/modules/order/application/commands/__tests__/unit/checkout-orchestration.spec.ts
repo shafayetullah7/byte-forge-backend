@@ -110,6 +110,7 @@ describe('checkout orchestration regression', () => {
         ),
       } as never,
       {} as never,
+      { createPending: jest.fn() } as never,
     );
     const preview = new CalculatePriceBreakdownQuery(
       integration as never,

@@ -10,6 +10,7 @@ import type { TAuthorizedShop } from '@/libs/types';
 import { CatalogQueryService } from '@/modules/catalog/application/queries';
 import { InventoryCommandService } from '@/modules/inventory/application/commands/inventory.command';
 import { assertOrderNotStale } from '../assert-order-not-stale.util';
+import { OrderPaymentService } from '@/modules/payment/application/order-payment.service';
 import { OrderRepository } from '../../repositories/order.repository';
 import type { CancelSellerOrderParams } from './command.params';
 import {
@@ -26,6 +27,7 @@ export class CancelSellerOrderCommand {
     private readonly inventoryCommandService: InventoryCommandService,
     private readonly eventEmitter: EventEmitter2,
     private readonly catalogQueryService: CatalogQueryService,
+    private readonly orderPaymentService: OrderPaymentService,
   ) {}
 
   async execute(
@@ -65,6 +67,7 @@ export class CancelSellerOrderCommand {
       }
 
       const previousStatus = order.status;
+      const previousPaymentStatus = order.paymentStatus;
 
       try {
         order.cancelBySeller(params.reason);
@@ -74,6 +77,13 @@ export class CancelSellerOrderCommand {
 
       const orderItems = await this.orderRepository.getOrderItemsByOrderId(
         orderId,
+        tx,
+      );
+
+      order.paymentStatus = await this.orderPaymentService.synchronize(
+        order,
+        previousPaymentStatus,
+        'cancel',
         tx,
       );
 

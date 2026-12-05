@@ -19,6 +19,7 @@ import {
   PublicPaymentMethodsController,
 } from './controllers';
 import { PaymentMethodRepository } from './repositories/payment-method.repository';
+import { OrderPaymentService } from './application/order-payment.service';
 import { PaymentRepository } from './repositories/payment.repository';
 
 @Module({
@@ -27,6 +28,7 @@ import { PaymentRepository } from './repositories/payment.repository';
   providers: [
     PaymentMethodRepository,
     PaymentRepository,
+    OrderPaymentService,
     PaymentMethodLogoService,
     ListPaymentMethodsQuery,
     GetPaymentMethodQuery,
@@ -38,6 +40,7 @@ import { PaymentRepository } from './repositories/payment.repository';
     DeactivatePaymentMethodCommand,
   ],
   exports: [
+    OrderPaymentService,
     ListPaymentMethodsQuery,
     GetPaymentMethodQuery,
     ListActivePaymentMethodsQuery,

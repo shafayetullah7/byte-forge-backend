@@ -40,6 +40,7 @@ describe('PlaceOrderCommand shop subscription gate', () => {
       {} as never,
       checkSellerSubscription as unknown as CheckSellerSubscriptionQuery,
       i18n as never,
+      { createPending: jest.fn() } as never,
     );
 
     const testCommand = command as unknown as {

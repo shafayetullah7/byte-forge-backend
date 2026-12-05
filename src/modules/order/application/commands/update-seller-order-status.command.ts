@@ -15,6 +15,7 @@ import type { TAuthorizedShop } from '@/libs/types';
 import { CatalogQueryService } from '@/modules/catalog/application/queries';
 import { CheckSellerSubscriptionQuery } from '@/modules/subscription/application/queries/check-seller-subscription.query';
 import { OrderStatus } from '../../domain/order-status';
+import { OrderPaymentService } from '@/modules/payment/application/order-payment.service';
 import { OrderRepository } from '../../repositories/order.repository';
 import { assertOrderNotStale } from '../assert-order-not-stale.util';
 import type { UpdateSellerOrderStatusParams } from './command.params';
@@ -34,6 +35,7 @@ export class UpdateSellerOrderStatusCommand {
     private readonly catalogQueryService: CatalogQueryService,
     private readonly checkSellerSubscription: CheckSellerSubscriptionQuery,
     private readonly i18n: I18nService,
+    private readonly orderPaymentService: OrderPaymentService,
   ) {}
 
   async execute(
@@ -64,6 +66,7 @@ export class UpdateSellerOrderStatusCommand {
       assertOrderNotStale(order.updatedAt, params.expectedUpdatedAt);
 
       const previousStatus = order.status;
+      const previousPaymentStatus = order.paymentStatus;
       const shipment =
         params.status === OrderStatus.DELIVERED
           ? await this.orderRepository.getShipmentByOrderId(orderId, tx)
@@ -82,6 +85,15 @@ export class UpdateSellerOrderStatusCommand {
         order.updateStatusBySeller(params.status);
       } catch (error) {
         rethrowOrderDomainError(error);
+      }
+
+      if (params.status === OrderStatus.COMPLETED) {
+        order.paymentStatus = await this.orderPaymentService.synchronize(
+          order,
+          previousPaymentStatus,
+          'complete',
+          tx,
+        );
       }
 
       await this.orderRepository.save(order, { tx });

@@ -12,6 +12,7 @@ import {
 } from '@/libs/modules/events/events';
 import { InventoryCommandService } from '@/modules/inventory/application/commands/inventory.command';
 import { OrderDomainError } from '../../domain/order.errors';
+import { OrderPaymentService } from '@/modules/payment/application/order-payment.service';
 import { OrderRepository } from '../../repositories/order.repository';
 
 @Injectable()
@@ -21,6 +22,7 @@ export class CancelBuyerOrderCommand {
     private readonly orderRepository: OrderRepository,
     private readonly inventoryCommandService: InventoryCommandService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly orderPaymentService: OrderPaymentService,
   ) {}
 
   async execute(userId: string, orderId: string, reason?: string) {
@@ -40,6 +42,7 @@ export class CancelBuyerOrderCommand {
       }
 
       const previousStatus = order.status;
+      const previousPaymentStatus = order.paymentStatus;
 
       try {
         order.cancelByBuyer(reason);
@@ -52,6 +55,13 @@ export class CancelBuyerOrderCommand {
 
       const orderItems = await this.orderRepository.getOrderItemsByOrderId(
         orderId,
+        tx,
+      );
+
+      order.paymentStatus = await this.orderPaymentService.synchronize(
+        order,
+        previousPaymentStatus,
+        'cancel',
         tx,
       );
 
