@@ -1,4 +1,4 @@
-import { GoogleGenerativeAI, type ResponseSchema } from '@google/generative-ai';
+import { GoogleGenAI, type Schema } from '@google/genai';
 import { AiDisabledError, AiGenerationError } from './ai.errors';
 
 const DEFAULT_TIMEOUT_MS = 120_000;
@@ -47,13 +47,14 @@ export type GeminiGenerateJsonParams = {
   systemInstruction: string;
   userText: string;
   imageUrl?: string;
-  responseSchema: ResponseSchema;
+  responseSchema: Schema;
 };
 
 export class GeminiClient {
   private readonly timeoutMs: number;
   private readonly maxImageBytes: number;
   private readonly maxOutputTokens: number;
+  private readonly sdkFetch?: typeof fetch;
 
   constructor(
     private readonly apiKey: string,
@@ -62,19 +63,25 @@ export class GeminiClient {
       timeoutMs?: number;
       maxImageBytes?: number;
       maxOutputTokens?: number;
+      sdkFetch?: typeof fetch;
     },
   ) {
     this.timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.maxImageBytes = options?.maxImageBytes ?? 5 * 1024 * 1024;
     this.maxOutputTokens =
       options?.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS;
+    this.sdkFetch = options?.sdkFetch;
   }
 
   async generateJson<T>(params: GeminiGenerateJsonParams): Promise<T> {
-    const genAI = new GoogleGenerativeAI(this.apiKey);
-    const model = genAI.getGenerativeModel({
-      model: this.modelName,
-      systemInstruction: params.systemInstruction,
+    const genAI = new GoogleGenAI({
+      apiKey: this.apiKey,
+      vertexai: false,
+      httpOptions: {
+        apiVersion: 'v1beta',
+        retryOptions: { attempts: 1 },
+        ...(this.sdkFetch ? { fetch: this.sdkFetch } : {}),
+      },
     });
 
     const userParts: Array<
@@ -87,19 +94,31 @@ export class GeminiClient {
     }
 
     try {
-      const result = await model.generateContent(
-        {
-          contents: [{ role: 'user', parts: userParts }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            responseSchema: params.responseSchema,
-            maxOutputTokens: this.maxOutputTokens,
-          },
+      const result = await genAI.models.generateContent({
+        model: this.modelName,
+        contents: [{ role: 'user', parts: userParts }],
+        config: {
+          systemInstruction: params.systemInstruction,
+          responseMimeType: 'application/json',
+          responseSchema: params.responseSchema,
+          maxOutputTokens: this.maxOutputTokens,
+          abortSignal: AbortSignal.timeout(this.timeoutMs),
+          automaticContinuation: false,
         },
-        { signal: AbortSignal.timeout(this.timeoutMs) },
-      );
+      });
 
-      const text = result.response.text();
+      // The legacy text() helper rejected blocked prompts and candidates.
+      // Keep their existing REQUEST_FAILED classification, rather than
+      // silently treating a safety-blocked result as an empty response.
+      const finishReason = result.candidates?.[0]?.finishReason;
+      if (
+        (!result.candidates?.length && result.promptFeedback?.blockReason) ||
+        (finishReason &&
+          ['SAFETY', 'RECITATION', 'LANGUAGE'].includes(finishReason))
+      ) {
+        throw new Error('Gemini blocked the generation');
+      }
+      const text = result.text;
 
       if (!text?.trim()) {
         throw new AiGenerationError(

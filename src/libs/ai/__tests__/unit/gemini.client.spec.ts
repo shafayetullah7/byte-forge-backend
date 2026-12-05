@@ -1,4 +1,4 @@
-import { SchemaType } from '@google/generative-ai';
+import { Type } from '@google/genai';
 import { AiDisabledError, AiGenerationError } from '../../ai.errors';
 import { GeminiClient, createGeminiClient } from '../../gemini.client';
 
@@ -45,7 +45,7 @@ describe('GeminiClient image fetch', () => {
         systemInstruction: 'test',
         userText: 'test',
         imageUrl: 'https://cdn.example/missing.jpg',
-        responseSchema: { type: SchemaType.OBJECT, properties: {} },
+        responseSchema: { type: Type.OBJECT, properties: {} },
       }),
     ).rejects.toMatchObject({
       code: 'IMAGE_FETCH_FAILED',
@@ -69,8 +69,99 @@ describe('GeminiClient image fetch', () => {
         systemInstruction: 'test',
         userText: 'test',
         imageUrl: 'https://cdn.example/large.jpg',
-        responseSchema: { type: SchemaType.OBJECT, properties: {} },
+        responseSchema: { type: Type.OBJECT, properties: {} },
       }),
     ).rejects.toBeInstanceOf(AiGenerationError);
+  });
+});
+
+describe('Gemini SDK HTTP contract (offline)', () => {
+  const params = {
+    systemInstruction: 'Respond in English and Bengali',
+    userText: 'Draft a plant description',
+    responseSchema: {
+      type: Type.OBJECT,
+      properties: {
+        en: { type: Type.STRING },
+        bn: { type: Type.STRING },
+      },
+      required: ['en', 'bn'],
+    },
+  };
+
+  function response(text: string): Response {
+    return Response.json({
+      candidates: [
+        { content: { role: 'model', parts: [{ text }] }, finishReason: 'STOP' },
+      ],
+    });
+  }
+
+  function setup(reply: () => Promise<Response>) {
+    const sdkFetch = jest.fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>().mockImplementation(reply);
+    const client = new GeminiClient('offline-key', 'gemini-3.6-flash', {
+      maxOutputTokens: 4096,
+      timeoutMs: 1000,
+      sdkFetch,
+    });
+    return { client, sdkFetch };
+  }
+
+  it('sends the configured model, bilingual schema, prompt and token cap', async () => {
+    const { client, sdkFetch } = setup(() =>
+      Promise.resolve(response('{"en":"Plant","bn":"গাছ"}')),
+    );
+    await expect(client.generateJson(params)).resolves.toEqual({
+      en: 'Plant',
+      bn: 'গাছ',
+    });
+    expect(sdkFetch).toHaveBeenCalledTimes(1);
+    const [input, init] = sdkFetch.mock.calls[0];
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    expect(url).toContain('/v1beta/models/gemini-3.6-flash:generateContent');
+    const raw = init?.body ?? (input instanceof Request ? await input.text() : undefined);
+    expect(typeof raw).toBe('string');
+    if (typeof raw !== 'string') throw new Error('Expected a JSON request');
+    const body: unknown = JSON.parse(raw);
+    expect(body).toMatchObject({
+      contents: [{ role: 'user', parts: [{ text: params.userText }] }],
+      systemInstruction: { parts: [{ text: params.systemInstruction }] },
+      generationConfig: {
+        responseMimeType: 'application/json',
+        maxOutputTokens: 4096,
+        responseSchema: params.responseSchema,
+      },
+    });
+  });
+
+  it.each([
+    [429, 'RESOURCE_EXHAUSTED', 'RATE_LIMITED'],
+    [503, 'UNAVAILABLE', 'MODEL_OVERLOADED'],
+    [400, 'INVALID_ARGUMENT', 'REQUEST_FAILED'],
+  ])('maps HTTP %i without extra SDK retries', async (status, apiStatus, code) => {
+    const { client, sdkFetch } = setup(() =>
+      Promise.resolve(
+        Response.json({ error: { code: status, status: apiStatus, message: apiStatus } }, { status }),
+      ),
+    );
+    await expect(client.generateJson(params)).rejects.toMatchObject({ code });
+    expect(sdkFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['', 'EMPTY_RESPONSE'],
+    ['not json', 'INVALID_JSON'],
+  ])('maps malformed or empty response text', async (text, code) => {
+    const { client } = setup(() => Promise.resolve(response(text)));
+    await expect(client.generateJson(params)).rejects.toMatchObject({ code });
+  });
+
+  it('maps blocked prompts without leaking response contents', async () => {
+    const { client } = setup(() =>
+      Promise.resolve(Response.json({ promptFeedback: { blockReason: 'SAFETY' } })),
+    );
+    await expect(client.generateJson(params)).rejects.toMatchObject({
+      code: 'REQUEST_FAILED',
+    });
   });
 });

@@ -1,0 +1,75 @@
+name: Gemini SDK migration candidate
+
+on:
+  push:
+    branches: [refactor/backend-gemini]
+
+permissions:
+  contents: read
+
+jobs:
+  gemini-candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm install --global --allow-scripts=pnpm pnpm@12.27.0
+      - name: Generate latest stable SDK dependency candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(npm view @google/genai@latest version)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          echo "@google/genai@$version"
+          npm view "@google/genai@$version" peerDependencies engines --json
+          pnpm remove @google/generative-ai --lockfile-only --no-frozen-lockfile
+          pnpm add -E "@google/genai@$version" --lockfile-only --no-frozen-lockfile
+          echo 'BEGIN_GEMINI_CANDIDATE_PATCH'
+          git diff --no-ext-diff -- package.json pnpm-lock.yaml pnpm-workspace.yaml
+          echo 'END_GEMINI_CANDIDATE_PATCH'
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: gemini-candidate
+          path: |
+            package.json
+            pnpm-lock.yaml
+            pnpm-workspace.yaml
+          retention-days: 7
+      - run: pnpm install --frozen-lockfile
+        id: install
+      - name: Require compatible peers
+        if: '!cancelled() && steps.install.outcome == ''success'''
+        run: pnpm peers check
+      - name: Require no legacy SDK references
+        if: '!cancelled() && steps.install.outcome == ''success'''
+        run: '! git grep -n "@google/generative-ai" -- src tests'
+      - name: Check both compilers
+        if: '!cancelled() && steps.install.outcome == ''success'''
+        run: |
+          pnpm typecheck
+          pnpm exec tsc6 --noEmit
+      - name: Format changed Gemini source and report exact patch
+        if: '!cancelled() && steps.install.outcome == ''success'''
+        run: |
+          pnpm exec prettier --write src/libs/ai/gemini.client.ts src/libs/ai/__tests__/unit/gemini.client.spec.ts src/modules/catalog/application/plant-ai/plant-ai-draft.gemini-schema.ts
+          echo BEGIN_GEMINI_FORMAT_PATCH
+          git diff --no-ext-diff -- src
+          echo END_GEMINI_FORMAT_PATCH
+      - name: Lint
+        if: '!cancelled() && steps.install.outcome == ''success'''
+        run: pnpm lint
+      - name: Unit and HTTP tests
+        if: '!cancelled() && steps.install.outcome == ''success'''
+        run: |
+          pnpm test --runInBand
+          pnpm test:e2e --runInBand
+      - name: Build and verify offline integrations
+        if: '!cancelled() && steps.install.outcome == ''success'''
+        run: |
+          pnpm build
+          node scripts/verify-integrations-runtime.mjs capture "$RUNNER_TEMP/integrations-fixture.json"

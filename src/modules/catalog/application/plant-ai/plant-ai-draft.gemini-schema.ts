@@ -1,55 +1,55 @@
-import { SchemaType, type ResponseSchema } from '@google/generative-ai';
+import { Type, type Schema } from '@google/genai';
 
-const localeBlockSchema: ResponseSchema = {
-  type: SchemaType.OBJECT,
+const localeBlockSchema: Schema = {
+  type: Type.OBJECT,
   required: ['name'],
   properties: {
-    name: { type: SchemaType.STRING },
-    shortDescription: { type: SchemaType.STRING },
-    description: { type: SchemaType.STRING },
+    name: { type: Type.STRING },
+    shortDescription: { type: Type.STRING },
+    description: { type: Type.STRING },
   },
 };
 
-const plantDetailsLocaleSchema: ResponseSchema = {
-  type: SchemaType.OBJECT,
+const plantDetailsLocaleSchema: Schema = {
+  type: Type.OBJECT,
   properties: {
-    commonNames: { type: SchemaType.STRING },
-    origin: { type: SchemaType.STRING },
-    soilType: { type: SchemaType.STRING },
-    toxicityInfo: { type: SchemaType.STRING },
+    commonNames: { type: Type.STRING },
+    origin: { type: Type.STRING },
+    soilType: { type: Type.STRING },
+    toxicityInfo: { type: Type.STRING },
   },
 };
 
-const defaultVariantTitleLocaleSchema: ResponseSchema = {
-  type: SchemaType.OBJECT,
+const defaultVariantTitleLocaleSchema: Schema = {
+  type: Type.OBJECT,
   required: ['title'],
   properties: {
-    title: { type: SchemaType.STRING },
+    title: { type: Type.STRING },
   },
 };
 
-const careGuideLocaleSchema: ResponseSchema = {
-  type: SchemaType.OBJECT,
+const careGuideLocaleSchema: Schema = {
+  type: Type.OBJECT,
   properties: {
-    lightInstructions: { type: SchemaType.STRING },
-    wateringInstructions: { type: SchemaType.STRING },
-    humidityInstructions: { type: SchemaType.STRING },
-    fertilizerSchedule: { type: SchemaType.STRING },
-    repottingFrequency: { type: SchemaType.STRING },
-    pruningNotes: { type: SchemaType.STRING },
-    commonProblems: { type: SchemaType.STRING },
-    seasonalCare: { type: SchemaType.STRING },
+    lightInstructions: { type: Type.STRING },
+    wateringInstructions: { type: Type.STRING },
+    humidityInstructions: { type: Type.STRING },
+    fertilizerSchedule: { type: Type.STRING },
+    repottingFrequency: { type: Type.STRING },
+    pruningNotes: { type: Type.STRING },
+    commonProblems: { type: Type.STRING },
+    seasonalCare: { type: Type.STRING },
   },
 };
 
 /** Gemini `responseSchema` for structured plant draft JSON. */
-export function buildPlantAiDraftGeminiResponseSchema(): ResponseSchema {
+export function buildPlantAiDraftGeminiResponseSchema(): Schema {
   return {
-    type: SchemaType.OBJECT,
+    type: Type.OBJECT,
     required: ['translations', 'plantDetails', 'careGuide'],
     properties: {
       translations: {
-        type: SchemaType.OBJECT,
+        type: Type.OBJECT,
         required: ['en', 'bn'],
         properties: {
           en: localeBlockSchema,
@@ -57,7 +57,7 @@ export function buildPlantAiDraftGeminiResponseSchema(): ResponseSchema {
         },
       },
       plantDetails: {
-        type: SchemaType.OBJECT,
+        type: Type.OBJECT,
         required: [
           'categoryId',
           'tagIds',
@@ -68,42 +68,42 @@ export function buildPlantAiDraftGeminiResponseSchema(): ResponseSchema {
           'translations',
         ],
         properties: {
-          scientificName: { type: SchemaType.STRING },
-          categoryId: { type: SchemaType.STRING },
+          scientificName: { type: Type.STRING },
+          categoryId: { type: Type.STRING },
           tagIds: {
-            type: SchemaType.ARRAY,
-            items: { type: SchemaType.STRING },
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
           },
           lightRequirement: {
-            type: SchemaType.STRING,
+            type: Type.STRING,
             format: 'enum',
             enum: ['LOW', 'MEDIUM', 'BRIGHT_INDIRECT', 'DIRECT'],
           },
           wateringFrequency: {
-            type: SchemaType.STRING,
+            type: Type.STRING,
             format: 'enum',
             enum: ['DAILY', 'WEEKLY', 'BI_WEEKLY', 'MONTHLY'],
           },
           humidityLevel: {
-            type: SchemaType.STRING,
+            type: Type.STRING,
             format: 'enum',
             enum: ['LOW', 'MEDIUM', 'HIGH'],
           },
           careDifficulty: {
-            type: SchemaType.STRING,
+            type: Type.STRING,
             format: 'enum',
             enum: ['BEGINNER', 'INTERMEDIATE', 'EXPERT'],
           },
           growthRate: {
-            type: SchemaType.STRING,
+            type: Type.STRING,
             format: 'enum',
             enum: ['SLOW', 'MODERATE', 'FAST'],
           },
-          temperatureRange: { type: SchemaType.STRING },
-          matureHeight: { type: SchemaType.STRING },
-          matureSpread: { type: SchemaType.STRING },
+          temperatureRange: { type: Type.STRING },
+          matureHeight: { type: Type.STRING },
+          matureSpread: { type: Type.STRING },
           translations: {
-            type: SchemaType.OBJECT,
+            type: Type.OBJECT,
             required: ['en', 'bn'],
             properties: {
               en: plantDetailsLocaleSchema,
@@ -113,7 +113,7 @@ export function buildPlantAiDraftGeminiResponseSchema(): ResponseSchema {
         },
       },
       careGuide: {
-        type: SchemaType.OBJECT,
+        type: Type.OBJECT,
         required: ['en', 'bn'],
         properties: {
           en: careGuideLocaleSchema,
@@ -121,21 +121,21 @@ export function buildPlantAiDraftGeminiResponseSchema(): ResponseSchema {
         },
       },
       defaultVariant: {
-        type: SchemaType.OBJECT,
+        type: Type.OBJECT,
         required: ['growthStage', 'plantForm', 'translations'],
         properties: {
           growthStage: {
-            type: SchemaType.STRING,
+            type: Type.STRING,
             format: 'enum',
             enum: ['SEEDLING', 'JUVENILE', 'MATURE', 'CUTTING'],
           },
           plantForm: {
-            type: SchemaType.STRING,
+            type: Type.STRING,
             format: 'enum',
             enum: ['UPRIGHT', 'TRAILING', 'BUSHY', 'CLIMBING', 'ROSETTE'],
           },
           propagationType: {
-            type: SchemaType.STRING,
+            type: Type.STRING,
             format: 'enum',
             enum: [
               'CUTTING',
@@ -146,7 +146,7 @@ export function buildPlantAiDraftGeminiResponseSchema(): ResponseSchema {
             ],
           },
           containerType: {
-            type: SchemaType.STRING,
+            type: Type.STRING,
             format: 'enum',
             enum: [
               'NURSERY_POT',
@@ -157,7 +157,7 @@ export function buildPlantAiDraftGeminiResponseSchema(): ResponseSchema {
             ],
           },
           translations: {
-            type: SchemaType.OBJECT,
+            type: Type.OBJECT,
             required: ['en', 'bn'],
             properties: {
               en: defaultVariantTitleLocaleSchema,
