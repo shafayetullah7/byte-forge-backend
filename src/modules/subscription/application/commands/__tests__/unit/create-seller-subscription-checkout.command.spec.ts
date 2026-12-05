@@ -272,15 +272,9 @@ describe('CreateSellerSubscriptionCheckoutCommand', () => {
     expect(
       stripeSubscriptionProvider.createSubscriptionCheckoutSession,
     ).toHaveBeenCalledTimes(2);
-    expect(
-      stripeSubscriptionProvider.createSubscriptionCheckoutSession.mock.calls[
-        0
-      ],
-    ).toEqual(
-      stripeSubscriptionProvider.createSubscriptionCheckoutSession.mock.calls[
-        1
-      ],
-    );
+    const calls =
+      stripeSubscriptionProvider.createSubscriptionCheckoutSession.mock.calls;
+    expect(calls[0]).toEqual(calls[1]);
   });
 
   it('rejects multiple unresolved pending checkouts', async () => {

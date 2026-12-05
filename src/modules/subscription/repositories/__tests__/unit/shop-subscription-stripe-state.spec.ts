@@ -13,9 +13,7 @@ describe('ShopSubscriptionRepository Stripe state guards', () => {
 
   function setup(existing: unknown) {
     const repository = new ShopSubscriptionRepository({} as never);
-    jest
-      .spyOn(repository, 'findByShopId')
-      .mockResolvedValue(existing as never);
+    jest.spyOn(repository, 'findByShopId').mockResolvedValue(existing as never);
     const upsert = jest
       .spyOn(repository, 'upsertByShopId')
       .mockResolvedValue({} as never);

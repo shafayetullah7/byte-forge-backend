@@ -3,6 +3,7 @@ import { gt, inArray, type SQLWrapper } from 'drizzle-orm';
 import { SubscriptionBillingProviderEnum } from '@/_db/drizzle/enum/subscription-billing-provider.enum';
 import { shopSubscriptionsTable } from '@/_db/drizzle/schema/subscription/shop-subscriptions.schema';
 import type { TShopSubscription } from '@/_db/drizzle/schema/subscription/shop-subscriptions.schema';
+import type { DrizzleTx } from '@/libs/db/types';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import {
   computeStatus,
@@ -40,14 +41,18 @@ export class CheckSellerSubscriptionQuery {
   async execute(
     shopId: string,
     now: Date = new Date(),
+    tx?: DrizzleTx,
   ): Promise<SellerSubscriptionEntitlement> {
-    const row = await this.shopSubscriptionRepository.findByShopId(shopId);
+    const row = tx
+      ? await this.shopSubscriptionRepository.findByShopId(shopId, tx, true)
+      : await this.shopSubscriptionRepository.findByShopId(shopId);
     return this.toEntitlement(row, now);
   }
 
   async executeMany(
     shopIds: string[],
     now: Date = new Date(),
+    tx?: DrizzleTx,
   ): Promise<Map<string, SellerSubscriptionEntitlement>> {
     const uniqueShopIds = [...new Set(shopIds)];
     const result = new Map<string, SellerSubscriptionEntitlement>();
@@ -56,8 +61,13 @@ export class CheckSellerSubscriptionQuery {
       return result;
     }
 
-    const rows =
-      await this.shopSubscriptionRepository.findByShopIds(uniqueShopIds);
+    const rows = tx
+      ? await this.shopSubscriptionRepository.findByShopIds(
+          uniqueShopIds,
+          tx,
+          true,
+        )
+      : await this.shopSubscriptionRepository.findByShopIds(uniqueShopIds);
     const rowByShopId = new Map(rows.map((row) => [row.shopId, row]));
 
     for (const shopId of uniqueShopIds) {

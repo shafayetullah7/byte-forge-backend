@@ -34,6 +34,7 @@ import { ErrorCode } from '@/libs/modules/response/dto/error.schema';
 import { InventoryCommandService } from '@/modules/inventory/application/commands/inventory.command';
 import { PaymentQueryService } from '@/modules/payment/application/queries';
 import { CheckSellerSubscriptionQuery } from '@/modules/subscription/application/queries/check-seller-subscription.query';
+import type { DrizzleTx } from '@/libs/db/types';
 import { checkoutGroupId } from '../utils/checkout-group-id';
 import {
   groupCheckoutItemsByShop,
@@ -191,7 +192,7 @@ export class PlaceOrderCommand {
 
       const shopGroups = groupCheckoutItemsByShop(items);
 
-      await this.assertShopsAcceptOrders(shopGroups, lang);
+      await this.assertShopsAcceptOrders(shopGroups, lang, tx);
 
       const districtId = address.districtId;
       const shopIds = Array.from(shopGroups.keys());
@@ -388,15 +389,15 @@ export class PlaceOrderCommand {
   private async assertShopsAcceptOrders(
     shopGroups: Map<string, PlaceOrderItem[]>,
     lang: string,
+    tx: DrizzleTx,
   ): Promise<void> {
     const shopIds = Array.from(shopGroups.keys());
     const entitlements =
-      await this.checkSellerSubscription.executeMany(shopIds);
+      await this.checkSellerSubscription.executeMany(shopIds, new Date(), tx);
 
     const unavailableShopNames = shopIds
       .filter((shopId) => !entitlements.get(shopId)?.active)
-      .map((shopId) => shopGroups.get(shopId)?.[0]?.shopName)
-      .filter((name): name is string => Boolean(name));
+      .map((shopId) => shopGroups.get(shopId)?.[0]?.shopName || shopId);
 
     if (unavailableShopNames.length === 0) {
       return;

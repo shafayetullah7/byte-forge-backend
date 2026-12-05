@@ -14,9 +14,7 @@ describe('Stripe initial payment reconciliation', () => {
     cancel_at_period_end: false,
     metadata: { shopId, planId, checkoutAttemptId: 'attempt' },
     items: {
-      data: [
-        { current_period_start: now, current_period_end: now + 2678400 },
-      ],
+      data: [{ current_period_start: now, current_period_end: now + 2678400 }],
     },
   };
   const checkoutEvent = {

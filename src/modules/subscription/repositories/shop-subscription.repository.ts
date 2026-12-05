@@ -1,6 +1,6 @@
 import { SubscriptionBillingProviderEnum } from '@/_db/drizzle/enum/subscription-billing-provider.enum';
 import { Injectable, Logger } from '@nestjs/common';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { asc, eq, inArray, sql } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import {
   shopSubscriptionsTable,
@@ -41,14 +41,15 @@ export class ShopSubscriptionRepository {
   async findByShopId(
     shopId: string,
     tx?: DrizzleTx,
+    lock = false,
   ): Promise<TShopSubscription | null> {
     const executor = this.db.getExecutor(tx);
-    const [row] = await executor
+    const query = executor
       .select()
       .from(shopSubscriptionsTable)
       .where(eq(shopSubscriptionsTable.shopId, shopId))
-      .limit(1)
-      .execute();
+      .limit(1);
+    const [row] = await (lock ? query.for('share') : query).execute();
 
     return row ?? null;
   }
@@ -56,17 +57,19 @@ export class ShopSubscriptionRepository {
   async findByShopIds(
     shopIds: string[],
     tx?: DrizzleTx,
+    lock = false,
   ): Promise<TShopSubscription[]> {
     if (shopIds.length === 0) {
       return [];
     }
 
     const executor = this.db.getExecutor(tx);
-    return executor
+    const query = executor
       .select()
       .from(shopSubscriptionsTable)
       .where(inArray(shopSubscriptionsTable.shopId, shopIds))
-      .execute();
+      .orderBy(asc(shopSubscriptionsTable.shopId));
+    return (lock ? query.for('share') : query).execute();
   }
 
   async findByStripeSubscriptionId(

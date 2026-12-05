@@ -1,3 +1,5 @@
+import { CheckSellerSubscriptionQuery } from '@/modules/subscription/application/queries/check-seller-subscription.query';
+import { assertPlantPublishEntitlement } from '../utils/assert-plant-publish-entitlement';
 import { Injectable, HttpStatus } from '@nestjs/common';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { DrizzleTx } from '@/libs/db/types';
@@ -44,6 +46,7 @@ import {
 import { and, count, eq, like } from 'drizzle-orm';
 import { ShopQueryService } from '@/modules/shop/application/queries';
 import { PRE_VERIFICATION_DRAFT_CAP } from '../../catalog.constants';
+import { PlantPublishValidator } from '../plant-publish.validator';
 import { orderInsertedVariants } from './order-inserted-variants';
 
 @Injectable()
@@ -56,6 +59,8 @@ export class CreatePlantCommand {
     private readonly inventoryCommands: InventoryCommandService,
     private readonly shopQueryService: ShopQueryService,
     private readonly i18n: I18nService,
+    private readonly checkSellerSubscription: CheckSellerSubscriptionQuery,
+    private readonly plantPublishValidator: PlantPublishValidator,
   ) {}
 
   async execute(
@@ -68,6 +73,16 @@ export class CreatePlantCommand {
       ProductStatusEnum.DRAFT) as TProductStatus;
 
     return this.db.transaction(async (tx) => {
+      if (targetStatus === ProductStatusEnum.ACTIVE) {
+        await assertPlantPublishEntitlement(
+          this.checkSellerSubscription,
+          this.i18n,
+          shopId,
+          tx,
+          lang,
+        );
+      }
+
       // === 1. Validate media duplicates FIRST (fail fast) ===
       this.validateMediaDuplicates(dto, lang);
 
@@ -184,6 +199,15 @@ export class CreatePlantCommand {
           dto.plantDetails.tagIds,
           1,
           tx,
+        );
+      }
+
+      if (targetStatus === ProductStatusEnum.ACTIVE) {
+        await this.plantPublishValidator.assertPublishReady(
+          product.id,
+          dto.thumbnailId,
+          tx,
+          lang,
         );
       }
 

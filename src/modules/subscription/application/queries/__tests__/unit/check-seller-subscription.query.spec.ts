@@ -131,4 +131,31 @@ describe('CheckSellerSubscriptionQuery', () => {
     expect(filter).toBeDefined();
     expect(db.client.select).toHaveBeenCalled();
   });
+
+  it('uses the caller transaction and locks entitlement rows for mutations', async () => {
+    const tx = {} as never;
+    repository.findByShopId.mockResolvedValue(null);
+    repository.findByShopIds.mockResolvedValue([]);
+
+    await query.execute(shopId, now, tx);
+    await query.executeMany([shopId, shopId2], now, tx);
+
+    expect(repository.findByShopId).toHaveBeenCalledWith(shopId, tx, true);
+    expect(repository.findByShopIds).toHaveBeenCalledWith(
+      [shopId, shopId2],
+      tx,
+      true,
+    );
+  });
+
+  it('denies entitlement exactly at expiry', async () => {
+    repository.findByShopId.mockResolvedValue({
+      shopId,
+      status: SubscriptionStatusEnum.ACTIVE,
+      currentPeriodEnd: now,
+      billingProvider: SubscriptionBillingProviderEnum.COUPON,
+    } as Awaited<ReturnType<ShopSubscriptionRepository['findByShopId']>>);
+
+    expect((await query.execute(shopId, now)).active).toBe(false);
+  });
 });

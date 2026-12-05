@@ -1,3 +1,5 @@
+import { CheckSellerSubscriptionQuery } from '@/modules/subscription/application/queries/check-seller-subscription.query';
+import { assertPlantPublishEntitlement } from '../utils/assert-plant-publish-entitlement';
 import { Injectable, HttpStatus } from '@nestjs/common';
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
@@ -54,6 +56,7 @@ export class UpdatePlantCommand {
     private readonly inventoryCommands: InventoryCommandService,
     private readonly plantPublishValidator: PlantPublishValidator,
     private readonly i18n: I18nService,
+    private readonly checkSellerSubscription: CheckSellerSubscriptionQuery,
   ) {}
 
   async execute(
@@ -78,6 +81,20 @@ export class UpdatePlantCommand {
           statusCode: HttpStatus.NOT_FOUND,
           errorCode: ErrorCode.NOT_FOUND,
         });
+      }
+
+      const nextStatus = (dto.status ?? product.status) as TProductStatus;
+      if (
+        nextStatus === ProductStatusEnum.ACTIVE &&
+        product.status !== ProductStatusEnum.ACTIVE
+      ) {
+        await assertPlantPublishEntitlement(
+          this.checkSellerSubscription,
+          this.i18n,
+          shopId,
+          tx,
+          lang,
+        );
       }
 
       this.validateMediaDuplicates(dto, lang);
@@ -110,8 +127,6 @@ export class UpdatePlantCommand {
             })
           ).map((t) => t.tagId)
         : [];
-
-      const nextStatus = (dto.status ?? product.status) as TProductStatus;
 
       await tx
         .update(productsTable)

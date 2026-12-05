@@ -35,6 +35,7 @@ describe('CreatePlantCommand pre-verification draft cap', () => {
 
   let command: CreatePlantCommand;
   let shopQueryService: { getShopById: jest.Mock };
+  let entitlement: { execute: jest.Mock };
   let i18n: { t: jest.Mock };
   let tx: {
     select: jest.Mock;
@@ -46,6 +47,7 @@ describe('CreatePlantCommand pre-verification draft cap', () => {
         .fn()
         .mockResolvedValue({ id: shopId, isVerified: false }),
     };
+    entitlement = { execute: jest.fn().mockResolvedValue({ active: false }) };
     i18n = {
       t: jest.fn().mockReturnValue('Draft cap reached'),
     };
@@ -73,6 +75,8 @@ describe('CreatePlantCommand pre-verification draft cap', () => {
       {} as never,
       shopQueryService as never,
       i18n as never,
+      entitlement as never,
+      {} as never,
     );
   });
 
@@ -105,7 +109,7 @@ describe('CreatePlantCommand pre-verification draft cap', () => {
     expect(tx.select).not.toHaveBeenCalled();
   });
 
-  it('does not enforce the cap when creating an active plant', async () => {
+  it('blocks direct active creation without entitlement', async () => {
     await expect(
       command.execute(
         shopId,
@@ -113,10 +117,15 @@ describe('CreatePlantCommand pre-verification draft cap', () => {
         { ...minimalDto, status: ProductStatusEnum.ACTIVE } as never,
         lang,
       ),
-    ).rejects.not.toMatchObject({
-      errorCode: ErrorCode.QUOTA_EXCEEDED,
+    ).rejects.toMatchObject({
+      errorCode: ErrorCode.SUBSCRIPTION_REQUIRED,
     });
 
+    expect(entitlement.execute).toHaveBeenCalledWith(
+      shopId,
+      expect.any(Date),
+      tx,
+    );
     expect(shopQueryService.getShopById).not.toHaveBeenCalled();
     expect(tx.select).not.toHaveBeenCalled();
   });

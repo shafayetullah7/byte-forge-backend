@@ -1,3 +1,4 @@
+import { assertPlantPublishEntitlement } from '../utils/assert-plant-publish-entitlement';
 import { Injectable, HttpStatus } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
@@ -55,19 +56,13 @@ export class UpdatePlantStatusCommand {
       }
 
       if (targetStatus === ProductStatusEnum.ACTIVE) {
-        const entitlement = await this.checkSellerSubscription.execute(shop.id);
-        if (!entitlement.active) {
-          throw new CustomException({
-            message: this.i18n.t(
-              'message.error.subscriptionRequiredToPublish',
-              {
-                lang,
-              },
-            ),
-            statusCode: HttpStatus.FORBIDDEN,
-            errorCode: ErrorCode.SUBSCRIPTION_REQUIRED,
-          });
-        }
+        await assertPlantPublishEntitlement(
+          this.checkSellerSubscription,
+          this.i18n,
+          shop.id,
+          tx,
+          lang,
+        );
 
         await this.plantPublishValidator.assertPublishReady(
           plantId,

@@ -105,6 +105,11 @@ describe('UpdatePlantStatusCommand subscription gate', () => {
 
     await command.execute(userId, plantId, ProductStatusEnum.ACTIVE, lang);
 
+    expect(checkSellerSubscription.execute).toHaveBeenCalledWith(
+      shopId,
+      expect.any(Date),
+      tx,
+    );
     expect(plantPublishValidator.assertPublishReady).toHaveBeenCalled();
     expect(tx.update).toHaveBeenCalled();
     expect(getSellerPlantByIdQuery.executeForShop).toHaveBeenCalledWith(
