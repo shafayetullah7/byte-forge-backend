@@ -1,13 +1,11 @@
-FROM node:22-alpine AS base
+FROM node:26.14.0-alpine AS base
 
-# Prepare the pinned package manager once, in a cache readable by runtime users.
-ENV COREPACK_HOME=/opt/corepack
-RUN corepack enable && corepack prepare pnpm@10.24.0 --activate \
-    && chmod -R a+rX /opt/corepack
+# Install the pinned native pnpm release without Corepack.
+RUN npm install --global pnpm@12.27.0 && pnpm --version
 
 WORKDIR /app
 
-COPY package.json pnpm-lock.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 
 FROM base AS development
 

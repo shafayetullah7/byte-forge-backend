@@ -1,0 +1,14 @@
+# Single-package workspace configuration; migrated from package.json#pnpm.
+overrides:
+  drizzle-orm: 0.44.7
+
+# Explicitly retain the old blocked-script policy except for native build tools.
+# Unreviewed dependency build scripts remain blocked.
+allowBuilds:
+  '@apollo/protobufjs': false
+  '@nestjs/core': false
+  '@scarf/scarf': false
+  '@swc/core': true
+  bcrypt: true
+  esbuild: true
+  unrs-resolver: true

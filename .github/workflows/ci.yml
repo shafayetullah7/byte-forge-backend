@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [dev, refactor/backend-modernization]
+    branches: [dev, refactor/backend-modernization, refactor/backend-runtime]
   pull_request:
     branches: [main, dev]
   workflow_dispatch:
@@ -43,16 +43,16 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 10.24.0
-
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
-          cache: pnpm
+          node-version-file: .nvmrc
+
+      - name: Install pinned pnpm
+        run: |
+          npm install --global pnpm@12.27.0
+          test "$(node --version)" = "v26.14.0"
+          test "$(pnpm --version)" = "12.27.0"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -126,7 +126,7 @@ jobs:
           set -euo pipefail
           export NODE_ENV=development APP_UID="$(id -u)" APP_GID="$(id -g)"
           docker compose --env-file .env.development build app
-          docker compose --env-file .env.development run --rm --no-deps --entrypoint sh app -ec 'test "$(id -u)" != 0; pnpm --version; touch /app/.phase1-ownership-check'
+          docker compose --env-file .env.development run --rm --no-deps --entrypoint sh app -ec 'test "$(id -u)" != 0; test "$(node --version)" = "v26.14.0"; test "$(pnpm --version)" = "12.27.0"; touch /app/.phase1-ownership-check'
           test "$(stat -c %u .phase1-ownership-check)" = "$APP_UID"
           test "$(stat -c %g .phase1-ownership-check)" = "$APP_GID"
           rm .phase1-ownership-check
@@ -136,5 +136,47 @@ jobs:
           set -euo pipefail
           export NODE_ENV=production DOCKER_BUILD_TARGET=production
           docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production build app
-          docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production run --rm --no-deps --entrypoint sh app -ec 'test "$(id -u)" != 0; test -f dist/main.js; test ! -e .env.production; pnpm --version'
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production run --rm --no-deps --entrypoint sh app -ec 'test "$(id -u)" != 0; test -f dist/main.js; test ! -e .env.production; test "$(node --version)" = "v26.14.0"; test "$(pnpm --version)" = "12.27.0"'
           docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production config --format json | python3 -c 'import json,sys; db=json.load(sys.stdin)["services"]["db"]; assert not db.get("ports"), "Production database must not publish a host port"'
+
+  lockfile-migration:
+    name: Runtime lockfile compatibility
+    if: github.ref == 'refs/heads/refactor/backend-runtime'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install pinned pnpm
+        run: |
+          npm install --global pnpm@12.27.0
+          test "$(node --version)" = "v26.14.0"
+          test "$(pnpm --version)" = "12.27.0"
+      - name: Check existing lockfile
+        id: frozen
+        continue-on-error: true
+        run: pnpm install --lockfile-only --frozen-lockfile
+      - name: Generate candidate only if necessary
+        if: steps.frozen.outcome == 'failure'
+        run: |
+          pnpm install --lockfile-only --no-frozen-lockfile
+          git diff --stat
+          git diff -- pnpm-lock.yaml pnpm-workspace.yaml
+      - name: Upload candidate for review
+        if: steps.frozen.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: runtime-lockfile-candidate
+          path: |
+            pnpm-lock.yaml
+            pnpm-workspace.yaml
+          retention-days: 7
+      - name: Require committed compatible lockfile
+        if: steps.frozen.outcome == 'failure'
+        run: exit 1
