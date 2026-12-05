@@ -1,7 +1,11 @@
 import { ArgumentMetadata } from '@nestjs/common';
 import { ZodValidationException, ZodValidationPipe } from 'nestjs-zod';
 import { z } from 'zod';
-import { LoginLocalAdminDto } from '@/modules/auth/controllers/dto/login.local.admin.dto';
+import {
+  LoginLocalAdminDto,
+  loginLocalAdminSchema,
+} from '@/modules/auth/controllers/dto/login.local.admin.dto';
+import { createNativeSchemaPipe } from '../../native-schema.pipe';
 import { ListProductsQueryDto } from '@/modules/catalog/controllers/dto/list-products-query.dto';
 
 describe('HTTP DTO validation contract', () => {
@@ -56,9 +60,9 @@ describe('HTTP DTO validation contract', () => {
   });
 
   it('rejects values beyond pagination bounds', () => {
-    expect(() =>
-      void pipe.transform({ page: '0', limit: '101' }, queryMetadata),
-    ).toThrow(ZodValidationException);
+    expect(() => {
+      pipe.transform({ page: '0', limit: '101' }, queryMetadata);
+    }).toThrow(ZodValidationException);
   });
 
   it('does not validate parameters without a schema DTO', () => {
@@ -67,5 +71,38 @@ describe('HTTP DTO validation contract', () => {
       metatype: String,
     });
     expect(result).toBe('unchanged');
+  });
+});
+
+describe('Native Standard Schema validation pilot', () => {
+  const pipe = createNativeSchemaPipe();
+  const metadata: ArgumentMetadata = {
+    type: 'body',
+    schema: loginLocalAdminSchema,
+  };
+
+  it('preserves parsed login payload and strips unknown fields', async () => {
+    const result: unknown = await pipe.transform(
+      { email: 'admin@example.com', password: 'test', extra: true },
+      metadata,
+    );
+    expect(result).toEqual({ email: 'admin@example.com', password: 'test' });
+  });
+
+  it('preserves the actual Zod issue metadata used by the legacy filter', async () => {
+    try {
+      await pipe.transform({}, metadata);
+      throw new Error('Native validation must reject invalid login');
+    } catch (error) {
+      expect(error).toBeInstanceOf(ZodValidationException);
+      if (!(error instanceof ZodValidationException)) throw error;
+      const validation: unknown = error.getZodError();
+      expect(validation).toEqual({
+        issues: expect.arrayContaining([
+          expect.objectContaining({ path: ['email'], code: 'invalid_type' }),
+          expect.objectContaining({ path: ['password'], code: 'invalid_type' }),
+        ]),
+      });
+    }
   });
 });

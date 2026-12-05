@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [dev, refactor/backend-modernization, refactor/backend-runtime, refactor/backend-tooling, refactor/backend-nestjs]
+    branches: [dev, refactor/backend-modernization, refactor/backend-runtime, refactor/backend-tooling, refactor/backend-nestjs, refactor/backend-native-validation]
   pull_request:
     branches: [main, dev]
   workflow_dispatch:

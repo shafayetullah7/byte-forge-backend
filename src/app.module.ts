@@ -19,6 +19,7 @@ import { EmailModule } from './libs/modules/email/email.module';
 import { AppConfigModule } from './libs/modules/app-config/app-config.module';
 import { AllExceptionsFilter } from './libs/exception-filters/all.exception.filter';
 import { ZodValidationPipe } from 'nestjs-zod';
+import { createNativeSchemaPipe } from './libs/schemas/native-schema.pipe';
 import { MediaModule } from './modules/media/media.module';
 import { CloudinaryModule } from './libs/modules/cloudinary/cloudinary.module';
 import { LoggerModule } from './libs/modules/logger/logger.module';
@@ -126,6 +127,10 @@ import { SearchModule } from './modules/search/search.module';
     {
       provide: APP_PIPE,
       useClass: ZodValidationPipe,
+    },
+    {
+      provide: APP_PIPE,
+      useFactory: createNativeSchemaPipe,
     },
   ],
 })

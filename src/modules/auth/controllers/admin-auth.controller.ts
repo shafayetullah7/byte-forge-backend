@@ -32,7 +32,10 @@ import { AdminAuthService } from '../application/admin-auth.service';
 import { AdminSessionService } from '../application/admin-session.service';
 import { CompleteLocalAdminDto } from './dto/complete.local.admin.dto';
 import { CreateLocalAdminDto } from './dto/create.local.admin.dto';
-import { LoginLocalAdminDto } from './dto/login.local.admin.dto';
+import {
+  loginLocalAdminSchema,
+  type LoginLocalAdminInput,
+} from './dto/login.local.admin.dto';
 
 @ApiTags('🔐 Admin Auth')
 @Controller({ path: 'admin/auth', version: '1' })
@@ -103,7 +106,7 @@ export class AdminAuthController {
   @ApiUnauthorizedResponse()
   @Post('login')
   async login(
-    @Body() payload: LoginLocalAdminDto,
+    @Body({ schema: loginLocalAdminSchema }) payload: LoginLocalAdminInput,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {

@@ -56,7 +56,17 @@ const swagger = await request('/swagger-json');
 assert.equal(swagger.status, 200);
 const document = await swagger.json();
 assert.ok(document.openapi);
-assert.ok(document.paths?.['/api/v1/admin/auth/login']?.post);
+const login = document.paths?.['/api/v1/admin/auth/login']?.post;
+assert.ok(login);
+const loginSchema = login.requestBody?.content?.['application/json']?.schema;
+assert.ok(loginSchema, 'login must retain documented request body');
+const resolvedLoginSchema = loginSchema.$ref
+  ? document.components?.schemas?.[loginSchema.$ref.split('/').at(-1)]
+  : loginSchema;
+assert.ok(resolvedLoginSchema?.properties?.email, 'login email must remain documented');
+assert.ok(resolvedLoginSchema?.properties?.password, 'login password must remain documented');
+assert.ok(resolvedLoginSchema.required?.includes('email'));
+assert.ok(resolvedLoginSchema.required?.includes('password'));
 assert.ok(document.paths?.['/api/v1/user/auth/oidc-check']?.get);
 if (process.env.OPENAPI_SNAPSHOT_PATH) {
   writeFileSync(process.env.OPENAPI_SNAPSHOT_PATH, JSON.stringify(document, null, 2) + '\n');
