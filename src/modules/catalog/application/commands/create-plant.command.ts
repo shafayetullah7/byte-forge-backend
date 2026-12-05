@@ -44,6 +44,7 @@ import {
 import { and, count, eq, like } from 'drizzle-orm';
 import { ShopQueryService } from '@/modules/shop/application/queries';
 import { PRE_VERIFICATION_DRAFT_CAP } from '../../catalog.constants';
+import { orderInsertedVariants } from './order-inserted-variants';
 
 @Injectable()
 export class CreatePlantCommand {
@@ -327,7 +328,7 @@ export class CreatePlantCommand {
   }
 
   private validateMediaDuplicates(dto: CreatePlantDto, lang: string) {
-    const allMediaIds = this.extractMediaIds(dto);
+    const allMediaIds = this.collectAllMediaIds(dto);
 
     const uniqueMediaIds = new Set(allMediaIds);
     if (allMediaIds.length !== uniqueMediaIds.size) {
@@ -345,15 +346,11 @@ export class CreatePlantCommand {
     }
   }
 
-  private extractMediaIds(dto: CreatePlantDto): string[] {
+  private collectAllMediaIds(dto: CreatePlantDto): string[] {
     return [
       dto.thumbnailId,
       ...dto.variants.flatMap((v) => v.mediaIds ?? []),
     ].filter(Boolean);
-  }
-
-  private collectAllMediaIds(dto: CreatePlantDto): string[] {
-    return this.extractMediaIds(dto);
   }
 
   private async validateMediaOwnership(
@@ -575,10 +572,14 @@ export class CreatePlantCommand {
       isActive: v.isActive ?? true,
     }));
 
-    const createdVariants = await tx
+    const insertedVariants = await tx
       .insert(productVariantsTable)
       .values(variantPayloads)
       .returning();
+    const createdVariants = orderInsertedVariants(
+      insertedVariants,
+      variants.length,
+    );
 
     const attrPayloads: TNewPlantVariantAttributes[] = [];
 
@@ -593,7 +594,7 @@ export class CreatePlantCommand {
           plantForm: variant.plantAttributes.plantForm || undefined,
           variegation: variant.plantAttributes.variegation || undefined,
           leafDensity: variant.plantAttributes.leafDensity || undefined,
-          stemCount: variant.plantAttributes.stemCount || undefined,
+          stemCount: variant.plantAttributes.stemCount ?? undefined,
           currentHeight: variant.plantAttributes.currentHeight || null,
           currentSpread: variant.plantAttributes.currentSpread || null,
           propagationType: variant.plantAttributes.propagationType || undefined,

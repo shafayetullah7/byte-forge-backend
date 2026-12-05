@@ -122,18 +122,6 @@ export class UpdatePlantCommand {
         })
         .where(eq(productsTable.id, plantId));
 
-      if (
-        nextStatus === ProductStatusEnum.ACTIVE &&
-        product.status !== ProductStatusEnum.ACTIVE
-      ) {
-        await this.plantPublishValidator.assertPublishReady(
-          plantId,
-          resolvedThumbnailId,
-          tx,
-          lang,
-        );
-      }
-
       await this.replaceProductTranslations(plantId, dto.translations, tx);
       const detailsId = await this.updatePlantDetails(
         plantId,
@@ -176,6 +164,18 @@ export class UpdatePlantCommand {
         await this.syncThumbnailMedia(plantId, resolvedThumbnailId, tx);
       }
       await this.syncMediaUsage(previousMediaIds, allMediaIds, tx);
+
+      if (
+        nextStatus === ProductStatusEnum.ACTIVE &&
+        product.status !== ProductStatusEnum.ACTIVE
+      ) {
+        await this.plantPublishValidator.assertPublishReady(
+          plantId,
+          resolvedThumbnailId,
+          tx,
+          lang,
+        );
+      }
     });
   }
 
@@ -373,7 +373,7 @@ export class UpdatePlantCommand {
         plantForm: variantDto.plantAttributes.plantForm || undefined,
         variegation: variantDto.plantAttributes.variegation || undefined,
         leafDensity: variantDto.plantAttributes.leafDensity || undefined,
-        stemCount: variantDto.plantAttributes.stemCount || undefined,
+        stemCount: variantDto.plantAttributes.stemCount ?? undefined,
         currentHeight: variantDto.plantAttributes.currentHeight || null,
         currentSpread: variantDto.plantAttributes.currentSpread || null,
         propagationType:
@@ -696,7 +696,7 @@ export class UpdatePlantCommand {
     variants: UpdatePlantDto['variants'],
     lang: string,
   ) {
-    const skus = variants.map((v) => v.sku).filter(Boolean) as string[];
+    const skus = variants.map((v) => v.sku).filter(Boolean);
     const uniqueSkus = new Set(skus);
     if (skus.length !== uniqueSkus.size) {
       throw new CustomException({
