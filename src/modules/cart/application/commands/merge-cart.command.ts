@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
+import { assertCartOwner } from './assert-cart-owner';
 import { ProductStatusEnum } from '@/_db/drizzle/enum';
 import { getAvailableQuantity } from '../assert-cart-variant.util';
 import { mapCartWithItemsToResult } from '../../mappers/cart.mapper';
@@ -23,14 +24,11 @@ export class MergeCartCommand {
     try {
       return await this.db.transaction(async (tx) => {
         const lockTx = { tx, lock: true };
-        const cart = await this.cartRepository.getCartWithItemsById(
+        const cart = await this.cartRepository.getCartById(
           params.cartId,
-          tx,
+          lockTx,
         );
-
-        if (!cart) {
-          throw new Error('Cart not found');
-        }
+        assertCartOwner(cart, params.owner);
 
         const failedItems: MergeCartResult['failedItems'] = [];
 

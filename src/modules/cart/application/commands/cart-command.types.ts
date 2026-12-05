@@ -1,3 +1,4 @@
+import type { CartContext } from '@/libs/types/cart-context.type';
 import type {
   CartItemResult,
   CartResult,
@@ -5,6 +6,7 @@ import type {
 
 export type AddToCartParams = {
   cartId: string;
+  owner?: CartContext;
   variantId: string;
   quantity: number;
   locale?: string;
@@ -12,6 +14,7 @@ export type AddToCartParams = {
 
 export type UpdateCartItemParams = {
   cartId: string;
+  owner?: CartContext;
   itemId: string;
   quantity: number;
   locale?: string;
@@ -24,6 +27,7 @@ export type BulkUpdateCartItemInput = {
 
 export type BulkUpdateCartParams = {
   cartId: string;
+  owner?: CartContext;
   items: BulkUpdateCartItemInput[];
   locale?: string;
 };
@@ -38,6 +42,7 @@ export type BulkUpdateCartResult = {
 
 export type BulkRemoveCartParams = {
   cartId: string;
+  owner?: CartContext;
   itemIds: string[];
 };
 
@@ -53,6 +58,7 @@ export type MergeCartGuestItem = {
 
 export type MergeCartParams = {
   cartId: string;
+  owner?: CartContext;
   guestItems: MergeCartGuestItem[];
   locale?: string;
 };

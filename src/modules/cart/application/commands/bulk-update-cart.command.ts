@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
+import { assertCartOwner } from './assert-cart-owner';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import { ProductStatusEnum } from '@/_db/drizzle/enum';
 import {
@@ -30,17 +31,11 @@ export class BulkUpdateCartCommand {
     try {
       return await this.db.transaction(async (tx) => {
         const lockTx = { tx, lock: true };
-        const cart = await this.cartRepository.getCartWithItemsById(
+        const cart = await this.cartRepository.getCartById(
           params.cartId,
-          tx,
+          lockTx,
         );
-
-        if (!cart) {
-          throw CustomException.notFound({
-            message: 'Cart not found',
-            details: 'No cart exists',
-          });
-        }
+        assertCartOwner(cart, params.owner);
 
         const updated: BulkUpdateCartResult['updated'] = [];
         const removed: BulkUpdateCartResult['removed'] = [];

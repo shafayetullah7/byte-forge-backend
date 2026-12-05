@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
+import { assertCartOwner } from './assert-cart-owner';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import {
   assertSufficientStock,
@@ -26,6 +27,11 @@ export class AddToCartCommand {
     try {
       return await this.db.transaction(async (tx) => {
         const lockTx = { tx, lock: true };
+        const cart = await this.cartRepository.getCartById(
+          params.cartId,
+          lockTx,
+        );
+        assertCartOwner(cart, params.owner);
 
         const variant = await this.cartRepository.getVariantForCartOperation(
           params.variantId,

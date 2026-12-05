@@ -19,9 +19,7 @@ export class CartMergeListener {
 
     try {
       await this.cartFacade.mergeGuestCart(userId, guestToken);
-      this.logger.log(
-        `Guest cart merged for user ${userId} (guestToken: ${guestToken})`,
-      );
+      this.logger.log(`Guest cart merged for user ${userId}`);
     } catch (error) {
       this.logger.error(
         `Failed to merge guest cart for user ${userId}`,

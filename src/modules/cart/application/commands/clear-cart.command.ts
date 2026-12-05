@@ -1,5 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
+import type { CartContext } from '@/libs/types/cart-context.type';
+import { assertCartOwner } from './assert-cart-owner';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import { CartQueryService } from '../queries/cart.query';
 import { CartCommandService } from './cart.command';
@@ -14,17 +16,14 @@ export class ClearCartCommand {
     private readonly db: DrizzleService,
   ) {}
 
-  async execute(cartId: string): Promise<void> {
+  async execute(cartId: string, owner?: CartContext): Promise<void> {
     try {
       return await this.db.transaction(async (tx) => {
-        const cart = await this.cartQueryService.getCartWithItemsById(cartId);
-
-        if (!cart) {
-          throw CustomException.notFound({
-            message: 'Cart not found',
-            details: 'No cart exists',
-          });
-        }
+        const cart = await this.cartQueryService.getCartById(cartId, {
+          tx,
+          lock: true,
+        });
+        assertCartOwner(cart, owner);
 
         await this.cartCommandService.deleteAllCartItems(cartId, { tx });
       });

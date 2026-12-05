@@ -82,6 +82,7 @@ export class CartFacade {
     const resolved = await this.resolveCartContextCommand.execute(context);
     return this.addToCartCommand.execute({
       cartId: resolved.cartId,
+      owner: resolved,
       variantId: dto.variantId,
       quantity: dto.quantity,
       locale,
@@ -97,6 +98,7 @@ export class CartFacade {
     const resolved = await this.resolveCartContextCommand.execute(context);
     return this.updateCartItemCommand.execute({
       cartId: resolved.cartId,
+      owner: resolved,
       itemId,
       quantity: dto.quantity,
       locale,
@@ -105,12 +107,16 @@ export class CartFacade {
 
   async removeCartItem(context: CartContext, itemId: string): Promise<void> {
     const resolved = await this.resolveCartContextCommand.execute(context);
-    return this.removeCartItemCommand.execute(resolved.cartId, itemId);
+    return this.removeCartItemCommand.execute(
+      resolved.cartId,
+      itemId,
+      resolved,
+    );
   }
 
   async clearCart(context: CartContext): Promise<void> {
     const resolved = await this.resolveCartContextCommand.execute(context);
-    return this.clearCartCommand.execute(resolved.cartId);
+    return this.clearCartCommand.execute(resolved.cartId, resolved);
   }
 
   async validateCart(
@@ -129,6 +135,7 @@ export class CartFacade {
     const resolved = await this.resolveCartContextCommand.execute(context);
     return this.bulkUpdateCartCommand.execute({
       cartId: resolved.cartId,
+      owner: resolved,
       items: dto.items,
       locale,
     });
@@ -141,6 +148,7 @@ export class CartFacade {
     const resolved = await this.resolveCartContextCommand.execute(context);
     return this.bulkRemoveCartCommand.execute({
       cartId: resolved.cartId,
+      owner: resolved,
       itemIds: dto.itemIds,
     });
   }
@@ -153,6 +161,7 @@ export class CartFacade {
     const resolved = await this.resolveCartContextCommand.execute(context);
     return this.mergeCartCommand.execute({
       cartId: resolved.cartId,
+      owner: resolved,
       guestItems: dto.guestItems,
       locale,
     });

@@ -175,11 +175,12 @@ export class CartRepository {
     transaction?: TLockTransaction,
   ): Promise<TCartItem[]> {
     const executor = this.db.getExecutor(transaction?.tx);
-    return await executor
+    const baseQuery = executor
       .select()
       .from(cartItemsTable)
-      .where(eq(cartItemsTable.cartId, cartId))
-      .execute();
+      .where(eq(cartItemsTable.cartId, cartId));
+    const lockQuery = transaction?.lock ? baseQuery.for('update') : baseQuery;
+    return lockQuery.execute();
   }
 
   async getCartItemsCount(cartId: string): Promise<number> {
