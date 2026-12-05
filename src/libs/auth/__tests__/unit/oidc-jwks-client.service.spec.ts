@@ -5,7 +5,7 @@ import {
 } from '../../oidc-jwks-client.service';
 
 jest.mock('jose', () => {
-  const actual = jest.requireActual('jose');
+  const actual = jest.requireActual<typeof import('jose')>('jose');
   return {
     ...actual,
     jwtVerify: jest.fn(),
@@ -14,7 +14,7 @@ jest.mock('jose', () => {
 });
 
 describe('OidcJwksClientService', () => {
-  const jwtVerifyMock = jwtVerify as jest.MockedFunction<typeof jwtVerify>;
+  const jwtVerifyMock = jest.mocked(jwtVerify);
 
   const service = new OidcJwksClientService({
     oidcInternalIssuer: 'http://localhost:3010',
@@ -28,7 +28,7 @@ describe('OidcJwksClientService', () => {
     jwtVerifyMock.mockResolvedValue({
       payload: { sub: 'user-1' },
       protectedHeader: { alg: 'RS256' },
-    } as never);
+    });
   });
 
   it('verifies access tokens with RS256 only', async () => {

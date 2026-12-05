@@ -42,11 +42,11 @@ describe('PlaceOrderCommand shop subscription gate', () => {
       i18n as never,
     );
 
-    assertShopsAcceptOrders = (
-      command as unknown as {
-        assertShopsAcceptOrders: AssertShopsAcceptOrders;
-      }
-    ).assertShopsAcceptOrders.bind(command);
+    const testCommand = command as unknown as {
+      assertShopsAcceptOrders: AssertShopsAcceptOrders;
+    };
+    assertShopsAcceptOrders = (shopGroups, lang) =>
+      testCommand.assertShopsAcceptOrders(shopGroups, lang);
   });
 
   it('rejects checkout when a shop is not accepting orders', async () => {

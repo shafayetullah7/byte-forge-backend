@@ -333,7 +333,7 @@ export class BulkImportTagGroupsCommand {
 
           const insertedTags = await this.tagRepository.createMany(
             tagsToCreate.map((tag) => ({
-              groupId: groupId!,
+              groupId,
               slug: tag.slug,
               isActive: tag.isActive ?? true,
             })),

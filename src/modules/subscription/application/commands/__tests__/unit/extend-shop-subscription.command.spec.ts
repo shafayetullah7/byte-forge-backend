@@ -32,7 +32,9 @@ describe('ExtendShopSubscriptionCommand', () => {
           }),
         }),
       },
-      transaction: jest.fn(async (callback) => callback({})),
+      transaction: jest.fn((callback: (tx: object) => Promise<unknown>) =>
+        callback({}),
+      ),
     };
 
     shopSubscriptionRepository = {
@@ -86,7 +88,7 @@ describe('ExtendShopSubscriptionCommand', () => {
           reason: 'Support goodwill extension',
           durationValue: 30,
           durationUnit: 'DAY',
-        }),
+        }) as unknown,
       }),
       expect.anything(),
     );

@@ -101,7 +101,7 @@ describe('AdminRegistrationService', () => {
       pendingRepository as unknown as AdminRegistrationPendingRepository,
       rateLimiter as unknown as AdminRegistrationRateLimiterService,
       hashingService as unknown as HashingService,
-      otpService as unknown as OtpService,
+      otpService as OtpService,
       configService as unknown as AppConfigService,
       eventEmitter as unknown as EventEmitter2,
       i18n as unknown as I18nService,

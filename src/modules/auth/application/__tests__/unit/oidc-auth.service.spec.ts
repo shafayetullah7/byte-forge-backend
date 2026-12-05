@@ -92,7 +92,7 @@ describe('OidcAuthService', () => {
       const callOrder: string[] = [];
       (global.fetch as jest.Mock).mockResolvedValue({
         ok: true,
-        json: async () => ({
+        json: () => Promise.resolve({
           access_token: 'access-token',
           refresh_token: 'refresh-token',
           id_token: 'id-token',
@@ -105,8 +105,9 @@ describe('OidcAuthService', () => {
           email_verified: true,
         },
       });
-      oidcProvisioner.provisionFromToken.mockImplementation(async () => {
+      oidcProvisioner.provisionFromToken.mockImplementation(() => {
         callOrder.push('provision');
+        return Promise.resolve();
       });
       cookieService.setOidcSessionCookies.mockImplementation(() => {
         callOrder.push('cookies');
@@ -137,10 +138,10 @@ describe('OidcAuthService', () => {
       });
     });
 
-    async function mockSuccessfulTokenExchange() {
+    function mockSuccessfulTokenExchange() {
       (global.fetch as jest.Mock).mockResolvedValue({
         ok: true,
-        json: async () => ({
+        json: () => Promise.resolve({
           access_token: 'access-token',
           refresh_token: 'refresh-token',
           id_token: 'id-token',
@@ -179,7 +180,7 @@ describe('OidcAuthService', () => {
     ])(
       'maps provision $label to oidc_error=$code without setting cookies',
       async ({ error, code }) => {
-        await mockSuccessfulTokenExchange();
+        mockSuccessfulTokenExchange();
         oidcProvisioner.provisionFromToken.mockRejectedValue(error);
 
         const redirectUrl = await service.completeCallback(req, res, {
@@ -219,7 +220,7 @@ describe('OidcAuthService', () => {
       (global.fetch as jest.Mock).mockResolvedValue({
         ok: false,
         status: 400,
-        text: async () => 'invalid_grant internals',
+        text: () => Promise.resolve('invalid_grant internals'),
       });
 
       const redirectUrl = await service.completeCallback(req, res, {
@@ -237,7 +238,7 @@ describe('OidcAuthService', () => {
     it('redirects when id_token is missing', async () => {
       (global.fetch as jest.Mock).mockResolvedValue({
         ok: true,
-        json: async () => ({
+        json: () => Promise.resolve({
           access_token: 'access-token',
           refresh_token: 'refresh-token',
         }),
@@ -258,7 +259,7 @@ describe('OidcAuthService', () => {
     it('redirects when id_token verification fails', async () => {
       (global.fetch as jest.Mock).mockResolvedValue({
         ok: true,
-        json: async () => ({
+        json: () => Promise.resolve({
           access_token: 'access-token',
           refresh_token: 'refresh-token',
           id_token: 'id-token',

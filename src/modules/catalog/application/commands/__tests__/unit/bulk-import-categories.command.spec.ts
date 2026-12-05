@@ -25,7 +25,9 @@ describe('BulkImportCategoriesCommand', () => {
 
   beforeEach(() => {
     db = {
-      transaction: jest.fn(async (callback) => callback({})),
+      transaction: jest.fn((callback: (tx: object) => Promise<unknown>) =>
+        callback({}),
+      ),
     };
     categoryRepository = {
       findBySlug: jest.fn().mockResolvedValue(undefined),
@@ -109,12 +111,11 @@ describe('BulkImportCategoriesCommand', () => {
   });
 
   it('skips existing category slugs when onDuplicate is skip', async () => {
-    categoryRepository.findBySlug.mockImplementation(async (slug: string) => {
-      if (slug === 'indoor-plants') {
-        return { id: 'existing-root', slug } as never;
-      }
-      return undefined;
-    });
+    categoryRepository.findBySlug.mockImplementation((slug: string) =>
+      Promise.resolve(
+        slug === 'indoor-plants' ? ({ id: 'existing-root', slug } as never) : undefined,
+      ),
+    );
     categoryAdminRepository.getMaxAncestorDepth.mockResolvedValue(0);
     categoryRepository.create.mockResolvedValue({
       id: 'cat-child',

@@ -5,11 +5,15 @@ import { AiDisabledError, AiGenerationError } from './ai.errors';
 const DEFAULT_TIMEOUT_MS = 120_000;
 const DEFAULT_MAX_OUTPUT_TOKENS = 8192;
 
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 function isGeminiRateLimitError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
   const status = (error as { status?: number }).status;
   if (status === 429) return true;
-  const message = error instanceof Error ? error.message : String(error);
+  const message = errorMessage(error);
   return /429|resource exhausted|rate limit/i.test(message);
 }
 
@@ -17,14 +21,14 @@ function isGeminiOverloadError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
   const status = (error as { status?: number }).status;
   if (status === 503) return true;
-  const message = error instanceof Error ? error.message : String(error);
+  const message = errorMessage(error);
   return /503|service unavailable|high demand|overloaded|unavailable/i.test(
     message,
   );
 }
 
 function isGeminiTimeoutError(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error);
+  const message = errorMessage(error);
   const name = error instanceof Error ? error.name : '';
   return (
     name === 'AbortError' ||

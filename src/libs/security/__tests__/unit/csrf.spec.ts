@@ -96,10 +96,6 @@ describe('assertUserCsrfToken', () => {
           cookies: { [USER_XSRF_COOKIE]: 'token-123' },
           headers: {},
           body: { xsrf: 'token-123' },
-        } as Partial<Request> & {
-          cookies?: Record<string, string>;
-          headers?: Record<string, string>;
-          body?: Record<string, string>;
         }),
         allowedOrigins,
       ),

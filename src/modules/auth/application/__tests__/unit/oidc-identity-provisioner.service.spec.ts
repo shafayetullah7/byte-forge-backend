@@ -65,7 +65,9 @@ describe('OidcIdentityProvisionerService', () => {
 
     drizzle = {
       client: {
-        transaction: jest.fn(async (fn) => fn(mockTx)),
+        transaction: jest.fn((fn: (tx: typeof mockTx) => Promise<unknown>) =>
+          fn(mockTx),
+        ),
         update: jest.fn().mockReturnValue({
           set: jest.fn().mockReturnValue({
             where: jest.fn().mockReturnValue({
@@ -98,7 +100,7 @@ describe('OidcIdentityProvisionerService', () => {
 
     expect(first.id).toBe(existingUser.id);
     expect(second.id).toBe(existingUser.id);
-    expect(createUserCommand.execute).not.toHaveBeenCalled();
+    expect(jest.mocked(createUserCommand.execute)).not.toHaveBeenCalled();
   });
 
   it('links existing user by email instead of creating a new user', async () => {
@@ -116,11 +118,11 @@ describe('OidcIdentityProvisionerService', () => {
     const result = await service.provisionFromToken(token);
 
     expect(result.id).toBe(existingUser.id);
-    expect(userIdentityRepository.create).toHaveBeenCalledWith(
+    expect(jest.mocked(userIdentityRepository.create)).toHaveBeenCalledWith(
       { authSub: token.sub, localUserId: existingUser.id },
       expect.anything(),
     );
-    expect(createUserCommand.execute).not.toHaveBeenCalled();
+    expect(jest.mocked(createUserCommand.execute)).not.toHaveBeenCalled();
   });
 
   it('JIT creates a user when no email match exists', async () => {
@@ -143,11 +145,11 @@ describe('OidcIdentityProvisionerService', () => {
 
     const result = await service.provisionFromToken(token);
 
-    expect(createUserCommand.execute).toHaveBeenCalledWith(
+    expect(jest.mocked(createUserCommand.execute)).toHaveBeenCalledWith(
       expect.objectContaining({ email: 'buyer@example.com' }),
       expect.anything(),
     );
-    expect(userIdentityRepository.create).toHaveBeenCalledWith(
+    expect(jest.mocked(userIdentityRepository.create)).toHaveBeenCalledWith(
       { authSub: token.sub, localUserId: newUser.id },
       expect.anything(),
     );
@@ -229,9 +231,9 @@ describe('OidcIdentityProvisionerService', () => {
       service.provisionFromToken({ ...token, email_verified: false }),
     ).rejects.toThrow(UnauthorizedException);
 
-    expect(userQueryService.findByEmail).not.toHaveBeenCalled();
-    expect(createUserCommand.execute).not.toHaveBeenCalled();
-    expect(userIdentityRepository.create).not.toHaveBeenCalled();
+    expect(jest.mocked(userQueryService.findByEmail)).not.toHaveBeenCalled();
+    expect(jest.mocked(createUserCommand.execute)).not.toHaveBeenCalled();
+    expect(jest.mocked(userIdentityRepository.create)).not.toHaveBeenCalled();
   });
 
   it('throws ConflictException when existing user is linked to another sub', async () => {
@@ -249,7 +251,7 @@ describe('OidcIdentityProvisionerService', () => {
       ConflictException,
     );
 
-    expect(userIdentityRepository.create).not.toHaveBeenCalled();
+    expect(jest.mocked(userIdentityRepository.create)).not.toHaveBeenCalled();
   });
 
   it('rejects linking when existing user is inactive', async () => {
@@ -304,7 +306,7 @@ describe('OidcIdentityProvisionerService', () => {
     const result = await service.provisionFromToken(token);
 
     expect(result.id).toBe(newUser.id);
-    expect(userIdentityRepository.findByAuthSub).toHaveBeenCalledTimes(3);
+    expect(jest.mocked(userIdentityRepository.findByAuthSub)).toHaveBeenCalledTimes(3);
   });
 
   it('recovers from Drizzle-wrapped unique violation on create', async () => {
@@ -333,7 +335,7 @@ describe('OidcIdentityProvisionerService', () => {
     const result = await service.provisionFromToken(token);
 
     expect(result.id).toBe(newUser.id);
-    expect(userIdentityRepository.findByAuthSub).toHaveBeenCalledTimes(3);
+    expect(jest.mocked(userIdentityRepository.findByAuthSub)).toHaveBeenCalledTimes(3);
   });
 
   it('recovers from local_user_id unique violation when authSub matches', async () => {
@@ -356,7 +358,7 @@ describe('OidcIdentityProvisionerService', () => {
     const result = await service.provisionFromToken(token);
 
     expect(result.id).toBe(existingUser.id);
-    expect(userIdentityRepository.create).toHaveBeenCalled();
+    expect(jest.mocked(userIdentityRepository.create)).toHaveBeenCalled();
   });
 });
 
@@ -421,7 +423,7 @@ describe('OidcIdentityProvisionerService.resolveFromToken', () => {
     const result = await service.resolveFromToken(token);
 
     expect(result.id).toBe(existingUser.id);
-    expect(userIdentityRepository.create).not.toHaveBeenCalled();
+    expect(jest.mocked(userIdentityRepository.create)).not.toHaveBeenCalled();
   });
 
   it('throws 401 when identity is not linked', async () => {
@@ -430,7 +432,7 @@ describe('OidcIdentityProvisionerService.resolveFromToken', () => {
     await expect(service.resolveFromToken(token)).rejects.toThrow(
       UnauthorizedException,
     );
-    expect(userQueryService.findById).not.toHaveBeenCalled();
+    expect(jest.mocked(userQueryService.findById)).not.toHaveBeenCalled();
   });
 
   it('throws 403 when linked user is inactive', async () => {

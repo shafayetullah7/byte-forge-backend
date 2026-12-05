@@ -36,7 +36,7 @@ describe('GeminiClient image fetch', () => {
       ok: false,
       status: 404,
       headers: { get: () => 'image/jpeg' },
-    }) as unknown as typeof fetch;
+    });
 
     const client = new GeminiClient('test-key', 'gemini-3.6-flash');
 
@@ -57,8 +57,8 @@ describe('GeminiClient image fetch', () => {
       ok: true,
       status: 200,
       headers: { get: () => 'image/jpeg' },
-      arrayBuffer: async () => new ArrayBuffer(2 * 1024 * 1024),
-    }) as unknown as typeof fetch;
+      arrayBuffer: () => Promise.resolve(new ArrayBuffer(2 * 1024 * 1024)),
+    });
 
     const client = new GeminiClient('test-key', 'gemini-3.6-flash', {
       maxImageBytes: 1024,
