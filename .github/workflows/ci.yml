@@ -328,8 +328,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Gemini migration is separate because it changes the SDK API.
-          runtime=(bcrypt cloudinary dotenv jose nodemailer stripe ua-parser-js winston winston-daily-rotate-file)
+          # Gemini and Stripe major upgrades are separate compatibility gates.
+          runtime=(bcrypt cloudinary dotenv jose nodemailer ua-parser-js winston winston-daily-rotate-file)
           development=(@types/bcrypt @types/nodemailer source-map-support)
           for group in runtime development; do
             declare -n packages="$group"
@@ -346,6 +346,8 @@ jobs:
             pnpm add "${flags[@]}" "${specs[@]}" --lockfile-only --no-frozen-lockfile
             unset -n packages
           done
+          # Keep exactly the currently locked Stripe SDK and its API version.
+          pnpm add -E stripe@22.5.0 --lockfile-only --no-frozen-lockfile
           echo 'BEGIN_INTEGRATIONS_CANDIDATE_PATCH'
           git diff --no-ext-diff -- package.json pnpm-lock.yaml pnpm-workspace.yaml
           echo 'END_INTEGRATIONS_CANDIDATE_PATCH'
