@@ -50,8 +50,10 @@ export class UpdateCategoryCommand {
             );
 
           if (parentId) {
-            const parentExists =
-              await this.categoryRepository.findOne(parentId);
+            const parentExists = await this.categoryRepository.findOne(
+              parentId,
+              { tx },
+            );
             if (!parentExists) {
               throw new BadRequestException(
                 `Parent Category ${parentId} not found.`,
@@ -116,7 +118,7 @@ export class UpdateCategoryCommand {
           await this.categoryRepository.update(id, payload, tx);
         }
 
-        return this.getAdminCategoryByIdQuery.execute(id, lang);
+        return this.getAdminCategoryByIdQuery.execute(id, lang, tx);
       });
     } catch (error: unknown) {
       if ((error as { code?: string }).code === '23505') {

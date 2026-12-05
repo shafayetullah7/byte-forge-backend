@@ -286,7 +286,7 @@ export class UpdatePlantCommand {
       plantForm: attrs?.plantForm || undefined,
       variegation: attrs?.variegation || undefined,
       leafDensity: attrs?.leafDensity || undefined,
-      stemCount: attrs?.stemCount || undefined,
+      stemCount: attrs?.stemCount ?? undefined,
       currentHeight: attrs?.currentHeight || null,
       currentSpread: attrs?.currentSpread || null,
       propagationType: attrs?.propagationType || undefined,

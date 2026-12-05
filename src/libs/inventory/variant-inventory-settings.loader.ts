@@ -20,7 +20,8 @@ export async function loadVariantInventorySettings(
     return new Map();
   }
 
-  const rows = await db.getExecutor(tx)
+  const rows = await db
+    .getExecutor(tx)
     .select({
       variantId: inventoryTable.variantId,
       trackInventory: inventoryTable.trackInventory,

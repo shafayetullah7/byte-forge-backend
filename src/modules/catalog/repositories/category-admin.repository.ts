@@ -164,9 +164,13 @@ export class CategoryAdminRepository {
       .where(isNull(categoriesTable.deletedAt));
   }
 
-  async listTranslationsByCategoryIds(categoryIds: string[]) {
+  async listTranslationsByCategoryIds(
+    categoryIds: string[],
+    tx?: DrizzleTx,
+  ) {
     if (categoryIds.length === 0) return [];
-    return this.db.client
+    return this.db
+      .getExecutor(tx)
       .select()
       .from(categoryTranslationsTable)
       .where(inArray(categoryTranslationsTable.categoryId, categoryIds));
@@ -215,8 +219,9 @@ export class CategoryAdminRepository {
     return oldParentRow[0]?.ancestorId ?? null;
   }
 
-  async listChildren(categoryId: string) {
-    return this.db.client
+  async listChildren(categoryId: string, tx?: DrizzleTx) {
+    return this.db
+      .getExecutor(tx)
       .select({
         id: categoriesTable.id,
         slug: categoriesTable.slug,
@@ -321,8 +326,9 @@ export class CategoryAdminRepository {
       .where(eq(categoryHierarchyTable.ancestorId, categoryId));
   }
 
-  async listTranslations(categoryId: string) {
-    return this.db.client
+  async listTranslations(categoryId: string, tx?: DrizzleTx) {
+    return this.db
+      .getExecutor(tx)
       .select()
       .from(categoryTranslationsTable)
       .where(eq(categoryTranslationsTable.categoryId, categoryId));

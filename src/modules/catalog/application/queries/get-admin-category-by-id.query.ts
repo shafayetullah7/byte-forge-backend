@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import type { DrizzleTx } from '@/libs/db/types';
 import { resolveTranslation } from '@/libs/utils/resolve-translation.util';
 import { CategoryRepository } from '../../repositories/category.repository';
 import { CategoryAdminRepository } from '../../repositories/category-admin.repository';
@@ -10,18 +11,19 @@ export class GetAdminCategoryByIdQuery {
     private readonly categoryAdminRepository: CategoryAdminRepository,
   ) {}
 
-  async execute(id: string, lang: string) {
-    const category = await this.categoryRepository.findOne(id);
+  async execute(id: string, lang: string, tx?: DrizzleTx) {
+    const category = await this.categoryRepository.findOne(id, tx ? { tx } : undefined);
     if (!category) throw new NotFoundException(`Category ${id} not found.`);
 
     const parentId = await this.categoryAdminRepository.getImmediateParentId(
       category.id,
+      tx,
     );
 
     let parentName: string | null = null;
     if (parentId) {
       const parentTranslations =
-        await this.categoryAdminRepository.listTranslations(parentId);
+        await this.categoryAdminRepository.listTranslations(parentId, tx);
       const parentTranslation = resolveTranslation(parentTranslations, lang);
       parentName = parentTranslation?.name ?? 'Unnamed Category';
     }
@@ -38,6 +40,7 @@ export class GetAdminCategoryByIdQuery {
     const childTranslations =
       await this.categoryAdminRepository.listTranslationsByCategoryIds(
         childIds,
+        tx,
       );
 
     const localizedChildren = childrenQuery.map((c) => {
