@@ -61,7 +61,7 @@ export class ResolveCartContextCommand {
         if (existingCart) {
           return { userId, cartId: existingCart.id };
         }
-        throw new Error('Failed to create or find user cart');
+        throw new Error('Failed to create or find user cart', { cause: error });
       }
     });
   }
@@ -94,7 +94,7 @@ export class ResolveCartContextCommand {
         if (existingCart) {
           return { guestToken, cartId: existingCart.id };
         }
-        throw new Error('Failed to create or find guest cart');
+        throw new Error('Failed to create or find guest cart', { cause: error });
       }
     });
   }

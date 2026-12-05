@@ -23,7 +23,9 @@ describe('Health HTTP contract (isolated)', () => {
   });
 
   it('exposes the unversioned health endpoint outside the API prefix', async () => {
-    await request(app.getHttpServer()).get('/health').expect(200, { status: 'ok' });
+    await request(app.getHttpServer())
+      .get('/health')
+      .expect(200, { status: 'ok' });
   });
 
   it('does not expose health under the versioned API prefix', async () => {

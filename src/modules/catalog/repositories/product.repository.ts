@@ -199,7 +199,7 @@ export class ProductRepository {
       },
       with: {
         translations: {
-          where: (t, { eq: eqCol }) => eqCol(t.locale, lang),
+          where: eq(productTranslationsTable.locale, lang),
           columns: { name: true, shortDescription: true },
         },
       },

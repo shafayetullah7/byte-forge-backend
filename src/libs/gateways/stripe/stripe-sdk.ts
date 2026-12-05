@@ -9,8 +9,7 @@ type StripeConstructor = typeof Stripe;
 function loadStripeConstructor(): StripeConstructor {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const stripeModule = require('stripe') as
-    | StripeConstructor
-    | { default: StripeConstructor };
+    StripeConstructor | { default: StripeConstructor };
 
   if (typeof stripeModule === 'function') {
     return stripeModule;

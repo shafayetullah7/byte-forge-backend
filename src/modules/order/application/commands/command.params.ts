@@ -6,9 +6,7 @@ export interface CancelSellerOrderParams {
 }
 
 export type SellerShippingMethod =
-  | 'COURIER'
-  | 'SELF_DELIVERY'
-  | 'CUSTOMER_PICKUP';
+  'COURIER' | 'SELF_DELIVERY' | 'CUSTOMER_PICKUP';
 
 export interface ShipSellerOrderParams {
   carrier?: string;

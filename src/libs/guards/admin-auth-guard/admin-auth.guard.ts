@@ -42,8 +42,7 @@ export class AdminAuthGuard implements CanActivate {
     if (stateChangingMethods.includes(request.method)) {
       const xsrfCookie = request.cookies?.['xsrf-token'] as string | undefined;
       const xsrfHeader = request.headers?.['x-xsrf-token'] as
-        | string
-        | undefined;
+        string | undefined;
 
       if (!xsrfCookie || !xsrfHeader || xsrfCookie !== xsrfHeader) {
         throw new ForbiddenException('Invalid CSRF token');
@@ -53,8 +52,7 @@ export class AdminAuthGuard implements CanActivate {
     // 2. JWT Verification
     const accessToken = request.cookies?.adminAccessToken as string | undefined;
     const refreshToken = request.cookies?.adminRefreshToken as
-      | string
-      | undefined;
+      string | undefined;
 
     let payload: JwtPayload | undefined;
 

@@ -74,7 +74,7 @@ export class UpdateVerificationDocumentsCommand {
         await this.mediaRepository.incrementMediaUsage(mediaIds, tx);
       }
 
-      let verification = await this.shopVerificationRepository.findOne(
+      const verification = await this.shopVerificationRepository.findOne(
         { shopId },
         tx,
       );
@@ -82,7 +82,7 @@ export class UpdateVerificationDocumentsCommand {
       const previousVerificationStatus = verification?.status;
 
       if (!verification) {
-        verification = await this.shopVerificationRepository.create(
+        await this.shopVerificationRepository.create(
           {
             shopId,
             status: ShopVerificationStatusEnum.PENDING,

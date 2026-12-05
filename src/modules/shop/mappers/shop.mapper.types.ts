@@ -87,6 +87,5 @@ export type MyShopStatusResponse = {
 export type LocalizedShopSource = TShopWithBranding & {
   shopContactTable?: TShopContact | null;
   shopAddressTable?:
-    | (TShopAddress & { translations: TShopAddressTranslation[] })
-    | null;
+    (TShopAddress & { translations: TShopAddressTranslation[] }) | null;
 };
