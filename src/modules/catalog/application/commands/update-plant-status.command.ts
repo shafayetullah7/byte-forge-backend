@@ -47,7 +47,7 @@ export class UpdatePlantStatusCommand {
       }
 
       if (product.status === targetStatus) {
-        return this.getSellerPlantByIdQuery.executeForShop(shop.id, plantId);
+        return this.getSellerPlantByIdQuery.executeForShop(shop.id, plantId, tx);
       }
 
       if (targetStatus === ProductStatusEnum.ACTIVE) {
@@ -78,7 +78,7 @@ export class UpdatePlantStatusCommand {
         .set({ status: targetStatus })
         .where(eq(productsTable.id, plantId));
 
-      return this.getSellerPlantByIdQuery.executeForShop(shop.id, plantId);
+      return this.getSellerPlantByIdQuery.executeForShop(shop.id, plantId, tx);
     });
   }
 

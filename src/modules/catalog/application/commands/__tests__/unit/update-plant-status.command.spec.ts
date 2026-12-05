@@ -107,6 +107,11 @@ describe('UpdatePlantStatusCommand subscription gate', () => {
 
     expect(plantPublishValidator.assertPublishReady).toHaveBeenCalled();
     expect(tx.update).toHaveBeenCalled();
+    expect(getSellerPlantByIdQuery.executeForShop).toHaveBeenCalledWith(
+      shopId,
+      plantId,
+      tx,
+    );
   });
 
   it('does not check subscription when archiving', async () => {

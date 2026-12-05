@@ -80,8 +80,12 @@ export class InventoryRepository {
     return created;
   }
 
-  async findByVariantId(variantId: string): Promise<TInventory | undefined> {
-    const [inventory] = await this.db.client
+  async findByVariantId(
+    variantId: string,
+    tx?: DrizzleTx,
+  ): Promise<TInventory | undefined> {
+    const executor = this.db.getExecutor(tx);
+    const [inventory] = await executor
       .select()
       .from(inventoryTable)
       .where(eq(inventoryTable.variantId, variantId))

@@ -145,8 +145,10 @@ export class InventoryCommandService {
     tx: DrizzleTx,
   ): Promise<void> {
     for (const item of items) {
+      await this.inventoryRepository.acquireAdvisoryLock(item.variantId, tx);
       const row = await this.inventoryRepository.findByVariantId(
         item.variantId,
+        tx,
       );
 
       if (!row?.trackInventory) {

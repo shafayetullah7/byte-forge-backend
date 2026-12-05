@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
+import type { DrizzleTx } from '@/libs/db/types';
 import { productsTable } from '@/_db/drizzle/schema';
 import { I18nService } from 'nestjs-i18n';
 import { CustomException } from '@/libs/exceptions/custom.exception';
@@ -124,8 +125,8 @@ export class GetSellerPlantByIdQuery {
     private readonly i18n: I18nService,
   ) {}
 
-  private queryProduct(shopId: string, plantId: string) {
-    return this.db.client.query.productsTable.findFirst({
+  private queryProduct(shopId: string, plantId: string, tx?: DrizzleTx) {
+    return this.db.getExecutor(tx).query.productsTable.findFirst({
       where: and(
         eq(productsTable.id, plantId),
         eq(productsTable.shopId, shopId),
@@ -238,12 +239,14 @@ export class GetSellerPlantByIdQuery {
   async executeForShop(
     shopId: string,
     plantId: string,
+    tx?: DrizzleTx,
   ): Promise<PlantDetailResult | null> {
-    const product = await this.queryProduct(shopId, plantId);
+    const product = await this.queryProduct(shopId, plantId, tx);
     if (!product) return null;
     const inventorySettings = await loadVariantInventorySettings(
       this.db,
       product.variants.map((v) => v.id),
+      tx,
     );
     return this.mapResult(product, inventorySettings);
   }
