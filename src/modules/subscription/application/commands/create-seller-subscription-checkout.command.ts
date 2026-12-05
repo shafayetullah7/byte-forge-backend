@@ -46,14 +46,18 @@ export class CreateSellerSubscriptionCheckoutCommand {
     userId: string,
     dto: CreateSellerSubscriptionCheckoutDto,
   ): Promise<SellerSubscriptionCheckoutResponse> {
-    const plan = await this.subscriptionPlanRepository.findById(dto.planId);
-    this.assertPlanAvailableForCheckout(plan, dto.planId);
-
     const sellerEmail = await this.resolveSellerEmail(userId);
 
     try {
       return await this.db.transaction(async (tx) => {
         await this.shopSubscriptionRepository.acquireShopLock(shopId, tx);
+        const plan = await this.subscriptionPlanRepository.findById(
+          dto.planId,
+          tx,
+          'share',
+        );
+        this.assertPlanAvailableForCheckout(plan, dto.planId);
+        await this.stripeSubscriptionProvider.assertPriceMatchesPlan(plan);
 
         const existingSubscription =
           await this.shopSubscriptionRepository.findByShopId(shopId, tx);
@@ -80,8 +84,8 @@ export class CreateSellerSubscriptionCheckoutCommand {
           await this.stripeSubscriptionProvider.createSubscriptionCheckoutSession(
             {
               shopId,
-              planId: plan!.id,
-              stripePriceId: plan!.stripePriceId!,
+              planId: plan.id,
+              stripePriceId: plan.stripePriceId,
               stripeCustomerId: existingSubscription?.stripeCustomerId ?? null,
               customerEmail: sellerEmail,
             },
@@ -90,15 +94,15 @@ export class CreateSellerSubscriptionCheckoutCommand {
         await this.subscriptionInvoiceRepository.create(
           {
             shopId,
-            planId: plan!.id,
-            amountBdt: plan!.priceBdt,
+            planId: plan.id,
+            amountBdt: plan.priceBdt,
             currency: 'BDT',
             provider: SubscriptionBillingProviderEnum.STRIPE,
             status: SubscriptionInvoiceStatusEnum.PENDING,
             externalId: checkout.sessionId,
             metadata: {
               checkoutSessionId: checkout.sessionId,
-              planId: plan!.id,
+              planId: plan.id,
               checkoutStatus: 'open',
               source: 'seller_stripe_checkout',
             },
@@ -129,7 +133,7 @@ export class CreateSellerSubscriptionCheckoutCommand {
   private assertPlanAvailableForCheckout(
     plan: TSubscriptionPlan | null,
     planId: string,
-  ): void {
+  ): asserts plan is TSubscriptionPlan & { stripePriceId: string } {
     if (!plan) {
       throw new NotFoundException('Subscription plan not found');
     }

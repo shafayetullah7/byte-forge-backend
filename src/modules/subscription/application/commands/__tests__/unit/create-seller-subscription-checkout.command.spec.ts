@@ -46,6 +46,7 @@ describe('CreateSellerSubscriptionCheckoutCommand', () => {
     create: jest.Mock;
   };
   let stripeSubscriptionProvider: {
+    assertPriceMatchesPlan: jest.Mock;
     createSubscriptionCheckoutSession: jest.Mock;
     retrieveCheckoutSession: jest.Mock;
     retrieveSubscription: jest.Mock;
@@ -88,6 +89,7 @@ describe('CreateSellerSubscriptionCheckoutCommand', () => {
     };
 
     stripeSubscriptionProvider = {
+      assertPriceMatchesPlan: jest.fn().mockResolvedValue(undefined),
       createSubscriptionCheckoutSession: jest.fn().mockResolvedValue({
         url: 'https://checkout.stripe.com/c/pay/cs_test_123',
         sessionId: 'cs_test_123',
@@ -126,6 +128,14 @@ describe('CreateSellerSubscriptionCheckoutCommand', () => {
         customerEmail: 'seller@example.com',
       }),
     );
+    expect(subscriptionPlanRepository.findById).toHaveBeenCalledWith(
+      planId,
+      expect.anything(),
+      'share',
+    );
+    expect(
+      stripeSubscriptionProvider.assertPriceMatchesPlan,
+    ).toHaveBeenCalledWith(plan);
     expect(subscriptionInvoiceRepository.create).toHaveBeenCalled();
     expect(result.url).toContain('checkout.stripe.com');
     expect(result.sessionId).toBe('cs_test_123');

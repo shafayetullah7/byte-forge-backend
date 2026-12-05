@@ -58,14 +58,15 @@ export class SubscriptionPlanRepository {
   async findById(
     id: string,
     tx?: DrizzleTx,
+    lock?: 'share' | 'update',
   ): Promise<TSubscriptionPlan | null> {
     const executor = this.db.getExecutor(tx);
-    const [row] = await executor
+    const query = executor
       .select()
       .from(subscriptionPlansTable)
       .where(eq(subscriptionPlansTable.id, id))
-      .limit(1)
-      .execute();
+      .limit(1);
+    const [row] = await (lock ? query.for(lock) : query).execute();
 
     return row ?? null;
   }
