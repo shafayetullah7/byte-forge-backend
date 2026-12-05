@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [dev, refactor/backend-modernization, refactor/backend-runtime, refactor/backend-tooling, refactor/backend-nestjs, refactor/backend-native-validation, refactor/backend-database, refactor/backend-integrations]
+    branches: [dev, refactor/backend-modernization, refactor/backend-runtime, refactor/backend-tooling, refactor/backend-nestjs, refactor/backend-native-validation, refactor/backend-database, refactor/backend-integrations, refactor/backend-gemini]
   pull_request:
     branches: [main, dev]
   workflow_dispatch:
@@ -230,7 +230,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Require compatible peer dependencies
         run: pnpm peers check
-      - name: Reject obsolete adapter imports
+      - name: Reject obsolete validation adapter imports
         run: '! git grep -n "nestjs-zod" -- src tests'
 
   database-regression:

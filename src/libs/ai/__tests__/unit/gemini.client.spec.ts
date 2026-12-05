@@ -97,7 +97,7 @@ describe('Gemini SDK HTTP contract (offline)', () => {
     });
   }
 
-  function setup(reply: () => Promise<Response>) {
+  function setup(reply: typeof fetch) {
     const sdkFetch = jest.fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>().mockImplementation(reply);
     const client = new GeminiClient('offline-key', 'gemini-3.6-flash', {
       maxOutputTokens: 4096,
@@ -164,4 +164,51 @@ describe('Gemini SDK HTTP contract (offline)', () => {
       code: 'REQUEST_FAILED',
     });
   });
+  it('preserves image MIME and base64 bytes in the generation request', async () => {
+    const image = Buffer.from([1, 2, 3, 4]);
+    const imageFetch = jest.spyOn(global, 'fetch').mockResolvedValue(
+      new Response(image, { headers: { 'content-type': 'image/png' } }),
+    );
+    try {
+      const { client, sdkFetch } = setup(() =>
+        Promise.resolve(response('{"en":"Plant","bn":"গাছ"}')),
+      );
+      await client.generateJson({
+        ...params,
+        imageUrl: 'https://cdn.example/plant.png',
+      });
+      expect(imageFetch).toHaveBeenCalledTimes(1);
+      expect(sdkFetch).toHaveBeenCalledTimes(1);
+      const [input, init] = sdkFetch.mock.calls[0];
+      const raw =
+        init?.body ??
+        (input instanceof Request ? await input.text() : undefined);
+      if (typeof raw !== 'string') throw new Error('Expected a JSON request');
+      const body: unknown = JSON.parse(raw);
+      expect(body).toMatchObject({
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              { text: params.userText },
+              { inlineData: { mimeType: 'image/png', data: image.toString('base64') } },
+            ],
+          },
+        ],
+      });
+    } finally {
+      imageFetch.mockRestore();
+    }
+  });
+
+  it('maps transport timeout errors without additional attempts', async () => {
+    const { client, sdkFetch } = setup(() =>
+      Promise.reject(new DOMException('Request timed out', 'TimeoutError')),
+    );
+    await expect(client.generateJson(params)).rejects.toMatchObject({
+      code: 'TIMEOUT',
+    });
+    expect(sdkFetch).toHaveBeenCalledTimes(1);
+  });
+
 });
