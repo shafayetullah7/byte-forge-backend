@@ -1,5 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { SQL, and, count, eq, getTableColumns, ilike, or } from 'drizzle-orm';
+import {
+  SQL,
+  and,
+  count,
+  eq,
+  getTableColumns,
+  ilike,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import {
   paymentMethodsTable,
@@ -14,6 +23,14 @@ import type { PaymentMethodFilters } from './payment-method.repository.types';
 @Injectable()
 export class PaymentMethodRepository {
   constructor(private readonly db: DrizzleService) {}
+
+  async lockCatalog(tx: DrizzleTx, shared = false): Promise<void> {
+    if (shared) {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock_shared(419074, 1)`);
+    } else {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(419074, 1)`);
+    }
+  }
 
   private mapRow(row: {
     paymentMethod: typeof paymentMethodsTable.$inferSelect;
@@ -38,7 +55,7 @@ export class PaymentMethodRepository {
       const term = `%${filters.search.trim()}%`;
       where.push(
         or(
-          ilike(paymentMethodsTable.key, term),
+          sql`${paymentMethodsTable.key}::text ILIKE ${term}`,
           ilike(paymentMethodsTable.displayName, term),
         )!,
       );
@@ -69,8 +86,11 @@ export class PaymentMethodRepository {
     return rows.map((row) => this.mapRow(row));
   }
 
-  async findById(id: string): Promise<PaymentMethodWithLogo | null> {
-    const [row] = await this.baseSelect(this.db.client)
+  async findById(
+    id: string,
+    tx?: DrizzleTx,
+  ): Promise<PaymentMethodWithLogo | null> {
+    const [row] = await this.baseSelect(this.db.getExecutor(tx))
       .where(eq(paymentMethodsTable.id, id))
       .limit(1)
       .execute();
@@ -78,8 +98,11 @@ export class PaymentMethodRepository {
     return row ? this.mapRow(row) : null;
   }
 
-  async findByKey(key: TPaymentMethod): Promise<PaymentMethodWithLogo | null> {
-    const [row] = await this.baseSelect(this.db.client)
+  async findByKey(
+    key: TPaymentMethod,
+    tx?: DrizzleTx,
+  ): Promise<PaymentMethodWithLogo | null> {
+    const [row] = await this.baseSelect(this.db.getExecutor(tx))
       .where(eq(paymentMethodsTable.key, key))
       .limit(1)
       .execute();
@@ -89,8 +112,9 @@ export class PaymentMethodRepository {
 
   async findActiveByKey(
     key: TPaymentMethod,
+    tx?: DrizzleTx,
   ): Promise<PaymentMethodWithLogo | null> {
-    const [row] = await this.baseSelect(this.db.client)
+    const [row] = await this.baseSelect(this.db.getExecutor(tx))
       .where(
         and(
           eq(paymentMethodsTable.key, key),
@@ -107,7 +131,7 @@ export class PaymentMethodRepository {
     data: TNewPaymentMethodRow,
     tx?: DrizzleTx,
   ): Promise<PaymentMethodWithLogo> {
-    const executor = tx ?? this.db.client;
+    const executor = this.db.getExecutor(tx);
     const [row] = await executor
       .insert(paymentMethodsTable)
       .values(data)
@@ -136,7 +160,7 @@ export class PaymentMethodRepository {
     >,
     tx?: DrizzleTx,
   ): Promise<PaymentMethodWithLogo | null> {
-    const executor = tx ?? this.db.client;
+    const executor = this.db.getExecutor(tx);
     const [row] = await executor
       .update(paymentMethodsTable)
       .set(data)
@@ -146,19 +170,11 @@ export class PaymentMethodRepository {
 
     if (!row) return null;
 
-    if (tx) {
-      const [updated] = await this.baseSelect(tx)
-        .where(eq(paymentMethodsTable.id, id))
-        .limit(1)
-        .execute();
-      return updated ? this.mapRow(updated) : null;
-    }
-
-    return this.findById(id);
+    return this.findById(id, tx);
   }
 
   async countActive(tx?: DrizzleTx): Promise<number> {
-    const executor = tx ?? this.db.client;
+    const executor = this.db.getExecutor(tx);
     const [result] = await executor
       .select({ value: count() })
       .from(paymentMethodsTable)
@@ -173,7 +189,7 @@ export class PaymentMethodRepository {
     status: 'ACTIVE' | 'INACTIVE',
     tx?: DrizzleTx,
   ): Promise<PaymentMethodWithLogo | null> {
-    const executor = tx ?? this.db.client;
+    const executor = this.db.getExecutor(tx);
     const [row] = await executor
       .update(paymentMethodsTable)
       .set({ status })
@@ -183,14 +199,6 @@ export class PaymentMethodRepository {
 
     if (!row) return null;
 
-    if (tx) {
-      const [updated] = await this.baseSelect(tx)
-        .where(eq(paymentMethodsTable.id, id))
-        .limit(1)
-        .execute();
-      return updated ? this.mapRow(updated) : null;
-    }
-
-    return this.findById(id);
+    return this.findById(id, tx);
   }
 }

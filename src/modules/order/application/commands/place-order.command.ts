@@ -111,6 +111,7 @@ export class PlaceOrderCommand {
       const catalogMethod =
         await this.paymentQueryService.resolveActivePaymentMethod(
           params.paymentMethod,
+          tx,
         );
 
       const address = await this.addressIntegration.findById(params.addressId);

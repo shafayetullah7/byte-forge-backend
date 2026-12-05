@@ -20,15 +20,16 @@ export class CreatePaymentMethodCommand {
     dto: CreatePaymentMethodDto,
     adminId: string,
   ): Promise<PaymentMethodResponse> {
-    const existing = await this.repository.findByKey(dto.key);
+    const row = await this.db.transaction(async (tx) => {
+      await this.repository.lockCatalog(tx);
+      const existing = await this.repository.findByKey(dto.key, tx);
 
-    if (existing) {
-      throw new BadRequestException(
-        `Payment method with key '${dto.key}' already exists`,
-      );
-    }
+      if (existing) {
+        throw new BadRequestException(
+          `Payment method with key '${dto.key}' already exists`,
+        );
+      }
 
-    const row = await this.db.client.transaction(async (tx) => {
       const logoId = await this.logoService.applyLogoChange(
         null,
         dto.logoId ?? null,

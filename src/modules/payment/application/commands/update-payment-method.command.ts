@@ -25,12 +25,6 @@ export class UpdatePaymentMethodCommand {
     dto: UpdatePaymentMethodDto,
     adminId: string,
   ): Promise<PaymentMethodResponse> {
-    const existing = await this.repository.findById(id);
-
-    if (!existing) {
-      throw new NotFoundException(`Payment method '${id}' not found`);
-    }
-
     if (
       dto.displayName === undefined &&
       dto.logoId === undefined &&
@@ -39,7 +33,13 @@ export class UpdatePaymentMethodCommand {
       throw new BadRequestException('At least one field must be provided');
     }
 
-    const updated = await this.db.client.transaction(async (tx) => {
+    const updated = await this.db.transaction(async (tx) => {
+      await this.repository.lockCatalog(tx);
+      const existing = await this.repository.findById(id, tx);
+      if (!existing) {
+        throw new NotFoundException(`Payment method '${id}' not found`);
+      }
+
       const nextLogoId = await this.logoService.applyLogoChange(
         existing.logoId,
         dto.logoId,
@@ -47,19 +47,17 @@ export class UpdatePaymentMethodCommand {
         tx,
       );
 
-      return this.repository.update(
-        id,
-        {
-          ...(dto.displayName !== undefined && {
-            displayName: dto.displayName,
-          }),
-          ...(nextLogoId !== undefined && { logoId: nextLogoId }),
-          ...(dto.description !== undefined && {
-            description: dto.description,
-          }),
-        },
-        tx,
-      );
+      const patch = {
+        ...(dto.displayName !== undefined && {
+          displayName: dto.displayName,
+        }),
+        ...(nextLogoId !== undefined && { logoId: nextLogoId }),
+        ...(dto.description !== undefined && {
+          description: dto.description,
+        }),
+      };
+      if (Object.keys(patch).length === 0) return existing;
+      return this.repository.update(id, patch, tx);
     });
 
     if (!updated) {
