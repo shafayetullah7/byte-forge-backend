@@ -33,10 +33,12 @@ describe('HTTP DTO validation contract', () => {
       const zodError: unknown = error.getZodError();
       expect(zodError).toBeInstanceOf(z.ZodError);
       if (!(zodError instanceof z.ZodError)) throw error;
-      expect(zodError.issues.map(({ path, code }) => ({ path, code }))).toEqual([
-        { path: ['email'], code: 'invalid_type' },
-        { path: ['password'], code: 'invalid_type' },
-      ]);
+      expect(zodError.issues.map(({ path, code }) => ({ path, code }))).toEqual(
+        [
+          { path: ['email'], code: 'invalid_type' },
+          { path: ['password'], code: 'invalid_type' },
+        ],
+      );
     }
   });
 
@@ -55,7 +57,7 @@ describe('HTTP DTO validation contract', () => {
 
   it('rejects values beyond pagination bounds', () => {
     expect(() =>
-      pipe.transform({ page: '0', limit: '101' }, queryMetadata),
+      void pipe.transform({ page: '0', limit: '101' }, queryMetadata),
     ).toThrow(ZodValidationException);
   });
 
