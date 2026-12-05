@@ -8,7 +8,6 @@ import {
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { AppConfigService } from '@/libs/modules/app-config/app-config.service';
 import { HashingService } from '@/libs/modules/hashing/hashing.service';
-import { OtpService } from '@/libs/modules/otp/otp.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { I18nService } from 'nestjs-i18n';
 import { AdminLocalAuthRepository } from '../../../repositories/admin-local-auth.repository';
@@ -101,7 +100,7 @@ describe('AdminRegistrationService', () => {
       pendingRepository as unknown as AdminRegistrationPendingRepository,
       rateLimiter as unknown as AdminRegistrationRateLimiterService,
       hashingService as unknown as HashingService,
-      otpService as OtpService,
+      otpService,
       configService as unknown as AppConfigService,
       eventEmitter as unknown as EventEmitter2,
       i18n as unknown as I18nService,

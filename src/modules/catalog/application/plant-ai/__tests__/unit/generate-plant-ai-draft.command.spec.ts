@@ -79,20 +79,21 @@ describe('GeneratePlantAiDraftCommand', () => {
   it('returns validated draft using mocked Gemini client', async () => {
     const geminiClient = {
       generateJson: jest.fn().mockResolvedValue(monsteraFixture),
-    } as unknown as GeminiClient;
+    };
 
     const result = await command.execute(
       { scientificName: 'Monstera deliciosa' },
-      { geminiClient },
+      { geminiClient: geminiClient as unknown as GeminiClient },
     );
 
-    expect(jest.mocked(geminiClient.generateJson)).toHaveBeenCalled();
+    expect(geminiClient.generateJson).toHaveBeenCalled();
     expect(result.translations.en.name).toBe('Monstera');
     expect(result.plantDetails.categoryId).toBe(CATEGORY_ID);
   });
 
   it('rejects hallucinated categoryId from mocked Gemini output', async () => {
     const invalidCategoryId = '99999999-9999-4999-8999-999999999999';
+    const expectedMessage: unknown = expect.stringContaining('categoryId');
     const geminiClient = {
       generateJson: jest.fn().mockResolvedValue({
         ...monsteraFixture,
@@ -101,17 +102,17 @@ describe('GeneratePlantAiDraftCommand', () => {
           categoryId: invalidCategoryId,
         },
       }),
-    } as unknown as GeminiClient;
+    };
 
     await expect(
       command.execute(
         { scientificName: 'Monstera deliciosa' },
-        { geminiClient },
+        { geminiClient: geminiClient as unknown as GeminiClient },
       ),
     ).rejects.toMatchObject({
       issues: [
         expect.objectContaining({
-          message: expect.stringContaining('categoryId'),
+          message: expectedMessage,
         }),
       ],
     });
@@ -129,14 +130,14 @@ describe('GeneratePlantAiDraftCommand', () => {
           ),
         )
         .mockResolvedValueOnce(monsteraFixture),
-    } as unknown as GeminiClient;
+    };
 
     const result = await command.execute(
       { scientificName: 'Monstera deliciosa' },
-      { geminiClient },
+      { geminiClient: geminiClient as unknown as GeminiClient },
     );
 
-    expect(jest.mocked(geminiClient.generateJson)).toHaveBeenCalledTimes(2);
+    expect(geminiClient.generateJson).toHaveBeenCalledTimes(2);
     expect(result.translations.en.name).toBe('Monstera');
   });
 
@@ -151,16 +152,16 @@ describe('GeneratePlantAiDraftCommand', () => {
             'RATE_LIMITED',
           ),
         ),
-    } as unknown as GeminiClient;
+    };
 
     await expect(
       command.execute(
         { scientificName: 'Monstera deliciosa' },
-        { geminiClient },
+        { geminiClient: geminiClient as unknown as GeminiClient },
       ),
     ).rejects.toMatchObject({ code: 'RATE_LIMITED' });
 
-    expect(jest.mocked(geminiClient.generateJson)).toHaveBeenCalledTimes(1);
+    expect(geminiClient.generateJson).toHaveBeenCalledTimes(1);
   });
 
   it('retries when Gemini model is overloaded', async () => {
@@ -176,17 +177,17 @@ describe('GeneratePlantAiDraftCommand', () => {
           ),
         )
         .mockResolvedValueOnce(monsteraFixture),
-    } as unknown as GeminiClient;
+    };
 
     const resultPromise = command.execute(
       { scientificName: 'Monstera deliciosa' },
-      { geminiClient },
+      { geminiClient: geminiClient as unknown as GeminiClient },
     );
 
     await jest.runAllTimersAsync();
     const result = await resultPromise;
 
-    expect(jest.mocked(geminiClient.generateJson)).toHaveBeenCalledTimes(2);
+    expect(geminiClient.generateJson).toHaveBeenCalledTimes(2);
     expect(result.translations.en.name).toBe('Monstera');
     jest.useRealTimers();
   });
