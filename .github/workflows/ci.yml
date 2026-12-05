@@ -1,8 +1,11 @@
 name: CI
 
 on:
+  push:
+    branches: [dev]
   pull_request:
-    branches: [main]
+    branches: [main, dev]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -12,11 +15,27 @@ env:
 
 jobs:
   ci:
+    name: ${{ matrix.check }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - check: Lint
+            command: pnpm exec eslint "{src,apps,libs,test}/**/*.ts"
+          - check: Typecheck
+            command: pnpm exec tsc --noEmit
+          - check: Test
+            command: pnpm test --runInBand
+          - check: Build
+            command: pnpm build
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -32,14 +51,5 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Lint
-        run: pnpm lint
-
-      - name: Typecheck
-        run: npx tsc --noEmit
-
-      - name: Test
-        run: pnpm test
-
-      - name: Build
-        run: pnpm build
+      - name: Run ${{ matrix.check }}
+        run: ${{ matrix.command }}
