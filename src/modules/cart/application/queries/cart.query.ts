@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { TLockTransaction } from '@/libs/db/types';
+import type { DrizzleTx, TLockTransaction } from '@/libs/db/types';
 import { CartRepository } from '../../repositories/cart.repository';
 
 /**
@@ -34,8 +34,8 @@ export class CartQueryService {
     return this.cartRepository.getCartWithItemsById(cartId);
   }
 
-  getCartWithItemsAndShopById(cartId: string) {
-    return this.cartRepository.getCartWithItemsAndShopById(cartId);
+  getCartWithItemsAndShopById(cartId: string, tx?: DrizzleTx) {
+    return this.cartRepository.getCartWithItemsAndShopById(cartId, tx);
   }
 
   getCartItem(
@@ -62,8 +62,8 @@ export class CartQueryService {
     return this.cartRepository.getCartTotalQuantity(cartId);
   }
 
-  getInventoryByVariantIds(variantIds: string[]) {
-    return this.cartRepository.getInventoryByVariantIds(variantIds);
+  getInventoryByVariantIds(variantIds: string[], tx?: DrizzleTx) {
+    return this.cartRepository.getInventoryByVariantIds(variantIds, tx);
   }
 
   getInventoryByVariantId(variantId: string) {

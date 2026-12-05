@@ -40,7 +40,7 @@ import { districtTranslationsTable } from '@/_db/drizzle/schema/location/distric
 import { shopShippingRatesTable } from '@/_db/drizzle/schema/shop/shop.shipping-rates.schema';
 import { TOrderStatus, TPaymentStatus } from '@/_db/drizzle/enum';
 import { Injectable } from '@nestjs/common';
-import type { TLockTransaction } from '@/libs/db/types';
+import type { DrizzleTx, TLockTransaction } from '@/libs/db/types';
 import { Order } from '../domain/order.entity';
 import { OrderGroup } from '../domain/order-group.entity';
 import {
@@ -340,12 +340,13 @@ export class OrderRepository {
   async getShopShippingRatesForDistrict(
     shopIds: string[],
     districtId: string,
+    tx?: DrizzleTx,
   ): Promise<Array<{ shopId: string; cost: string }>> {
     if (shopIds.length === 0) {
       return [];
     }
 
-    return this.db.client.query.shopShippingRatesTable.findMany({
+    return this.db.getExecutor(tx).query.shopShippingRatesTable.findMany({
       where: and(
         inArray(shopShippingRatesTable.shopId, shopIds),
         eq(shopShippingRatesTable.districtId, districtId),
@@ -360,8 +361,10 @@ export class OrderRepository {
   async getDistrictTranslatedName(
     districtId: string,
     lang: string,
+    tx?: DrizzleTx,
   ): Promise<string> {
-    const [row] = await this.db.client
+    const [row] = await this.db
+      .getExecutor(tx)
       .select({
         districtName: districtTranslationsTable.name,
       })

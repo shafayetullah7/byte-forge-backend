@@ -7,11 +7,16 @@ import {
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { I18nService } from 'nestjs-i18n';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import { OrderStatusEnum, PaymentStatusEnum } from '@/_db/drizzle/enum';
+import {
+  OrderStatusEnum,
+  PaymentStatusEnum,
+  ProductStatusEnum,
+} from '@/_db/drizzle/enum';
 import {
   OrderCartIntegration,
   OrderUserAddressIntegration,
 } from '@/libs/integrations/order';
+import { getCartQuantityError } from '@/libs/cart/quantity.util';
 import { computeStockStatus } from '@/libs/cart/stock.util';
 import { resolveTranslation } from '@/libs/utils/resolve-translation.util';
 import {
@@ -65,106 +70,132 @@ export class PlaceOrderCommand {
       throw new BadRequestException('This address does not belong to you');
     }
 
-    const cart = await this.cartIntegration.getCartWithItemsAndShopById(
-      params.cartId,
-    );
-    if (!cart || cart.items.length === 0) {
-      throw new NotFoundException('Cart is empty');
-    }
-
-    const itemIdSet = new Set(params.itemIds);
-    const selectedItems = cart.items.filter((item) => itemIdSet.has(item.id));
-
-    if (selectedItems.length === 0) {
-      throw new BadRequestException('No valid items selected for order');
-    }
-
-    const variantIds = selectedItems.map((item) => item.variantId);
-    const inventories =
-      await this.cartIntegration.getInventoryByVariantIds(variantIds);
-    const inventoryMap = new Map(
-      inventories.map((inv) => [inv.variantId, inv]),
-    );
-
-    const items: PlaceOrderItem[] = selectedItems.map((item) => {
-      const variant = item.variant;
-      const product = variant?.product;
-      const shop = product?.shop;
-      const translation = product?.translations?.find((t) => t.locale === lang);
-      const variantTranslation = variant?.translations?.find(
-        (t) => t.locale === lang,
-      );
-      const shopTranslation = resolveTranslation(
-        shop?.translations ?? null,
-        lang,
-      );
-
-      return {
-        id: item.id,
-        variantId: item.variantId,
-        productId: product?.id ?? '',
-        quantity: item.quantity,
-        price: variant?.price ?? '0.00',
-        productName: translation?.name ?? 'Unknown Product',
-        productSlug: product?.slug ?? '',
-        shopId: product?.shopId ?? '',
-        shopName: shopTranslation?.name ?? 'Unknown Shop',
-        variantTitle: variantTranslation?.title ?? undefined,
-        sku: variant?.sku ?? undefined,
-      };
-    });
-
-    const stockCheckErrors: string[] = [];
-    for (const item of items) {
-      const inventory = inventoryMap.get(item.variantId) ?? null;
-      const stockInfo = computeStockStatus(inventory);
-
-      if (stockInfo.stockStatus === 'out_of_stock') {
-        stockCheckErrors.push(`${item.productName} is out of stock`);
-      } else if (
-        stockInfo.stockStatus === 'low_stock' &&
-        stockInfo.availableQuantity !== null &&
-        stockInfo.availableQuantity < item.quantity
-      ) {
-        stockCheckErrors.push(
-          `Insufficient stock for ${item.productName}. Available: ${stockInfo.availableQuantity}, Requested: ${item.quantity}`,
-        );
-      }
-    }
-
-    if (stockCheckErrors.length > 0) {
-      throw new BadRequestException(stockCheckErrors);
-    }
-
-    const shopGroups = new Map<string, PlaceOrderItem[]>();
-    for (const item of items) {
-      const existing = shopGroups.get(item.shopId) || [];
-      existing.push(item);
-      shopGroups.set(item.shopId, existing);
-    }
-
-    await this.assertShopsAcceptOrders(shopGroups, lang);
-
-    const districtId = address.districtId;
-    const shopIds = Array.from(shopGroups.keys());
-
-    const shippingRates =
-      await this.orderRepository.getShopShippingRatesForDistrict(
-        shopIds,
-        districtId,
-      );
-
-    const rateMap = new Map<string, string>();
-    for (const rate of shippingRates) {
-      rateMap.set(rate.shopId, rate.cost);
-    }
-
-    const districtName = await this.orderRepository.getDistrictTranslatedName(
-      districtId,
-      lang,
-    );
-
     const result = await this.db.transaction(async (tx) => {
+      const lockedCart = await this.cartIntegration.getCartById(
+        params.cartId,
+        { tx, lock: true },
+      );
+      if (!lockedCart || lockedCart.userId !== params.userId) {
+        throw new NotFoundException('Cart not found');
+      }
+
+      const cart = await this.cartIntegration.getCartWithItemsAndShopById(
+        params.cartId,
+        tx,
+      );
+      if (!cart || cart.items.length === 0) {
+        throw new NotFoundException('Cart is empty');
+      }
+
+      const itemIdSet = new Set(params.itemIds);
+      const selectedItems = cart.items.filter((item) => itemIdSet.has(item.id));
+
+      if (
+        itemIdSet.size === 0 ||
+        itemIdSet.size !== params.itemIds.length ||
+        selectedItems.length !== itemIdSet.size
+      ) {
+        throw new BadRequestException('No valid items selected for order');
+      }
+
+      for (const item of selectedItems) {
+        if (
+          !item.variant?.isActive ||
+          item.variant.product?.status !== ProductStatusEnum.ACTIVE ||
+          !item.variant.product.shop
+        ) {
+          throw new BadRequestException('Selected product is not available');
+        }
+        const quantityError = getCartQuantityError(item.quantity);
+        if (quantityError) throw new BadRequestException(quantityError);
+      }
+
+      const variantIds = selectedItems.map((item) => item.variantId);
+      const inventories =
+        await this.cartIntegration.getInventoryByVariantIds(variantIds, tx);
+      const inventoryMap = new Map(
+        inventories.map((inv) => [inv.variantId, inv]),
+      );
+
+      const items: PlaceOrderItem[] = selectedItems.map((item) => {
+        const variant = item.variant;
+        const product = variant?.product;
+        const shop = product?.shop;
+        const translation = product?.translations?.find((t) => t.locale === lang);
+        const variantTranslation = variant?.translations?.find(
+          (t) => t.locale === lang,
+        );
+        const shopTranslation = resolveTranslation(
+          shop?.translations ?? null,
+          lang,
+        );
+
+        return {
+          id: item.id,
+          variantId: item.variantId,
+          productId: product?.id ?? '',
+          quantity: item.quantity,
+          price: variant?.price ?? '0.00',
+          productName: translation?.name ?? 'Unknown Product',
+          productSlug: product?.slug ?? '',
+          shopId: product?.shopId ?? '',
+          shopName: shopTranslation?.name ?? 'Unknown Shop',
+          variantTitle: variantTranslation?.title ?? undefined,
+          sku: variant?.sku ?? undefined,
+        };
+      });
+
+      const stockCheckErrors: string[] = [];
+      for (const item of items) {
+        const inventory = inventoryMap.get(item.variantId) ?? null;
+        const stockInfo = computeStockStatus(inventory);
+
+        if (stockInfo.stockStatus === 'out_of_stock') {
+          stockCheckErrors.push(`${item.productName} is out of stock`);
+        } else if (
+          stockInfo.availableQuantity !== null &&
+          stockInfo.availableQuantity < item.quantity
+        ) {
+          stockCheckErrors.push(
+            `Insufficient stock for ${item.productName}. Available: ${stockInfo.availableQuantity}, Requested: ${item.quantity}`,
+          );
+        }
+      }
+
+      if (stockCheckErrors.length > 0) {
+        throw new BadRequestException(stockCheckErrors);
+      }
+
+      const shopGroups = new Map<string, PlaceOrderItem[]>();
+      for (const item of items) {
+        const existing = shopGroups.get(item.shopId) || [];
+        existing.push(item);
+        shopGroups.set(item.shopId, existing);
+      }
+
+      await this.assertShopsAcceptOrders(shopGroups, lang);
+
+      const districtId = address.districtId;
+      const shopIds = Array.from(shopGroups.keys());
+
+      const shippingRates =
+        await this.orderRepository.getShopShippingRatesForDistrict(
+          shopIds,
+          districtId,
+          tx,
+        );
+
+      const rateMap = new Map<string, string>();
+      for (const rate of shippingRates) {
+        rateMap.set(rate.shopId, rate.cost);
+      }
+
+      const districtName = await this.orderRepository.getDistrictTranslatedName(
+        districtId,
+        lang,
+        tx,
+      );
+
       let groupTotal = 0;
       const orderResults: PlaceOrderResult['orders'] = [];
       const orderNumbers: string[] = [];
@@ -281,7 +312,10 @@ export class PlaceOrderCommand {
         { tx },
       );
 
-      await this.cartIntegration.removeOrderedItems(params.itemIds, { tx });
+      await this.cartIntegration.removeOrderedItems(
+        selectedItems.map((item) => item.id),
+        { tx },
+      );
 
       return {
         orderGroupId: orderGroup.id,

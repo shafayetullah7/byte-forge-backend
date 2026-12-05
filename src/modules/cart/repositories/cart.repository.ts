@@ -446,8 +446,8 @@ export class CartRepository {
     });
   }
 
-  async getCartWithItemsAndShopById(cartId: string) {
-    return await this.db.client.query.cartsTable.findFirst({
+  async getCartWithItemsAndShopById(cartId: string, tx?: DrizzleTx) {
+    return await this.db.getExecutor(tx).query.cartsTable.findFirst({
       where: eq(cartsTable.id, cartId),
       with: {
         items: {
