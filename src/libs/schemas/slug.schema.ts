@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SLUG_REGEX } from '../constants/regex.constants';
 
 /**
  * Reusable Zod schema for URL-safe slugs.
@@ -17,6 +18,6 @@ export const SlugSchema = z
   .min(1, 'Slug is required')
   .max(255, 'Slug must be at most 255 characters')
   .regex(
-    /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+    SLUG_REGEX,
     'Slug must be lowercase alphanumeric with hyphens only (e.g. low-light)',
   );
