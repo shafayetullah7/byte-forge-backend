@@ -79,10 +79,7 @@ export function getCancellationPaymentError(
   paymentMethod: string | null,
   paymentStatus: string,
 ): string | undefined {
-  if (
-    paymentStatus === 'COMPLETED' ||
-    paymentStatus === 'PARTIALLY_REFUNDED'
-  ) {
+  if (paymentStatus === 'COMPLETED' || paymentStatus === 'PARTIALLY_REFUNDED') {
     return 'Payment must be refunded before cancelling this order.';
   }
   if (paymentMethod !== 'COD' && paymentStatus === 'PROCESSING') {

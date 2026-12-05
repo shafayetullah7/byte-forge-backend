@@ -288,7 +288,9 @@ export class InventoryCommandService {
       tx,
     );
     const reserved = movements
-      .filter((m) => m.movementType === InventoryMovementTypeEnum.ORDER_RESERVED)
+      .filter(
+        (m) => m.movementType === InventoryMovementTypeEnum.ORDER_RESERVED,
+      )
       .reduce((sum, m) => sum + m.newReserved - m.previousReserved, 0);
     const closed = movements.some(
       (m) =>

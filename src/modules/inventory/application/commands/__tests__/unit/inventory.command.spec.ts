@@ -52,13 +52,10 @@ describe('InventoryCommandService reservation release', () => {
 
     await command.releaseOrderReservation([item], 'order', 'user', tx);
 
-    expect(repository.lockVariants).toHaveBeenCalledWith(
-      [item.variantId],
-      tx,
+    expect(repository.lockVariants).toHaveBeenCalledWith([item.variantId], tx);
+    expect(repository.lockVariants.mock.invocationCallOrder[0]).toBeLessThan(
+      repository.findByVariantId.mock.invocationCallOrder[0],
     );
-    expect(
-      repository.lockVariants.mock.invocationCallOrder[0],
-    ).toBeLessThan(repository.findByVariantId.mock.invocationCallOrder[0]);
     expect(repository.findByVariantId).toHaveBeenCalledWith(item.variantId, tx);
     expect(repository.update).toHaveBeenCalledWith(
       row.id,

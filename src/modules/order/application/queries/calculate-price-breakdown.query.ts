@@ -3,6 +3,11 @@ import {
   OrderCartIntegration,
   OrderUserAddressIntegration,
 } from '@/libs/integrations/order';
+import { formatMoney } from '@/libs/cart/money.util';
+import {
+  assertOrderAmount,
+  calculateShopTotals,
+} from '../utils/calculate-shop-totals';
 import { computeLineTotal, computeStockStatus } from '@/libs/cart/stock.util';
 import { resolveTranslation } from '@/libs/utils/resolve-translation.util';
 import { OrderRepository } from '../../repositories/order.repository';
@@ -144,35 +149,33 @@ export class CalculatePriceBreakdownQuery {
       }
 
       const shopBreakdowns: ShopBreakdown[] = [];
-      let subtotal = 0;
-      let totalShipping = 0;
+      let subtotal = 0n;
+      let totalShipping = 0n;
+      let tax = 0n;
 
       for (const [shopId, shopItems] of shopGroups) {
-        const itemsSubtotal = shopItems.reduce(
-          (sum, item) => sum + parseFloat(item.lineTotal),
-          0,
-        );
-        const shippingCost = parseFloat(rateMap.get(shopId) ?? '0');
-
-        totalShipping += shippingCost;
-        subtotal += itemsSubtotal;
+        const totals = calculateShopTotals(shopItems, rateMap.get(shopId));
+        totalShipping += totals.shipping;
+        subtotal += totals.subtotal;
+        tax += totals.tax;
 
         shopBreakdowns.push({
           shopId,
           shopName: shopItems[0].shopName,
           items: shopItems,
-          itemsSubtotal: itemsSubtotal.toFixed(2),
-          shippingCost: shippingCost.toFixed(2),
+          itemsSubtotal: formatMoney(totals.subtotal),
+          shippingCost: formatMoney(totals.shipping),
         });
       }
 
-      const tax = 0;
+      const total = subtotal + totalShipping + tax;
+      assertOrderAmount(total);
 
       return {
-        subtotal: subtotal.toFixed(2),
-        shipping: totalShipping.toFixed(2),
-        tax: tax.toFixed(2),
-        total: (subtotal + totalShipping + tax).toFixed(2),
+        subtotal: formatMoney(subtotal),
+        shipping: formatMoney(totalShipping),
+        tax: formatMoney(tax),
+        total: formatMoney(total),
         shopBreakdowns,
       };
     } catch (error) {

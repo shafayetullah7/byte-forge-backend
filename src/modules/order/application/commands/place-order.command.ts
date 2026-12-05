@@ -17,6 +17,11 @@ import {
   OrderUserAddressIntegration,
 } from '@/libs/integrations/order';
 import { getCartQuantityError } from '@/libs/cart/quantity.util';
+import { formatMoney, lineTotalMinor } from '@/libs/cart/money.util';
+import {
+  assertOrderAmount,
+  calculateShopTotals,
+} from '../utils/calculate-shop-totals';
 import { computeStockStatus } from '@/libs/cart/stock.util';
 import { resolveTranslation } from '@/libs/utils/resolve-translation.util';
 import {
@@ -202,7 +207,17 @@ export class PlaceOrderCommand {
 
       await this.inventoryCommandService.lockOrderVariants(variantIds, tx);
 
-      let groupTotal = 0;
+      const totalsByShop = new Map(
+        Array.from(shopGroups, ([shopId, shopItems]) => [
+          shopId,
+          calculateShopTotals(shopItems, rateMap.get(shopId)),
+        ]),
+      );
+      const groupTotal = [...totalsByShop.values()].reduce(
+        (sum, totals) => sum + totals.total,
+        0n,
+      );
+      assertOrderAmount(groupTotal);
       const orderResults: PlaceOrderResult['orders'] = [];
       const orderNumbers: string[] = [];
 
@@ -215,15 +230,7 @@ export class PlaceOrderCommand {
       );
 
       for (const [shopId, shopItems] of shopGroups) {
-        const itemsSubtotal = shopItems.reduce(
-          (sum, item) => sum + parseFloat(item.price) * item.quantity,
-          0,
-        );
-        const shippingCost = parseFloat(rateMap.get(shopId) ?? '0');
-        const tax = 0;
-        const shopTotal = itemsSubtotal + shippingCost + tax;
-
-        groupTotal += shopTotal;
+        const { subtotal, shipping, tax, total } = totalsByShop.get(shopId)!;
 
         const orderNumber = await this.orderRepository.nextOrderNumber({ tx });
 
@@ -234,10 +241,10 @@ export class PlaceOrderCommand {
             shopId,
             groupId: orderGroup.id,
             status: OrderStatusEnum.PENDING_PAYMENT,
-            subtotal: itemsSubtotal.toFixed(2),
-            shippingCost: shippingCost.toFixed(2),
-            tax: tax.toFixed(2),
-            total: shopTotal.toFixed(2),
+            subtotal: formatMoney(subtotal),
+            shippingCost: formatMoney(shipping),
+            tax: formatMoney(tax),
+            total: formatMoney(total),
             paymentStatus: PaymentStatusEnum.PENDING,
             paymentMethod: catalogMethod.key,
             paymentMethodId: catalogMethod.id,
@@ -257,7 +264,7 @@ export class PlaceOrderCommand {
           sku: item.sku ?? null,
           unitPrice: item.price,
           quantity: item.quantity,
-          subtotal: (parseFloat(item.price) * item.quantity).toFixed(2),
+          subtotal: formatMoney(lineTotalMinor(item.price, item.quantity)),
         }));
 
         await this.orderRepository.createOrderItems(orderItemsData, { tx });
@@ -307,14 +314,14 @@ export class PlaceOrderCommand {
           orderNumber: order.orderNumber,
           shopId,
           shopName: shopItems[0].shopName,
-          total: shopTotal.toFixed(2),
+          total: formatMoney(total),
           itemCount: shopItems.length,
         });
       }
 
       await this.orderRepository.updateOrderGroup(
         orderGroup.id,
-        { totalAmount: groupTotal.toFixed(2) },
+        { totalAmount: formatMoney(groupTotal) },
         { tx },
       );
 
@@ -326,7 +333,7 @@ export class PlaceOrderCommand {
       return {
         orderGroupId: orderGroup.id,
         orderNumbers,
-        totalAmount: groupTotal.toFixed(2),
+        totalAmount: formatMoney(groupTotal),
         orders: orderResults,
       };
     });

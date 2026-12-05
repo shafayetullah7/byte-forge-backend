@@ -1,3 +1,4 @@
+import { formatMoney, lineTotalMinor } from './money.util';
 import type { TInventory } from '@/_db/drizzle/schema';
 import {
   StockStatusEnum,
@@ -54,5 +55,5 @@ export function toVariantStockProjection(inventory: TInventory): {
 }
 
 export function computeLineTotal(price: string, quantity: number): string {
-  return (parseFloat(price) * quantity).toFixed(2);
+  return formatMoney(lineTotalMinor(price, quantity));
 }
