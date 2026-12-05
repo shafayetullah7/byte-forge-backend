@@ -111,18 +111,6 @@ import { SearchModule } from './modules/search/search.module';
       provide: APP_FILTER,
       useClass: AllExceptionsFilter,
     },
-    // {
-    //   provide: APP_FILTER,
-    //   useClass: HttpExceptionFilter,
-    // },
-    // {
-    //   provide: APP_FILTER,
-    //   useClass: ZodExceptionFilter,
-    // },
-    // {
-    //   provide: APP_FILTER,
-    //   useClass: DrizzleExceptionFilter,
-    // },
     {
       provide: APP_PIPE,
       useFactory: createNativeSchemaPipe,

@@ -195,28 +195,6 @@ export class AllExceptionsFilter implements ExceptionFilter {
     return this.appEnvService.NODE_ENV === 'production';
   }
 
-  private getHttpStatus(code: ErrorCode): number {
-    switch (code) {
-      case ErrorCode.BAD_REQUEST:
-      case ErrorCode.VALIDATION_ERROR:
-        return HttpStatus.BAD_REQUEST;
-      case ErrorCode.UNAUTHORIZED:
-        return HttpStatus.UNAUTHORIZED;
-      case ErrorCode.FORBIDDEN:
-        return HttpStatus.FORBIDDEN;
-      case ErrorCode.NOT_FOUND:
-        return HttpStatus.NOT_FOUND;
-      case ErrorCode.CONFLICT:
-        return HttpStatus.CONFLICT;
-      case ErrorCode.TOO_MANY_REQUESTS:
-        return HttpStatus.TOO_MANY_REQUESTS;
-      case ErrorCode.METHOD_NOT_ALLOWED:
-        return HttpStatus.METHOD_NOT_ALLOWED;
-      default:
-        return HttpStatus.INTERNAL_SERVER_ERROR;
-    }
-  }
-
   private getErrorCode(
     exception: HttpException,
     status: HttpStatus,

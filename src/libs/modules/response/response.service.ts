@@ -23,7 +23,7 @@ export class ResponseService {
 
   error(payload: {
     message: string;
-    statusCode: HttpStatus; // ✅ Added: Required HTTP status code
+    statusCode: HttpStatus;
     code?: ErrorCode;
     details?: string;
     warnings?: WarningDto[];
@@ -38,53 +38,10 @@ export class ResponseService {
         details: payload.details,
         validationErrors: payload.validationErrors,
       },
-      statusCode: payload.statusCode, // ✅ Added: Include in response
+      statusCode: payload.statusCode,
       timestamp: new Date().toISOString(),
     };
   }
-
-  // warning({
-  //   message,
-  //   warnings,
-  //   statusCode = 200,
-  // }: {
-  //   message: string;
-  //   warnings: WarningDto[];
-  //   statusCode?: number;
-  // }): SuccessResponse<null> {
-  //   return {
-  //     success: true,
-  //     statusCode,
-  //     message,
-  //     data: null,
-  //     warnings,
-  //     timestamp: new Date().toISOString(),
-  //   };
-  // }
-
-  // successWithWarnings<T>({
-  //   message,
-  //   data,
-  //   warnings,
-  //   meta,
-  //   statusCode = 200,
-  // }: {
-  //   message: string;
-  //   data: T;
-  //   warnings: WarningDto[];
-  //   meta?: any;
-  //   statusCode?: number;
-  // }): SuccessResponse<T> {
-  //   return {
-  //     success: true,
-  //     statusCode,
-  //     message,
-  //     data,
-  //     warnings,
-  //     meta,
-  //     timestamp: new Date().toISOString(),
-  //   };
-  // }
 
   paginated<T>(payload: {
     message: string;
