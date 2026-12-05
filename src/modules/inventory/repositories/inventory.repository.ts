@@ -37,6 +37,32 @@ export class InventoryRepository {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(${hash})`);
   }
 
+  async lockVariants(variantIds: string[], tx: DrizzleTx): Promise<void> {
+    const keys = [...new Set(variantIds.map((id) => this.uuidToHash(id)))];
+    keys.sort((a, b) => a - b);
+    for (const key of keys) {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(${key})`);
+    }
+  }
+
+  async findOrderMovements(
+    inventoryId: string,
+    orderId: string,
+    tx: DrizzleTx,
+  ): Promise<TInventoryMovement[]> {
+    return tx
+      .select()
+      .from(inventoryMovementsTable)
+      .where(
+        and(
+          eq(inventoryMovementsTable.inventoryId, inventoryId),
+          eq(inventoryMovementsTable.referenceType, 'order'),
+          eq(inventoryMovementsTable.referenceId, orderId),
+        ),
+      )
+      .execute();
+  }
+
   /**
    * Get or create inventory for a variant within a transaction
    * Uses advisory lock to prevent race conditions

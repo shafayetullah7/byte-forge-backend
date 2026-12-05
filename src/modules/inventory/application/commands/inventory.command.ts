@@ -81,19 +81,43 @@ export class InventoryCommandService {
     );
   }
 
+  async lockOrderVariants(variantIds: string[], tx: DrizzleTx): Promise<void> {
+    await this.inventoryRepository.lockVariants(variantIds, tx);
+  }
+
   async reserveForOrder(
     items: OrderInventoryItem[],
     orderId: string,
     userId: string,
     tx: DrizzleTx,
   ): Promise<void> {
+    await this.lockOrderVariants(
+      items.map((item) => item.variantId),
+      tx,
+    );
     for (const item of items) {
+      if (!Number.isInteger(item.quantity) || item.quantity <= 0) {
+        throw new BadRequestException('Invalid order inventory quantity');
+      }
       const row = await this.inventoryRepository.getOrCreateInventory(
         item.variantId,
         item.shopId,
         tx,
       );
       const inventory = mapInventoryRowToEntity(row);
+      const movements = await this.inventoryRepository.findOrderMovements(
+        inventory.id,
+        orderId,
+        tx,
+      );
+      if (
+        movements.some(
+          (movement) =>
+            movement.movementType === InventoryMovementTypeEnum.ORDER_RESERVED,
+        )
+      ) {
+        continue;
+      }
 
       try {
         inventory.assertCanReserve(item.quantity, item.productName);
@@ -144,18 +168,27 @@ export class InventoryCommandService {
     userId: string,
     tx: DrizzleTx,
   ): Promise<void> {
+    await this.lockOrderVariants(
+      items.map((item) => item.variantId),
+      tx,
+    );
     for (const item of items) {
-      await this.inventoryRepository.acquireAdvisoryLock(item.variantId, tx);
+      if (!Number.isInteger(item.quantity) || item.quantity <= 0) {
+        throw new BadRequestException('Invalid order inventory quantity');
+      }
       const row = await this.inventoryRepository.findByVariantId(
         item.variantId,
         tx,
       );
 
-      if (!row?.trackInventory) {
+      if (!row) {
         continue;
       }
 
       const inventory = mapInventoryRowToEntity(row);
+      if (!(await this.hasOpenReservation(inventory, item, orderId, tx))) {
+        continue;
+      }
       const { previousQuantity, previousReserved, newReserved } =
         inventory.releaseReservation(item.quantity);
 
@@ -193,15 +226,22 @@ export class InventoryCommandService {
     userId: string,
     tx: DrizzleTx,
   ): Promise<void> {
+    await this.lockOrderVariants(
+      items.map((item) => item.variantId),
+      tx,
+    );
     for (const item of items) {
-      const row = await this.inventoryRepository.getOrCreateInventory(
+      if (!Number.isInteger(item.quantity) || item.quantity <= 0) {
+        throw new BadRequestException('Invalid order inventory quantity');
+      }
+      const row = await this.inventoryRepository.findByVariantId(
         item.variantId,
-        item.shopId,
         tx,
       );
-      const inventory = mapInventoryRowToEntity(row);
+      if (!row) continue;
 
-      if (!inventory.trackInventory) {
+      const inventory = mapInventoryRowToEntity(row);
+      if (!(await this.hasOpenReservation(inventory, item, orderId, tx))) {
         continue;
       }
 
@@ -219,7 +259,7 @@ export class InventoryCommandService {
           inventoryId: inventory.id,
           shopId: item.shopId,
           movementType: InventoryMovementTypeEnum.ORDER_FULFILLED,
-          quantityChange: -item.quantity,
+          quantityChange: newQuantity - previousQuantity,
           previousQuantity,
           newQuantity,
           previousReserved,
@@ -234,6 +274,39 @@ export class InventoryCommandService {
 
       await this.syncProjection(item.variantId, inventory, tx);
     }
+  }
+
+  private async hasOpenReservation(
+    inventory: Inventory,
+    item: OrderInventoryItem,
+    orderId: string,
+    tx: DrizzleTx,
+  ): Promise<boolean> {
+    const movements = await this.inventoryRepository.findOrderMovements(
+      inventory.id,
+      orderId,
+      tx,
+    );
+    const reserved = movements
+      .filter((m) => m.movementType === InventoryMovementTypeEnum.ORDER_RESERVED)
+      .reduce((sum, m) => sum + m.newReserved - m.previousReserved, 0);
+    const closed = movements.some(
+      (m) =>
+        m.movementType === InventoryMovementTypeEnum.ORDER_CANCELLED ||
+        m.movementType === InventoryMovementTypeEnum.ORDER_FULFILLED,
+    );
+    if (closed || reserved === 0) return false;
+
+    if (
+      reserved !== item.quantity ||
+      inventory.reservedQuantity < reserved ||
+      inventory.quantity < reserved
+    ) {
+      throw new BadRequestException(
+        'Order inventory reservation is inconsistent',
+      );
+    }
+    return true;
   }
 
   private async syncProjection(

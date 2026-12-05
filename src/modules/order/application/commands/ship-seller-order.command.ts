@@ -84,8 +84,10 @@ export class ShipSellerOrderCommand {
         rethrowOrderDomainError(error);
       }
 
-      const orderItems =
-        await this.orderRepository.getOrderItemsByOrderId(orderId, tx);
+      const orderItems = await this.orderRepository.getOrderItemsByOrderId(
+        orderId,
+        tx,
+      );
 
       const previousStatus = order.status;
       const shippedAt = new Date();

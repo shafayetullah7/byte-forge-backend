@@ -21,7 +21,18 @@ describe('InventoryCommandService reservation release', () => {
 
   function setup(inventory: TInventory | undefined) {
     const repository = {
-      acquireAdvisoryLock: jest.fn().mockResolvedValue(undefined),
+      lockVariants: jest.fn().mockResolvedValue(undefined),
+      findOrderMovements: jest.fn().mockResolvedValue(
+        inventory?.trackInventory
+          ? [
+              {
+                movementType: InventoryMovementTypeEnum.ORDER_RESERVED,
+                previousReserved: 0,
+                newReserved: 2,
+              },
+            ]
+          : [],
+      ),
       findByVariantId: jest.fn().mockResolvedValue(inventory),
       update: jest.fn().mockResolvedValue(undefined),
       createMovement: jest.fn().mockResolvedValue(undefined),
@@ -41,12 +52,12 @@ describe('InventoryCommandService reservation release', () => {
 
     await command.releaseOrderReservation([item], 'order', 'user', tx);
 
-    expect(repository.acquireAdvisoryLock).toHaveBeenCalledWith(
-      item.variantId,
+    expect(repository.lockVariants).toHaveBeenCalledWith(
+      [item.variantId],
       tx,
     );
     expect(
-      repository.acquireAdvisoryLock.mock.invocationCallOrder[0],
+      repository.lockVariants.mock.invocationCallOrder[0],
     ).toBeLessThan(repository.findByVariantId.mock.invocationCallOrder[0]);
     expect(repository.findByVariantId).toHaveBeenCalledWith(item.variantId, tx);
     expect(repository.update).toHaveBeenCalledWith(
@@ -93,15 +104,38 @@ describe('InventoryCommandService reservation release', () => {
     expect(projection.syncFromInventory).not.toHaveBeenCalled();
   });
 
-  it('does not reduce the reserved quantity below zero', async () => {
+  it('rejects inconsistent reservations instead of consuming unrelated stock', async () => {
     const { command, repository } = setup({ ...row, reservedQuantity: 1 });
+
+    await expect(
+      command.releaseOrderReservation([item], 'order', 'user', tx),
+    ).rejects.toThrow('Order inventory reservation is inconsistent');
+    expect(repository.update).not.toHaveBeenCalled();
+  });
+
+  it('does not release a reservation twice', async () => {
+    const { command, repository } = setup(row);
+    repository.findOrderMovements.mockResolvedValueOnce([
+      {
+        movementType: InventoryMovementTypeEnum.ORDER_RESERVED,
+        previousReserved: 0,
+        newReserved: 2,
+      },
+      { movementType: InventoryMovementTypeEnum.ORDER_CANCELLED },
+    ]);
 
     await command.releaseOrderReservation([item], 'order', 'user', tx);
 
-    expect(repository.update).toHaveBeenCalledWith(
-      row.id,
-      { quantity: 10, reservedQuantity: 0 },
-      tx,
-    );
+    expect(repository.update).not.toHaveBeenCalled();
+    expect(repository.createMovement).not.toHaveBeenCalled();
+  });
+
+  it('does not fulfill stock that was never reserved for the order', async () => {
+    const { command, repository } = setup(row);
+    repository.findOrderMovements.mockResolvedValueOnce([]);
+
+    await command.fulfillOrder([item], 'order', 'user', tx);
+
+    expect(repository.update).not.toHaveBeenCalled();
   });
 });

@@ -200,6 +200,8 @@ export class PlaceOrderCommand {
         tx,
       );
 
+      await this.inventoryCommandService.lockOrderVariants(variantIds, tx);
+
       let groupTotal = 0;
       const orderResults: PlaceOrderResult['orders'] = [];
       const orderNumbers: string[] = [];

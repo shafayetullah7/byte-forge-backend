@@ -72,8 +72,10 @@ export class CancelSellerOrderCommand {
         rethrowOrderDomainError(error);
       }
 
-      const orderItems =
-        await this.orderRepository.getOrderItemsByOrderId(orderId, tx);
+      const orderItems = await this.orderRepository.getOrderItemsByOrderId(
+        orderId,
+        tx,
+      );
 
       await this.orderRepository.save(order, { tx });
 
