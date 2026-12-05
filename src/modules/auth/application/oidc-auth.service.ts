@@ -265,21 +265,7 @@ export class OidcAuthService {
       code_verifier: verifier,
     });
 
-    const response = await this.oidcFetch(`${issuer}/token`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body,
-    });
-
-    if (!response.ok) {
-      const errorBody = await response.text();
-      this.logger.warn(
-        `OIDC token exchange failed (${response.status}): ${errorBody.slice(0, 500)}`,
-      );
-      throw new UnauthorizedException('OIDC token exchange failed');
-    }
-
-    return (await response.json()) as OidcTokenResponse;
+    return this.requestTokens(issuer, body, 'token exchange');
   }
 
   private async refreshTokens(
@@ -292,6 +278,14 @@ export class OidcAuthService {
       refresh_token: refreshToken,
     });
 
+    return this.requestTokens(issuer, body, 'refresh');
+  }
+
+  private async requestTokens(
+    issuer: string,
+    body: URLSearchParams,
+    operation: 'token exchange' | 'refresh',
+  ): Promise<OidcTokenResponse> {
     const response = await this.oidcFetch(`${issuer}/token`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -301,9 +295,9 @@ export class OidcAuthService {
     if (!response.ok) {
       const errorBody = await response.text();
       this.logger.warn(
-        `OIDC refresh failed (${response.status}): ${errorBody.slice(0, 500)}`,
+        `OIDC ${operation} failed (${response.status}): ${errorBody.slice(0, 500)}`,
       );
-      throw new UnauthorizedException('OIDC refresh failed');
+      throw new UnauthorizedException(`OIDC ${operation} failed`);
     }
 
     return (await response.json()) as OidcTokenResponse;

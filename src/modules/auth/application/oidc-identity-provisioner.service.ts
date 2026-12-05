@@ -52,14 +52,7 @@ export class OidcIdentityProvisionerService {
   async resolveFromToken(
     token: OidcAccessTokenContext,
   ): Promise<OidcProvisionedUser> {
-    if (!token.sub) {
-      throw new UnauthorizedException('Invalid access token');
-    }
-
-    const email = token.email?.trim().toLowerCase();
-    if (!email) {
-      throw new BadRequestException('Access token missing email claim');
-    }
+    const email = this.requireIdentityEmail(token);
 
     const existingLink = await this.userIdentityRepository.findByAuthSub(
       token.sub,
@@ -74,14 +67,7 @@ export class OidcIdentityProvisionerService {
   async provisionFromToken(
     token: OidcAccessTokenContext,
   ): Promise<OidcProvisionedUser> {
-    if (!token.sub) {
-      throw new UnauthorizedException('Invalid access token');
-    }
-
-    const email = token.email?.trim().toLowerCase();
-    if (!email) {
-      throw new BadRequestException('Access token missing email claim');
-    }
+    const email = this.requireIdentityEmail(token);
 
     const existingLink = await this.userIdentityRepository.findByAuthSub(
       token.sub,
@@ -121,6 +107,19 @@ export class OidcIdentityProvisionerService {
 
       return this.provisionNewUser(token, email, tx);
     });
+  }
+
+  private requireIdentityEmail(token: OidcAccessTokenContext): string {
+    if (!token.sub) {
+      throw new UnauthorizedException('Invalid access token');
+    }
+
+    const email = token.email?.trim().toLowerCase();
+    if (!email) {
+      throw new BadRequestException('Access token missing email claim');
+    }
+
+    return email;
   }
 
   private async resolveLinkedUserReadOnly(
