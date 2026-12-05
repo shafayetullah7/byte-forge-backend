@@ -21,6 +21,10 @@ import { ErrorCode } from '../modules/response/dto/error.schema';
 import { ResponseValidationError } from '../modules/response/dto/response.validation.error.schema';
 import { AppEnvService } from '../../_config/app-env/app-env.service';
 import { ZodValidationException } from 'nestjs-zod';
+import {
+  SchemaValidationException,
+  type SchemaIssue,
+} from '../schemas/native-schema.pipe';
 import { I18nContext, I18nService } from 'nestjs-i18n';
 
 @Catch()
@@ -46,13 +50,17 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const i18n = I18nContext.current();
     const lang = i18n ? i18n.lang : 'en';
 
-    // 1. Zod Validation Errors
-    if (exception instanceof ZodValidationException) {
-      const validationErrors = this.formatZodErrors(exception, lang);
-      const zodError = exception.getZodError() as ZodError;
-      this.logger.error(
-        `Validation Error [${JSON.stringify(zodError.issues)}]`,
-      );
+    // 1. Schema validation errors (native and legacy during migration)
+    if (
+      exception instanceof SchemaValidationException ||
+      exception instanceof ZodValidationException
+    ) {
+      const issues =
+        exception instanceof SchemaValidationException
+          ? exception.issues
+          : (exception.getZodError() as ZodError).issues;
+      const validationErrors = this.formatSchemaIssues(issues, lang);
+      this.logger.error(`Validation Error [${JSON.stringify(issues)}]`);
       return this.responseService.error({
         statusCode: HttpStatus.BAD_REQUEST,
         code: ErrorCode.VALIDATION_ERROR,
@@ -151,7 +159,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     let validationErrors: ResponseValidationError[] = [];
 
     if (res instanceof ZodValidationException) {
-      validationErrors = this.formatZodErrors(res, lang);
+      validationErrors = this.formatSchemaIssues((res.getZodError() as ZodError).issues, lang);
       return this.responseService.error({
         statusCode: HttpStatus.BAD_REQUEST,
         code: ErrorCode.VALIDATION_ERROR,
@@ -297,24 +305,28 @@ export class AllExceptionsFilter implements ExceptionFilter {
     return undefined;
   }
 
-  private formatZodErrors(
-    zodError: ZodValidationException,
+  private formatSchemaIssues(
+    issues: readonly SchemaIssue[],
     lang: string,
   ): ResponseValidationError[] {
-    const error = zodError.getZodError() as ZodError;
-    // console.log('zodError', zodError);
-    return error.issues.map((issue) => {
-      let args: Record<string, number> = {};
-      if (issue.code === 'too_small') {
-        args = { count: (issue as { minimum?: number }).minimum! };
-      } else if (issue.code === 'too_big') {
-        args = { count: (issue as { maximum?: number }).maximum! };
-      }
+    return issues.map((issue) => {
+      const bound =
+        issue.code === 'too_small'
+          ? issue.minimum
+          : issue.code === 'too_big'
+            ? issue.maximum
+            : undefined;
+      const args = typeof bound === 'number' ? { count: bound } : {};
+      const field = issue.path
+        ?.map((segment) =>
+          String(typeof segment === 'object' ? segment.key : segment),
+        )
+        .join('.');
 
       return {
-        field: issue.path.join('.') || 'unknown_field',
+        field: field || 'unknown_field',
         message: this.i18n.t(issue.message, { lang, args }),
-        code: issue.code,
+        code: typeof issue.code === 'string' ? issue.code : undefined,
       };
     });
   }

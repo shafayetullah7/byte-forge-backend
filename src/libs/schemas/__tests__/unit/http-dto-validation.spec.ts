@@ -5,7 +5,10 @@ import {
   LoginLocalAdminDto,
   loginLocalAdminSchema,
 } from '@/modules/auth/controllers/dto/login.local.admin.dto';
-import { createNativeSchemaPipe } from '../../native-schema.pipe';
+import {
+  createNativeSchemaPipe,
+  SchemaValidationException,
+} from '../../native-schema.pipe';
 import { ListProductsQueryDto } from '@/modules/catalog/controllers/dto/list-products-query.dto';
 
 describe('HTTP DTO validation contract', () => {
@@ -89,20 +92,42 @@ describe('Native Standard Schema validation pilot', () => {
     expect(result).toEqual({ email: 'admin@example.com', password: 'test' });
   });
 
-  it('preserves the actual Zod issue metadata used by the legacy filter', async () => {
+  it('preserves actual Zod issue metadata used by the error filter', async () => {
     try {
       await pipe.transform({}, metadata);
       throw new Error('Native validation must reject invalid login');
     } catch (error) {
-      expect(error).toBeInstanceOf(ZodValidationException);
-      if (!(error instanceof ZodValidationException)) throw error;
-      const validation: unknown = error.getZodError();
-      expect(validation).toEqual({
-        issues: expect.arrayContaining([
-          expect.objectContaining({ path: ['email'], code: 'invalid_type' }),
-          expect.objectContaining({ path: ['password'], code: 'invalid_type' }),
-        ]),
-      });
+      expect(error).toBeInstanceOf(SchemaValidationException);
+      if (!(error instanceof SchemaValidationException)) throw error;
+      expect(error.issues.map(({ path, code }) => ({ path, code }))).toEqual(
+        [
+          { path: ['email'], code: 'invalid_type' },
+          { path: ['password'], code: 'invalid_type' },
+        ],
+      );
+    }
+  });
+
+  it('preserves numeric bounds and nested paths for translated errors', async () => {
+    const schema = z.object({
+      nested: z.object({ quantity: z.number().min(1).max(5) }),
+    });
+    const metadata: ArgumentMetadata = { type: 'body', schema };
+    for (const [quantity, expected] of [
+      [0, { code: 'too_small', minimum: 1 }],
+      [6, { code: 'too_big', maximum: 5 }],
+    ] as const) {
+      try {
+        await pipe.transform({ nested: { quantity } }, metadata);
+        throw new Error('Native validation must reject out-of-range values');
+      } catch (error) {
+        if (!(error instanceof SchemaValidationException)) throw error;
+        expect(error.issues).toHaveLength(1);
+        expect(error.issues[0]).toMatchObject({
+          path: ['nested', 'quantity'],
+          ...expected,
+        });
+      }
     }
   });
 });
