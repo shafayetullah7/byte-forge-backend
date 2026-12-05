@@ -99,12 +99,10 @@ describe('Native Standard Schema validation pilot', () => {
     } catch (error) {
       expect(error).toBeInstanceOf(SchemaValidationException);
       if (!(error instanceof SchemaValidationException)) throw error;
-      expect(error.issues.map(({ path, code }) => ({ path, code }))).toEqual(
-        [
-          { path: ['email'], code: 'invalid_type' },
-          { path: ['password'], code: 'invalid_type' },
-        ],
-      );
+      expect(error.issues.map(({ path, code }) => ({ path, code }))).toEqual([
+        { path: ['email'], code: 'invalid_type' },
+        { path: ['password'], code: 'invalid_type' },
+      ]);
     }
   });
 

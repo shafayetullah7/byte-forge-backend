@@ -191,7 +191,7 @@ replace(filter,
   '    // 1. Schema validation errors\n    if (exception instanceof SchemaValidationException) {\n      const issues = exception.issues;',
 );
 replace(filter,
-  '    if (res instanceof ZodValidationException) {\n      validationErrors = this.formatSchemaIssues((res.getZodError() as ZodError).issues, lang);',
+  '    if (res instanceof ZodValidationException) {\n      validationErrors = this.formatSchemaIssues(\n        (res.getZodError() as ZodError).issues,\n        lang,\n      );',
   '    if (res instanceof SchemaValidationException) {\n      validationErrors = this.formatSchemaIssues(res.issues, lang);',
 );
 const test = readFileSync(regressionTest, 'utf8');

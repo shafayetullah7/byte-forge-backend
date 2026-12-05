@@ -159,7 +159,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
     let validationErrors: ResponseValidationError[] = [];
 
     if (res instanceof ZodValidationException) {
-      validationErrors = this.formatSchemaIssues((res.getZodError() as ZodError).issues, lang);
+      validationErrors = this.formatSchemaIssues(
+        (res.getZodError() as ZodError).issues,
+        lang,
+      );
       return this.responseService.error({
         statusCode: HttpStatus.BAD_REQUEST,
         code: ErrorCode.VALIDATION_ERROR,
