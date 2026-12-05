@@ -3,7 +3,11 @@ import { OrderDomainError } from '../../order.errors';
 import { OrderStatus } from '../../order-status';
 import { ORDER_STATUS_TRANSITIONS } from '../../order-policy';
 
-function order(status: OrderStatus): Order {
+function order(
+  status: OrderStatus,
+  paymentMethod = 'COD',
+  paymentStatus = 'PENDING',
+): Order {
   return new Order({
     id: 'order',
     orderNumber: 'BF-2026-12-0001',
@@ -15,8 +19,8 @@ function order(status: OrderStatus): Order {
     shippingCost: '0.00',
     tax: '0.00',
     total: '10.00',
-    paymentStatus: 'PENDING',
-    paymentMethod: 'COD',
+    paymentStatus,
+    paymentMethod,
     paymentMethodId: null,
     notes: null,
     cancelledAt: null,
@@ -59,5 +63,38 @@ describe('order transition policy', () => {
     expect(() =>
       order(OrderStatus.PROCESSING).updateStatusBySeller(OrderStatus.CANCELLED),
     ).toThrow(OrderDomainError);
+  });
+
+  it('does not ship an unpaid online order', () => {
+    const entity = order(OrderStatus.CONFIRMED, 'CARD');
+    expect(() => entity.markShipped()).toThrow(OrderDomainError);
+    expect(entity.status).toBe(OrderStatus.CONFIRMED);
+  });
+
+  it('does not complete an unpaid online order', () => {
+    const entity = order(OrderStatus.DELIVERED, 'CARD');
+    expect(() => entity.complete()).toThrow(OrderDomainError);
+    expect(entity.status).toBe(OrderStatus.DELIVERED);
+  });
+
+  it('completes valid COD payment on completion', () => {
+    const entity = order(OrderStatus.DELIVERED);
+    entity.complete();
+    expect(entity.status).toBe(OrderStatus.COMPLETED);
+    expect(entity.paymentStatus).toBe('COMPLETED');
+  });
+
+  it('prevents cancellation of paid orders without refund handling', () => {
+    const entity = order(OrderStatus.PROCESSING, 'CARD', 'COMPLETED');
+    expect(() => entity.cancelByBuyer()).toThrow(OrderDomainError);
+    expect(() => entity.cancelBySeller()).toThrow(OrderDomainError);
+    expect(entity.status).toBe(OrderStatus.PROCESSING);
+  });
+
+  it('allows cancellation once an online payment has been refunded', () => {
+    const entity = order(OrderStatus.PROCESSING, 'CARD', 'REFUNDED');
+    entity.cancelBySeller();
+    expect(entity.status).toBe(OrderStatus.CANCELLED);
+    expect(entity.paymentStatus).toBe('REFUNDED');
   });
 });

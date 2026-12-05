@@ -8,7 +8,11 @@ import {
   TShopStatus,
 } from '@/_db/drizzle/enum/shop.status.enum';
 import type { TShipment } from '@/_db/drizzle/schema';
-import { getAllowedOrderTransitions } from '../domain/order-policy';
+import {
+  getAllowedOrderTransitions,
+  getCancellationPaymentError,
+  getFulfillmentPaymentError,
+} from '../domain/order-policy';
 
 export type SellerOrderActionKey =
   | 'ACCEPT'
@@ -56,6 +60,7 @@ export function buildSellerPaymentContext(
 export function buildSellerActionDescriptors(params: {
   status: TOrderStatus;
   paymentMethod: string | null;
+  paymentStatus?: string;
   shipment: TShipment | null;
   shopStatus: TShopStatus;
   subscriptionFulfillmentAllowed?: boolean;
@@ -85,15 +90,26 @@ export function buildSellerActionDescriptors(params: {
     const isCancelAction =
       descriptor.key === 'CANCEL' || descriptor.key === 'REJECT';
     const blockedBySubscription = subscriptionBlocked && !isCancelAction;
+    const paymentError = isCancelAction
+      ? getCancellationPaymentError(
+          params.paymentMethod,
+          params.paymentStatus ?? 'PENDING',
+        )
+      : descriptor.key === 'SHIP' || descriptor.key === 'CONFIRM_PAYMENT'
+        ? getFulfillmentPaymentError(
+            params.paymentMethod,
+            params.paymentStatus ?? 'PENDING',
+          )
+        : undefined;
 
     descriptors.push({
       ...descriptor,
-      disabled: shopInactive || blockedBySubscription,
+      disabled: shopInactive || blockedBySubscription || Boolean(paymentError),
       disabledReason: shopInactive
         ? shopDisabledReason
         : blockedBySubscription
           ? subscriptionDisabledReason
-          : null,
+          : (paymentError ?? null),
     });
   };
 

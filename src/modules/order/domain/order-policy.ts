@@ -73,3 +73,34 @@ export function canBuyerCancelOrder(status: OrderStatus): boolean {
 export function canSellerCancelOrder(status: OrderStatus): boolean {
   return SELLER_CANCELLABLE_STATUSES.includes(status);
 }
+
+/** Do not imply a refund or cancel an in-flight online payment locally. */
+export function getCancellationPaymentError(
+  paymentMethod: string | null,
+  paymentStatus: string,
+): string | undefined {
+  if (
+    paymentStatus === 'COMPLETED' ||
+    paymentStatus === 'PARTIALLY_REFUNDED'
+  ) {
+    return 'Payment must be refunded before cancelling this order.';
+  }
+  if (paymentMethod !== 'COD' && paymentStatus === 'PROCESSING') {
+    return 'Payment is still processing. Cancellation is unavailable.';
+  }
+  return undefined;
+}
+
+export function getFulfillmentPaymentError(
+  paymentMethod: string | null,
+  paymentStatus: string,
+): string | undefined {
+  if (paymentStatus === 'COMPLETED') return undefined;
+  if (
+    paymentMethod === 'COD' &&
+    (paymentStatus === 'PENDING' || paymentStatus === 'PROCESSING')
+  ) {
+    return undefined;
+  }
+  return 'Order payment must be valid before fulfillment.';
+}

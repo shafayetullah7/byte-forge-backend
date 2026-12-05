@@ -129,6 +129,7 @@ export function mapSellerOrder(
     availableActions: buildSellerActionDescriptors({
       status: order.status,
       paymentMethod: order.paymentMethod,
+      paymentStatus: order.paymentStatus,
       shipment: order.shipment,
       shopStatus: shopContext.status,
       subscriptionFulfillmentAllowed:

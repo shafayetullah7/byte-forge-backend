@@ -3,6 +3,8 @@ import {
   assertOrderTransition,
   assertSellerCanCancelOrder,
   getAllowedOrderTransitions,
+  getCancellationPaymentError,
+  getFulfillmentPaymentError,
 } from './order-policy';
 import { OrderDomainError } from './order.errors';
 import { OrderStatus, isTerminalOrderStatus } from './order-status';
@@ -98,6 +100,7 @@ export class Order {
       return;
     }
     assertBuyerCanCancelOrder(this.status);
+    this.assertCancellationPayment();
     this.applyCancellation(reason);
   }
 
@@ -106,6 +109,7 @@ export class Order {
       return;
     }
     assertSellerCanCancelOrder(this.status);
+    this.assertCancellationPayment();
     this.applyCancellation(reason);
   }
 
@@ -145,17 +149,36 @@ export class Order {
 
   prepareForShipment(): void {
     assertOrderTransition(this.status, OrderStatus.SHIPPED);
+    this.assertFulfillmentPayment();
   }
 
   markShipped(): void {
+    this.prepareForShipment();
     this.transitionTo(OrderStatus.SHIPPED);
   }
 
   complete(): void {
+    this.assertFulfillmentPayment();
     this.transitionTo(OrderStatus.COMPLETED);
     if (this.paymentMethod === 'COD') {
       this.paymentStatus = 'COMPLETED';
     }
+  }
+
+  private assertCancellationPayment(): void {
+    const error = getCancellationPaymentError(
+      this.paymentMethod,
+      this.paymentStatus,
+    );
+    if (error) throw new OrderDomainError(error);
+  }
+
+  private assertFulfillmentPayment(): void {
+    const error = getFulfillmentPaymentError(
+      this.paymentMethod,
+      this.paymentStatus,
+    );
+    if (error) throw new OrderDomainError(error);
   }
 
   private applyCancellation(reason?: string | null): void {

@@ -33,4 +33,17 @@ describe('buildSellerActionDescriptors subscription gate', () => {
     const ship = actions.find((action) => action.key === 'SHIP');
     expect(ship?.disabled).toBe(false);
   });
+
+  it('disables shipment for an unpaid online order', () => {
+    const actions = buildSellerActionDescriptors({
+      status: OrderStatusEnum.CONFIRMED,
+      paymentMethod: PaymentMethodEnum.CARD,
+      paymentStatus: 'PENDING',
+      shipment: null,
+      shopStatus: ShopStatusEnum.ACTIVE,
+    });
+    expect(actions.find((action) => action.key === 'SHIP')?.disabled).toBe(
+      true,
+    );
+  });
 });
