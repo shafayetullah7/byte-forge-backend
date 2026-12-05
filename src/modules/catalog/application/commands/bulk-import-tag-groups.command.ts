@@ -341,9 +341,14 @@ export class BulkImportTagGroupsCommand {
           );
 
           const tagTranslationsData: TNewTagTranslation[] = [];
-          for (let i = 0; i < insertedTags.length; i++) {
-            const insertedTag = insertedTags[i];
-            const tagDto = tagsToCreate[i];
+          const tagsBySlug = new Map(
+            tagsToCreate.map((tag) => [tag.slug, tag]),
+          );
+          for (const insertedTag of insertedTags) {
+            const tagDto = tagsBySlug.get(insertedTag.slug);
+            if (!tagDto) {
+              throw new Error('Unexpected tag returned from insert');
+            }
             for (const translation of tagDto.translations) {
               tagTranslationsData.push({
                 tagId: insertedTag.id,

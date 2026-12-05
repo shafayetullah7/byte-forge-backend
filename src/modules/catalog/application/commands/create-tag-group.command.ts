@@ -62,9 +62,14 @@ export class CreateTagGroupCommand {
           );
 
           const tagTranslationsData: TNewTagTranslation[] = [];
-          for (let i = 0; i < insertedTags.length; i++) {
-            const insertedTag = insertedTags[i];
-            const tagDto = createTagGroupDto.tags[i];
+          const tagsBySlug = new Map(
+            createTagGroupDto.tags.map((tag) => [tag.slug, tag]),
+          );
+          for (const insertedTag of insertedTags) {
+            const tagDto = tagsBySlug.get(insertedTag.slug);
+            if (!tagDto) {
+              throw new Error('Unexpected tag returned from insert');
+            }
 
             for (const t of tagDto.translations) {
               tagTranslationsData.push({

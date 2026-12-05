@@ -247,11 +247,7 @@ export class BulkImportCategoriesCommand {
       await this.hierarchyRepository.insertNode(tx, parentId, category.id);
 
       if (parentId) {
-        await this.categoryRepository.incrementChildrenCount(
-          parentId,
-          1,
-          tx,
-        );
+        await this.categoryRepository.incrementChildrenCount(parentId, 1, tx);
       }
 
       createdSlugToId.set(node.slug, category.id);

@@ -130,6 +130,62 @@ describe('BulkImportTagGroupsCommand', () => {
     );
   });
 
+  it('matches translations and results by slug, not insert return order', async () => {
+    tagGroupRepository.findBySlug.mockResolvedValue(undefined);
+    tagGroupRepository.create.mockResolvedValue({
+      id: groupId,
+      slug: 'light-requirement',
+    } as never);
+    tagRepository.createMany.mockResolvedValue([
+      { id: 'tag-high', slug: 'high-light', groupId },
+      { id: 'tag-low', slug: 'low-light', groupId },
+    ] as never);
+
+    const result = await command.execute({
+      groups: [
+        {
+          slug: 'light-requirement',
+          translations: { en: { name: 'Light requirement' } },
+          tags: [
+            {
+              slug: 'low-light',
+              translations: { en: { name: 'Low light' } },
+            },
+            {
+              slug: 'high-light',
+              translations: { en: { name: 'High light' } },
+            },
+          ],
+        },
+      ],
+      options: { dryRun: false, onDuplicate: 'skip' },
+    });
+
+    expect(tagRepository.createManyTranslations).toHaveBeenCalledWith(
+      [
+        {
+          tagId: 'tag-high',
+          locale: 'en',
+          name: 'High light',
+          description: undefined,
+        },
+        {
+          tagId: 'tag-low',
+          locale: 'en',
+          name: 'Low light',
+          description: undefined,
+        },
+      ],
+      expect.anything(),
+    );
+    expect(result.results.find((row) => row.slug === 'low-light')?.id).toBe(
+      'tag-low',
+    );
+    expect(result.results.find((row) => row.slug === 'high-light')?.id).toBe(
+      'tag-high',
+    );
+  });
+
   it('skips existing tag slugs when onDuplicate is skip', async () => {
     tagGroupRepository.findBySlug.mockResolvedValue({
       id: groupId,

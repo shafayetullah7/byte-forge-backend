@@ -53,11 +53,16 @@ export class CreateCategoryCommand {
           );
         }
 
-        const { parentId, translations, ...categoryPayload } = createCategoryDto;
-        const baseEnglishName = translations.find((t) => t.locale === 'en')?.name;
+        const { parentId, translations, ...categoryPayload } =
+          createCategoryDto;
+        const baseEnglishName = translations.find(
+          (t) => t.locale === 'en',
+        )?.name;
 
         if (!baseEnglishName) {
-          throw new BadRequestException('Base English translation is required.');
+          throw new BadRequestException(
+            'Base English translation is required.',
+          );
         }
 
         const finalPayload: TNewCategory = {
