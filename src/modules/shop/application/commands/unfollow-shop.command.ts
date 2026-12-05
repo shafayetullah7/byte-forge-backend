@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { ShopFollowRepository } from '../../repositories/shop-follow.repository';
 import { ShopRepository } from '../../repositories/shop.repository';
 
@@ -7,16 +8,19 @@ export class UnfollowShopCommand {
   constructor(
     private readonly shopFollowRepository: ShopFollowRepository,
     private readonly shopRepository: ShopRepository,
+    private readonly db: DrizzleService,
   ) {}
 
   async execute(userId: string, slug: string) {
-    const shop = await this.shopRepository.getShopBySlug(slug);
-    if (!shop) {
-      throw new NotFoundException('Shop not found');
-    }
+    return this.db.transaction(async (tx) => {
+      const shop = await this.shopRepository.findShopBySlug(slug, { tx, lock: true });
+      if (!shop) {
+        throw new NotFoundException('Shop not found');
+      }
 
-    await this.shopFollowRepository.unfollow(shop.id, userId);
+      await this.shopFollowRepository.unfollow(shop.id, userId, tx);
 
-    return { shopId: shop.id, slug: shop.slug };
+      return { shopId: shop.id, slug: shop.slug };
+    });
   }
 }

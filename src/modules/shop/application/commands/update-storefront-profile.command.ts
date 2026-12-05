@@ -13,9 +13,10 @@ export class UpdateStorefrontProfileCommand {
   ) {}
 
   async execute(shopId: string, dto: UpdateStorefrontProfileDto, lang: string) {
-    await this.db.transaction(async (tx) => {
+    return this.db.transaction(async (tx) => {
+      await this.shopRepository.getShopById(shopId, { tx, lock: true });
       const existing =
-        await this.shopRepository.getShopWithTranslations(shopId);
+        await this.shopRepository.getShopWithTranslations(shopId, tx);
 
       for (const locale of ['en', 'bn'] as const) {
         const translation = dto.translations[locale];
@@ -42,8 +43,7 @@ export class UpdateStorefrontProfileCommand {
           tx,
         );
       }
+      return this.getStorefrontQuery.execute(shopId, lang, tx);
     });
-
-    return this.getStorefrontQuery.execute(shopId, lang);
   }
 }

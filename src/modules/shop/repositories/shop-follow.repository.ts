@@ -1,20 +1,23 @@
 import { Injectable } from '@nestjs/common';
 import { and, count, desc, eq } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
+import type { DrizzleTx } from '@/libs/db/types';
 import { shopFollowsTable } from '@/_db/drizzle/schema/shop';
 
 @Injectable()
 export class ShopFollowRepository {
   constructor(private readonly db: DrizzleService) {}
 
-  async follow(shopId: string, userId: string) {
-    const [row] = await this.db.client
+  async follow(shopId: string, userId: string, tx?: DrizzleTx) {
+    const [row] = await this.db.getExecutor(tx)
       .insert(shopFollowsTable)
       .values({ shopId, userId })
-      .onConflictDoNothing()
+      .onConflictDoNothing({
+        target: [shopFollowsTable.shopId, shopFollowsTable.userId],
+      })
       .returning();
     if (row) return row;
-    return this.db.client.query.shopFollowsTable.findFirst({
+    return this.db.getExecutor(tx).query.shopFollowsTable.findFirst({
       where: and(
         eq(shopFollowsTable.shopId, shopId),
         eq(shopFollowsTable.userId, userId),
@@ -22,8 +25,9 @@ export class ShopFollowRepository {
     });
   }
 
-  async unfollow(shopId: string, userId: string) {
-    return this.db.client
+  async unfollow(shopId: string, userId: string, tx?: DrizzleTx) {
+    return this.db
+      .getExecutor(tx)
       .delete(shopFollowsTable)
       .where(
         and(

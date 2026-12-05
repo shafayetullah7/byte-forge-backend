@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import type { ReplaceStorefrontListDto } from '../../controllers/dto/replace-storefront-list.dto';
 import { ShopStorefrontRepository } from '../../repositories/shop-storefront.repository';
 import { GetStorefrontQuery } from '../queries/get-storefront.query';
@@ -8,18 +9,18 @@ export class ReplaceWhyChooseUsCommand {
   constructor(
     private readonly shopStorefrontRepository: ShopStorefrontRepository,
     private readonly getStorefrontQuery: GetStorefrontQuery,
+    private readonly db: DrizzleService,
   ) {}
 
   async execute(shopId: string, dto: ReplaceStorefrontListDto, lang: string) {
-    try {
-      await this.shopStorefrontRepository.replaceWhyChooseUs(shopId, dto.items);
-    } catch (error) {
-      if (error instanceof Error && error.message.includes('Maximum')) {
-        throw new BadRequestException(error.message);
-      }
-      throw error;
-    }
-    return this.getStorefrontQuery.execute(shopId, lang);
+    return this.db.transaction(async (tx) => {
+      await this.shopStorefrontRepository.replaceWhyChooseUs(
+        shopId,
+        dto.items,
+        tx,
+      );
+      return this.getStorefrontQuery.execute(shopId, lang, tx);
+    });
   }
 }
 
@@ -28,17 +29,17 @@ export class ReplaceValuePointsCommand {
   constructor(
     private readonly shopStorefrontRepository: ShopStorefrontRepository,
     private readonly getStorefrontQuery: GetStorefrontQuery,
+    private readonly db: DrizzleService,
   ) {}
 
   async execute(shopId: string, dto: ReplaceStorefrontListDto, lang: string) {
-    try {
-      await this.shopStorefrontRepository.replaceValuePoints(shopId, dto.items);
-    } catch (error) {
-      if (error instanceof Error && error.message.includes('Maximum')) {
-        throw new BadRequestException(error.message);
-      }
-      throw error;
-    }
-    return this.getStorefrontQuery.execute(shopId, lang);
+    return this.db.transaction(async (tx) => {
+      await this.shopStorefrontRepository.replaceValuePoints(
+        shopId,
+        dto.items,
+        tx,
+      );
+      return this.getStorefrontQuery.execute(shopId, lang, tx);
+    });
   }
 }

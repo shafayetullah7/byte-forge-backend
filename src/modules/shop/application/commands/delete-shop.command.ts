@@ -4,6 +4,8 @@ import { Injectable, NotImplementedException } from '@nestjs/common';
 @Injectable()
 export class DeleteShopCommand {
   execute(_shopId: string, _lang: string): Promise<void> {
+    void _shopId;
+    void _lang;
     throw new NotImplementedException('Shop deletion is not supported yet');
   }
 }

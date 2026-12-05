@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isShippingCost } from '../../application/utils/shipping-rate-validation';
 
 export const bulkShippingRateItemSchema = z.object({
   districtId: z.string().uuid({ message: 'message.validation.invalidUuid' }),
@@ -6,10 +7,7 @@ export const bulkShippingRateItemSchema = z.object({
     .union([z.string(), z.number()])
     .transform((val) => String(val))
     .refine(
-      (val) => {
-        const num = parseFloat(val);
-        return !isNaN(num) && num >= 0 && num <= 999999.99;
-      },
+      isShippingCost,
       { message: 'message.validation.invalidShippingCost' },
     ),
   costPerKg: z
@@ -17,10 +15,7 @@ export const bulkShippingRateItemSchema = z.object({
     .optional()
     .transform((val) => (val !== undefined ? String(val) : '0'))
     .refine(
-      (val) => {
-        const num = parseFloat(val);
-        return !isNaN(num) && num >= 0 && num <= 999999.99;
-      },
+      isShippingCost,
       { message: 'message.validation.invalidShippingCostPerKg' },
     ),
 });

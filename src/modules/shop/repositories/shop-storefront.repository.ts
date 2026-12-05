@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { DrizzleTx } from '@/libs/db/types';
 import {
+  shopTable,
   shopWhyChooseUsTable,
   shopWhyChooseUsTranslationsTable,
   shopValuePointsTable,
@@ -68,6 +69,7 @@ export class ShopStorefrontRepository {
     tx?: DrizzleTx,
   ) {
     const run = async (executor: DrizzleTx) => {
+      await this.lockShop(shopId, executor);
       await this.replaceWhyChooseUsItems(shopId, items, executor);
       return this.listWhyChooseUs(shopId, executor);
     };
@@ -82,6 +84,7 @@ export class ShopStorefrontRepository {
     tx?: DrizzleTx,
   ) {
     const run = async (executor: DrizzleTx) => {
+      await this.lockShop(shopId, executor);
       await this.replaceValuePointItems(shopId, items, executor);
       return this.listValuePoints(shopId, executor);
     };
@@ -90,8 +93,13 @@ export class ShopStorefrontRepository {
     return this.db.transaction(run);
   }
 
-  async getCategoriesServed(shopId: string, lang: string): Promise<string[]> {
-    const rows = await this.db.client
+  async getCategoriesServed(
+    shopId: string,
+    lang: string,
+    tx?: DrizzleTx,
+  ): Promise<string[]> {
+    const rows = await this.db
+      .getExecutor(tx)
       .select({
         name: categoryTranslationsTable.name,
       })
@@ -129,13 +137,22 @@ export class ShopStorefrontRepository {
       .filter((name): name is string => Boolean(name?.trim()));
   }
 
+  private async lockShop(shopId: string, tx: DrizzleTx): Promise<void> {
+    const [shop] = await tx
+      .select({ id: shopTable.id })
+      .from(shopTable)
+      .where(eq(shopTable.id, shopId))
+      .for('update');
+    if (!shop) throw new NotFoundException('Shop not found');
+  }
+
   private async replaceWhyChooseUsItems(
     shopId: string,
     items: StorefrontListItemInput[],
     executor: DrizzleTx,
   ) {
     if (items.length > MAX_LIST_ITEMS) {
-      throw new Error(`Maximum ${MAX_LIST_ITEMS} items allowed`);
+      throw new BadRequestException(`Maximum ${MAX_LIST_ITEMS} items allowed`);
     }
 
     const existing = await executor
@@ -147,6 +164,12 @@ export class ShopStorefrontRepository {
     const incomingIds = items
       .map((item) => item.id)
       .filter((id): id is string => Boolean(id));
+    if (new Set(incomingIds).size !== incomingIds.length) {
+      throw new BadRequestException('Duplicate storefront item ID');
+    }
+    if (incomingIds.some((id) => !existingIds.includes(id))) {
+      throw new BadRequestException('Storefront item does not belong to shop');
+    }
     const idsToDelete = existingIds.filter((id) => !incomingIds.includes(id));
 
     if (idsToDelete.length > 0) {
@@ -204,7 +227,7 @@ export class ShopStorefrontRepository {
     executor: DrizzleTx,
   ) {
     if (items.length > MAX_LIST_ITEMS) {
-      throw new Error(`Maximum ${MAX_LIST_ITEMS} items allowed`);
+      throw new BadRequestException(`Maximum ${MAX_LIST_ITEMS} items allowed`);
     }
 
     const existing = await executor
@@ -216,6 +239,12 @@ export class ShopStorefrontRepository {
     const incomingIds = items
       .map((item) => item.id)
       .filter((id): id is string => Boolean(id));
+    if (new Set(incomingIds).size !== incomingIds.length) {
+      throw new BadRequestException('Duplicate storefront item ID');
+    }
+    if (incomingIds.some((id) => !existingIds.includes(id))) {
+      throw new BadRequestException('Storefront item does not belong to shop');
+    }
     const idsToDelete = existingIds.filter((id) => !incomingIds.includes(id));
 
     if (idsToDelete.length > 0) {

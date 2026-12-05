@@ -1,3 +1,4 @@
+import type { DrizzleTx } from '@/libs/db/types';
 import { Injectable } from '@nestjs/common';
 import {
   mapStorefrontListItemForSeller,
@@ -13,14 +14,14 @@ export class GetStorefrontQuery {
     private readonly shopStorefrontRepository: ShopStorefrontRepository,
   ) {}
 
-  async execute(shopId: string, lang: string) {
-    const shop = await this.shopRepository.getShopWithTranslations(shopId);
+  async execute(shopId: string, lang: string, tx?: DrizzleTx) {
+    const shop = await this.shopRepository.getShopWithTranslations(shopId, tx);
     const [whyChooseUs, valuePoints, categoriesServedEn, categoriesServedBn] =
       await Promise.all([
-        this.shopStorefrontRepository.listWhyChooseUs(shopId),
-        this.shopStorefrontRepository.listValuePoints(shopId),
-        this.shopStorefrontRepository.getCategoriesServed(shopId, 'en'),
-        this.shopStorefrontRepository.getCategoriesServed(shopId, 'bn'),
+        this.shopStorefrontRepository.listWhyChooseUs(shopId, tx),
+        this.shopStorefrontRepository.listValuePoints(shopId, tx),
+        this.shopStorefrontRepository.getCategoriesServed(shopId, 'en', tx),
+        this.shopStorefrontRepository.getCategoriesServed(shopId, 'bn', tx),
       ]);
 
     const categoriesPreview =
