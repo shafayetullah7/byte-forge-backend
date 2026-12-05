@@ -29,7 +29,7 @@ import { CookieService } from '@/libs/modules/cookie/cookie.service';
 import { ResponseService } from '@/libs/modules/response/response.service';
 import { AuthenticAdmin } from '@/libs/types';
 import { getClientIp } from '@/libs/utils/get-client-ip';
-import { parseDeviceInfo } from '@/libs/utils/get-divice-info';
+import { parseDeviceInfo } from '@/libs/utils/get-device-info';
 import { AdminAuthService } from '../application/admin-auth.service';
 import { AdminSessionService } from '../application/admin-session.service';
 import { CompleteLocalAdminDto } from './dto/complete.local.admin.dto';
