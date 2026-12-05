@@ -51,6 +51,7 @@ export class UpdateMyShopCommand {
 
       const updatedShop = await this.shopRepository.getShopByOwnerBranding(
         shop.ownerId,
+        tx,
       );
       return mapToLocalizedShopDetails(updatedShop!, lang);
     });

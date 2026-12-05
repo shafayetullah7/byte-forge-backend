@@ -41,6 +41,7 @@ export class ShopProfileSectionService {
 
       const updatedShop = await this.shopRepository.getShopByOwnerBranding(
         shop.ownerId,
+        tx,
       );
       if (!updatedShop) {
         throw new CustomException({

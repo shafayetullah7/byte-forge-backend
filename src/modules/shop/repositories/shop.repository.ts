@@ -196,8 +196,8 @@ export class ShopRepository {
     return row ? mapShopRowToEntity(row) : undefined;
   }
 
-  async getShopWithTranslations(shopId: string) {
-    return this.db.client.query.shopTable.findFirst({
+  async getShopWithTranslations(shopId: string, tx?: DrizzleTx) {
+    return this.db.getExecutor(tx).query.shopTable.findFirst({
       where: eq(shopTable.id, shopId),
       with: { translations: true },
     });
@@ -274,8 +274,8 @@ export class ShopRepository {
     return row ? mapShopRowToEntity(row) : undefined;
   }
 
-  async getShopByOwnerWithRelations(ownerId: string) {
-    return await this.db.client.query.shopTable.findFirst({
+  async getShopByOwnerWithRelations(ownerId: string, tx?: DrizzleTx) {
+    return await this.db.getExecutor(tx).query.shopTable.findFirst({
       where: eq(shopTable.ownerId, ownerId),
       with: {
         translations: true,
@@ -293,8 +293,8 @@ export class ShopRepository {
     });
   }
 
-  async getShopByOwnerBranding(ownerId: string) {
-    return await this.db.client.query.shopTable.findFirst({
+  async getShopByOwnerBranding(ownerId: string, tx?: DrizzleTx) {
+    return await this.db.getExecutor(tx).query.shopTable.findFirst({
       where: eq(shopTable.ownerId, ownerId),
       with: {
         translations: true,

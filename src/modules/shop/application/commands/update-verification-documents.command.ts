@@ -44,138 +44,109 @@ export class UpdateVerificationDocumentsCommand {
         });
       }
 
-      const mediaIds: string[] = [];
-      if (dto.tradeLicenseDocumentId) mediaIds.push(dto.tradeLicenseDocumentId);
-      if (dto.tinDocumentId) mediaIds.push(dto.tinDocumentId);
-      if (dto.utilityBillDocumentId) mediaIds.push(dto.utilityBillDocumentId);
+      const verification = await this.shopVerificationRepository.findOne(
+        { shopId },
+        tx,
+      );
+      if (
+        verification?.status === ShopVerificationStatusEnum.PENDING ||
+        verification?.status === ShopVerificationStatusEnum.REVIEWING
+      ) {
+        throw new CustomException({
+          message: this.i18n.t('message.error.verificationAlreadyPending', {
+            lang,
+          }),
+          statusCode: HttpStatus.BAD_REQUEST,
+          errorCode: ErrorCode.BAD_REQUEST,
+        });
+      }
+      if (verification?.status === ShopVerificationStatusEnum.APPROVED) {
+        throw new CustomException({
+          message: this.i18n.t('message.error.shopAlreadyVerified', { lang }),
+          statusCode: HttpStatus.BAD_REQUEST,
+          errorCode: ErrorCode.BAD_REQUEST,
+        });
+      }
 
-      if (mediaIds.length > 0) {
-        const medias = await this.mediaRepository.findMediaDetailsByIds(
-          mediaIds,
-          { tx, lock: true },
-        );
+      const oldDocuments = [
+        verification?.tradeLicenseDocumentId,
+        verification?.tinDocumentId,
+        verification?.utilityBillDocumentId,
+      ];
+      const nextDocuments = [
+        dto.tradeLicenseDocumentId ?? oldDocuments[0],
+        dto.tinDocumentId ?? oldDocuments[1],
+        dto.utilityBillDocumentId ?? oldDocuments[2],
+      ];
+      const hasChanges =
+        nextDocuments.some((id, index) => id !== oldDocuments[index]) ||
+        (dto.tradeLicenseNumber !== undefined &&
+          dto.tradeLicenseNumber !== verification?.tradeLicenseNumber) ||
+        (dto.tinNumber !== undefined &&
+          dto.tinNumber !== verification?.tinNumber);
 
-        if (medias.find((m) => m.userUploadMedia.userId !== shopRow.ownerId)) {
+      if (!hasChanges || !nextDocuments.some(Boolean)) {
+        throw new CustomException({
+          message: this.i18n.t('message.error.noChangesInResubmission', {
+            lang,
+          }),
+          statusCode: HttpStatus.BAD_REQUEST,
+          errorCode: ErrorCode.BAD_REQUEST,
+        });
+      }
+
+      const oldIds = new Set(
+        oldDocuments.filter((id): id is string => Boolean(id)),
+      );
+      const nextIds = new Set(
+        nextDocuments.filter((id): id is string => Boolean(id)),
+      );
+      const added = [...nextIds].filter((id) => !oldIds.has(id));
+      const removed = [...oldIds].filter((id) => !nextIds.has(id));
+
+      if (added.length > 0) {
+        const medias = await this.mediaRepository.findMediaDetailsByIds(added, {
+          tx,
+          lock: true,
+        });
+        if (medias.some((m) => m.userUploadMedia.userId !== shopRow.ownerId)) {
           throw new CustomException({
             message: this.i18n.t('message.error.mediaNotOwned', { lang }),
             statusCode: HttpStatus.FORBIDDEN,
             errorCode: ErrorCode.FORBIDDEN,
           });
         }
-
-        if (!this.mediaRepository.verifyMediaExistence(mediaIds, medias)) {
+        if (!this.mediaRepository.verifyMediaExistence(added, medias)) {
           throw new CustomException({
             message: this.i18n.t('message.error.mediaNotFound', { lang }),
             statusCode: HttpStatus.NOT_FOUND,
             errorCode: ErrorCode.NOT_FOUND,
           });
         }
-
-        await this.mediaRepository.incrementMediaUsage(mediaIds, tx);
       }
 
-      const verification = await this.shopVerificationRepository.findOne(
-        { shopId },
-        tx,
-      );
-      const hadExistingVerification = Boolean(verification);
-      const previousVerificationStatus = verification?.status;
-
-      if (!verification) {
-        await this.shopVerificationRepository.create(
-          {
-            shopId,
-            status: ShopVerificationStatusEnum.PENDING,
-          },
-          tx,
-        );
-      } else {
-        if (
-          verification.status === ShopVerificationStatusEnum.PENDING ||
-          verification.status === ShopVerificationStatusEnum.REVIEWING
-        ) {
-          if (mediaIds.length > 0) {
-            await this.mediaRepository.decrementMediaUsage(mediaIds, tx);
-          }
-          throw new CustomException({
-            message: this.i18n.t('message.error.verificationAlreadyPending', {
-              lang,
-            }),
-            statusCode: HttpStatus.BAD_REQUEST,
-            errorCode: ErrorCode.BAD_REQUEST,
-          });
+      const shop = mapShopRowToEntity(shopRow);
+      try {
+        if (verification) {
+          shop.resubmitVerificationDocuments(verification.status);
+        } else {
+          shop.submitForReview();
         }
-
-        if (verification.status === ShopVerificationStatusEnum.APPROVED) {
-          if (mediaIds.length > 0) {
-            await this.mediaRepository.decrementMediaUsage(mediaIds, tx);
-          }
-          throw new CustomException({
-            message: this.i18n.t('message.error.shopAlreadyVerified', { lang }),
-            statusCode: HttpStatus.BAD_REQUEST,
-            errorCode: ErrorCode.BAD_REQUEST,
-          });
-        }
-
-        const hasDocumentChanges =
-          (dto.tradeLicenseDocumentId &&
-            dto.tradeLicenseDocumentId !==
-              verification.tradeLicenseDocumentId) ||
-          (dto.tinDocumentId &&
-            dto.tinDocumentId !== verification.tinDocumentId) ||
-          (dto.utilityBillDocumentId &&
-            dto.utilityBillDocumentId !== verification.utilityBillDocumentId);
-
-        const hasNumberChanges =
-          (dto.tradeLicenseNumber !== undefined &&
-            dto.tradeLicenseNumber !== verification.tradeLicenseNumber) ||
-          (dto.tinNumber !== undefined &&
-            dto.tinNumber !== verification.tinNumber);
-
-        if (!hasDocumentChanges && !hasNumberChanges) {
-          if (mediaIds.length > 0) {
-            await this.mediaRepository.decrementMediaUsage(mediaIds, tx);
-          }
-          throw new CustomException({
-            message: this.i18n.t('message.error.noChangesInResubmission', {
-              lang,
-            }),
-            statusCode: HttpStatus.BAD_REQUEST,
-            errorCode: ErrorCode.BAD_REQUEST,
-          });
-        }
-
-        const oldMediaIdsToDecrement: string[] = [];
-        if (
-          dto.tradeLicenseDocumentId &&
-          verification.tradeLicenseDocumentId &&
-          dto.tradeLicenseDocumentId !== verification.tradeLicenseDocumentId
-        ) {
-          oldMediaIdsToDecrement.push(verification.tradeLicenseDocumentId);
-        }
-        if (
-          dto.tinDocumentId &&
-          verification.tinDocumentId &&
-          dto.tinDocumentId !== verification.tinDocumentId
-        ) {
-          oldMediaIdsToDecrement.push(verification.tinDocumentId);
-        }
-        if (
-          dto.utilityBillDocumentId &&
-          verification.utilityBillDocumentId &&
-          dto.utilityBillDocumentId !== verification.utilityBillDocumentId
-        ) {
-          oldMediaIdsToDecrement.push(verification.utilityBillDocumentId);
-        }
-        if (oldMediaIdsToDecrement.length > 0) {
-          await this.mediaRepository.decrementMediaUsage(
-            oldMediaIdsToDecrement,
-            tx,
-          );
-        }
+      } catch (error) {
+        throwIfShopDomainError(error);
+        throw error;
       }
 
-      const updatePayload: Partial<TNewShopVerification> = {};
+      await this.mediaRepository.incrementMediaUsage(added, tx);
+      await this.mediaRepository.decrementMediaUsage(removed, tx);
+      await this.shopRepository.updateShopEntity(shop, tx);
+
+      const updatePayload: Partial<TNewShopVerification> = {
+        status: ShopVerificationStatusEnum.PENDING,
+        rejectionReason: null,
+        adminNotes: null,
+        verifiedAt: null,
+      };
 
       if (dto.tradeLicenseNumber !== undefined) {
         updatePayload.tradeLicenseNumber = dto.tradeLicenseNumber;
@@ -193,35 +164,20 @@ export class UpdateVerificationDocumentsCommand {
         updatePayload.utilityBillDocumentId = dto.utilityBillDocumentId;
       }
 
-      if (
-        dto.tradeLicenseDocumentId ||
-        dto.tinDocumentId ||
-        dto.utilityBillDocumentId
-      ) {
-        updatePayload.status = ShopVerificationStatusEnum.PENDING;
-        updatePayload.rejectionReason = null;
-
-        const shop = mapShopRowToEntity(shopRow);
-        try {
-          if (hadExistingVerification && previousVerificationStatus) {
-            shop.resubmitVerificationDocuments(previousVerificationStatus);
-          } else {
-            shop.submitForReview();
-          }
-        } catch (error) {
-          throwIfShopDomainError(error);
-          throw error;
-        }
-        await this.shopRepository.updateShopEntity(shop, tx);
+      if (verification) {
+        await this.shopVerificationRepository.update(
+          updatePayload,
+          { shopId },
+          tx,
+        );
+      } else {
+        await this.shopVerificationRepository.create(
+          { ...updatePayload, shopId },
+          tx,
+        );
       }
 
-      await this.shopVerificationRepository.update(
-        updatePayload,
-        { shopId },
-        tx,
-      );
-
-      return this.getMyShopVerificationQuery.execute(shopRow.ownerId);
+      return this.getMyShopVerificationQuery.execute(shopRow.ownerId, tx);
     });
   }
 }

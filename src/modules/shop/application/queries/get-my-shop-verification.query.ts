@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { DrizzleTx } from '@/libs/db/types';
 import type { TMedia } from '@/_db/drizzle/schema';
 import { MediaRepository } from '@/modules/media/repositories/media.repository';
 import {
@@ -16,13 +17,20 @@ export class GetMyShopVerificationQuery {
     private readonly mediaRepository: MediaRepository,
   ) {}
 
-  async execute(userId: string): Promise<VerificationStatusResponse | null> {
-    const shop = await this.shopRepository.getShopByOwnerId(userId);
+  async execute(
+    userId: string,
+    tx?: DrizzleTx,
+  ): Promise<VerificationStatusResponse | null> {
+    const shop = await this.shopRepository.getShopByOwnerId(
+      userId,
+      tx ? { tx } : undefined,
+    );
     if (!shop) return null;
 
-    const verification = await this.shopVerificationRepository.findOne({
-      shopId: shop.id,
-    });
+    const verification = await this.shopVerificationRepository.findOne(
+      { shopId: shop.id },
+      tx,
+    );
     if (!verification) return null;
 
     const mediaIds = [
@@ -33,7 +41,10 @@ export class GetMyShopVerificationQuery {
 
     const mediaMap = new Map<string, TMedia>();
     if (mediaIds.length > 0) {
-      const medias = await this.mediaRepository.findMediaDetailsByIds(mediaIds);
+      const medias = await this.mediaRepository.findMediaDetailsByIds(
+        mediaIds,
+        tx ? { tx, lock: false } : undefined,
+      );
       medias.forEach((media) => mediaMap.set(media.media.id, media.media));
     }
 

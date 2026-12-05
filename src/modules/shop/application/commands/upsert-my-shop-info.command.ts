@@ -137,12 +137,14 @@ export class UpsertMyShopInfoCommand {
           }
         }
 
-        await this.shopRepository.update(shopId, updatePayload, tx);
+        if (Object.keys(updatePayload).length > 0) {
+          await this.shopRepository.update(shopId, updatePayload, tx);
+        }
       }
 
       if (dto.translations) {
         const shopWithTranslations =
-          await this.shopRepository.getShopWithTranslations(shopId);
+          await this.shopRepository.getShopWithTranslations(shopId, tx);
         const enCurrent = shopWithTranslations?.translations?.find(
           (t) => t.locale === 'en',
         );
@@ -183,6 +185,7 @@ export class UpsertMyShopInfoCommand {
 
       const updatedShop = await this.shopRepository.getShopByOwnerWithRelations(
         shop.ownerId,
+        tx,
       );
       return mapToLocalizedShopDetails(updatedShop!, lang);
     });

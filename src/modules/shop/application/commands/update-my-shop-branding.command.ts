@@ -40,8 +40,10 @@ export class UpdateMyShopBrandingCommand {
       }
 
       const mediaIds: string[] = [];
-      if (dto.logoId) mediaIds.push(dto.logoId);
-      if (dto.bannerId) mediaIds.push(dto.bannerId);
+      if (dto.logoId && dto.logoId !== shop.logoId) mediaIds.push(dto.logoId);
+      if (dto.bannerId && dto.bannerId !== shop.bannerId) {
+        mediaIds.push(dto.bannerId);
+      }
 
       if (mediaIds.length > 0) {
         const medias = await this.mediaRepository.findMediaDetailsByIds(
@@ -64,38 +66,44 @@ export class UpdateMyShopBrandingCommand {
             errorCode: ErrorCode.NOT_FOUND,
           });
         }
-
-        await this.mediaRepository.incrementMediaUsage(mediaIds, tx);
       }
 
       const oldMediaIdsToDecrement: string[] = [];
-      if (dto.logoId && shop.logoId && dto.logoId !== shop.logoId) {
+      if (
+        dto.logoId !== undefined &&
+        shop.logoId &&
+        dto.logoId !== shop.logoId
+      ) {
         oldMediaIdsToDecrement.push(shop.logoId);
       }
-      if (dto.bannerId && shop.bannerId && dto.bannerId !== shop.bannerId) {
+      if (
+        dto.bannerId !== undefined &&
+        shop.bannerId &&
+        dto.bannerId !== shop.bannerId
+      ) {
         oldMediaIdsToDecrement.push(shop.bannerId);
       }
-      if (oldMediaIdsToDecrement.length > 0) {
-        await this.mediaRepository.decrementMediaUsage(
-          oldMediaIdsToDecrement,
-          tx,
-        );
+      for (const id of mediaIds) {
+        await this.mediaRepository.incrementMediaUsage([id], tx);
+      }
+      for (const id of oldMediaIdsToDecrement) {
+        await this.mediaRepository.decrementMediaUsage([id], tx);
       }
 
-      await this.shopRepository.update(
-        shop.id,
-        {
-          logoId: dto.logoId,
-          bannerId: dto.bannerId,
-          primaryColor: dto.primaryColor,
-          secondaryColor: dto.secondaryColor,
-          accentColor: dto.accentColor,
-        },
-        tx,
-      );
+      const patch = {
+        logoId: dto.logoId,
+        bannerId: dto.bannerId,
+        primaryColor: dto.primaryColor,
+        secondaryColor: dto.secondaryColor,
+        accentColor: dto.accentColor,
+      };
+      if (Object.values(patch).some((value) => value !== undefined)) {
+        await this.shopRepository.update(shop.id, patch, tx);
+      }
 
       const updatedShop = await this.shopRepository.getShopByOwnerBranding(
         shop.ownerId,
+        tx,
       );
       return mapToLocalizedShopDetails(updatedShop!, lang);
     });
