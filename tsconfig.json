@@ -20,14 +20,8 @@
     },
     "incremental": true,
 
-    // Drizzle ORM compatibility settings
     "skipLibCheck": true,
     "strict": true,
-    "strictNullChecks": true,
-    "noImplicitAny": false,
-    "strictBindCallApply": true,
-    "strictFunctionTypes": false,
-    "strictPropertyInitialization": false,
 
     "forceConsistentCasingInFileNames": true,
     "noFallthroughCasesInSwitch": true,

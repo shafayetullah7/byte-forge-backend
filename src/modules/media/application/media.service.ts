@@ -233,11 +233,9 @@ export class MediaService {
       },
     });
 
-    // if (mediaRecords.length !== mediaIds.length) {
-    //   throw new NotFoundException('Not all media records found');
-    // }
-
-    const mediaRecordMap = mediaRecords.reduce((map, record) => {
+    const mediaRecordMap = mediaRecords.reduce<
+      Record<string, (typeof mediaRecords)[number] | undefined>
+    >((map, record) => {
       map[record.media.id] = record;
       return map;
     }, {});

@@ -153,33 +153,3 @@ jobs:
           docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production build app
           docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production run --rm --no-deps --entrypoint sh app -ec 'test "$(id -u)" != 0; test -f dist/main.js; test ! -e .env.production; test "$(node --version)" = "v26.14.0"; test "$(pnpm --version)" = "12.27.0"; node -e "const bcrypt = require(\"bcrypt\"); if (!bcrypt.compareSync(\"test\", bcrypt.hashSync(\"test\", 4))) process.exit(1)"'
           docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production config --format json | python3 -c 'import json,sys; db=json.load(sys.stdin)["services"]["db"]; assert not db.get("ports"), "Production database must not publish a host port"'
-
-  strictness-inventory:
-    name: Strictness diagnostics (not a release gate yet)
-    if: github.ref == 'refs/heads/refactor/backend-tooling'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7.1.0
-        with:
-          node-version-file: .nvmrc
-      - name: Install pinned pnpm and dependencies
-        run: |
-          npm install --global --allow-scripts=pnpm pnpm@12.27.0
-          pnpm install --frozen-lockfile
-      - name: Inventory remaining strictness changes independently
-        shell: bash
-        run: |
-          set -euo pipefail
-          for flag in noImplicitAny strictFunctionTypes strictPropertyInitialization; do
-            echo "BEGIN_STRICTNESS_$flag"
-            if pnpm exec tsc --noEmit --incremental false --pretty false "--$flag" true; then
-              echo "$flag: no diagnostics"
-            else
-              echo "$flag: additional corrections required"
-            fi
-            echo "END_STRICTNESS_$flag"
-          done

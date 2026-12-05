@@ -1,7 +1,8 @@
 import type { TOrderStatus } from '@/_db/drizzle/enum/order-status.enum';
 
+// Login payload fields are supplied by the event producer.
 export class UserLoggedInEvent {
-  userId: string;
+  userId!: string;
   guestToken?: string;
 }
 
