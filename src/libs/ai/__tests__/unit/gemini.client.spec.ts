@@ -98,7 +98,9 @@ describe('Gemini SDK HTTP contract (offline)', () => {
   }
 
   function setup(reply: typeof fetch) {
-    const sdkFetch = jest.fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>().mockImplementation(reply);
+    const sdkFetch = jest
+      .fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>()
+      .mockImplementation(reply);
     const client = new GeminiClient('offline-key', 'gemini-3.6-flash', {
       maxOutputTokens: 4096,
       timeoutMs: 1000,
@@ -117,9 +119,15 @@ describe('Gemini SDK HTTP contract (offline)', () => {
     });
     expect(sdkFetch).toHaveBeenCalledTimes(1);
     const [input, init] = sdkFetch.mock.calls[0];
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const url =
+      typeof input === 'string'
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url;
     expect(url).toContain('/v1beta/models/gemini-3.6-flash:generateContent');
-    const raw = init?.body ?? (input instanceof Request ? await input.text() : undefined);
+    const raw =
+      init?.body ?? (input instanceof Request ? await input.text() : undefined);
     expect(typeof raw).toBe('string');
     if (typeof raw !== 'string') throw new Error('Expected a JSON request');
     const body: unknown = JSON.parse(raw);
@@ -138,15 +146,21 @@ describe('Gemini SDK HTTP contract (offline)', () => {
     [429, 'RESOURCE_EXHAUSTED', 'RATE_LIMITED'],
     [503, 'UNAVAILABLE', 'MODEL_OVERLOADED'],
     [400, 'INVALID_ARGUMENT', 'REQUEST_FAILED'],
-  ])('maps HTTP %i without extra SDK retries', async (status, apiStatus, code) => {
-    const { client, sdkFetch } = setup(() =>
-      Promise.resolve(
-        Response.json({ error: { code: status, status: apiStatus, message: apiStatus } }, { status }),
-      ),
-    );
-    await expect(client.generateJson(params)).rejects.toMatchObject({ code });
-    expect(sdkFetch).toHaveBeenCalledTimes(1);
-  });
+  ])(
+    'maps HTTP %i without extra SDK retries',
+    async (status, apiStatus, code) => {
+      const { client, sdkFetch } = setup(() =>
+        Promise.resolve(
+          Response.json(
+            { error: { code: status, status: apiStatus, message: apiStatus } },
+            { status },
+          ),
+        ),
+      );
+      await expect(client.generateJson(params)).rejects.toMatchObject({ code });
+      expect(sdkFetch).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it.each([
     ['', 'EMPTY_RESPONSE'],
@@ -158,7 +172,9 @@ describe('Gemini SDK HTTP contract (offline)', () => {
 
   it('maps blocked prompts without leaking response contents', async () => {
     const { client } = setup(() =>
-      Promise.resolve(Response.json({ promptFeedback: { blockReason: 'SAFETY' } })),
+      Promise.resolve(
+        Response.json({ promptFeedback: { blockReason: 'SAFETY' } }),
+      ),
     );
     await expect(client.generateJson(params)).rejects.toMatchObject({
       code: 'REQUEST_FAILED',
@@ -166,9 +182,11 @@ describe('Gemini SDK HTTP contract (offline)', () => {
   });
   it('preserves image MIME and base64 bytes in the generation request', async () => {
     const image = Buffer.from([1, 2, 3, 4]);
-    const imageFetch = jest.spyOn(global, 'fetch').mockResolvedValue(
-      new Response(image, { headers: { 'content-type': 'image/png' } }),
-    );
+    const imageFetch = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(
+        new Response(image, { headers: { 'content-type': 'image/png' } }),
+      );
     try {
       const { client, sdkFetch } = setup(() =>
         Promise.resolve(response('{"en":"Plant","bn":"গাছ"}')),
@@ -191,7 +209,12 @@ describe('Gemini SDK HTTP contract (offline)', () => {
             role: 'user',
             parts: [
               { text: params.userText },
-              { inlineData: { mimeType: 'image/png', data: image.toString('base64') } },
+              {
+                inlineData: {
+                  mimeType: 'image/png',
+                  data: image.toString('base64'),
+                },
+              },
             ],
           },
         ],
@@ -210,5 +233,4 @@ describe('Gemini SDK HTTP contract (offline)', () => {
     });
     expect(sdkFetch).toHaveBeenCalledTimes(1);
   });
-
 });

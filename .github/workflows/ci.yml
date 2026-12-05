@@ -232,6 +232,8 @@ jobs:
         run: pnpm peers check
       - name: Reject obsolete validation adapter imports
         run: '! git grep -n "nestjs-zod" -- src tests'
+      - name: Reject obsolete Gemini SDK imports
+        run: '! git grep -n "@google/generative-ai" -- src tests'
 
   database-regression:
     name: Database migration and runtime regression
