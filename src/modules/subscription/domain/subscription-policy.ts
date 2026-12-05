@@ -1,5 +1,8 @@
 import { SubscriptionDurationUnit } from './subscription-duration';
-import { SubscriptionDomainError } from './subscription.errors';
+import {
+  SubscriptionAlreadyActiveError,
+  SubscriptionDomainError,
+} from './subscription.errors';
 import { SubscriptionStatus } from './subscription-status';
 
 export function computeStatus(
@@ -57,15 +60,27 @@ export function extendPeriod(
   return end;
 }
 
+/** Calculate the grant and its invoice period from the same starting point. */
+export function calculateGrantPeriod(
+  currentPeriodEnd: Date | null | undefined,
+  durationValue: number,
+  unit: SubscriptionDurationUnit,
+  now: Date,
+) {
+  const periodStart = new Date(
+    Math.max(currentPeriodEnd?.getTime() ?? now.getTime(), now.getTime()),
+  );
+  const periodEnd = extendPeriod(currentPeriodEnd, durationValue, unit, now);
+  return { periodStart, periodEnd, status: computeStatus(periodEnd, now) };
+}
+
 /** Rejects coupon redeem while an active paid period is still in effect. */
 export function assertCanRedeemCoupon(
   currentPeriodEnd: Date | null | undefined,
   now: Date = new Date(),
 ): void {
-  if (isEntitlementActive(currentPeriodEnd, now)) {
-    throw new SubscriptionDomainError(
-      `Subscription is already active until ${currentPeriodEnd!.toISOString()}`,
-    );
+  if (currentPeriodEnd && isEntitlementActive(currentPeriodEnd, now)) {
+    throw new SubscriptionAlreadyActiveError(currentPeriodEnd);
   }
 }
 

@@ -1,3 +1,4 @@
+import { assertStripeAgreementResolved } from './assert-stripe-agreement-resolved';
 import { ConflictException } from '@nestjs/common';
 import type { DrizzleTx } from '@/libs/db/types';
 import type { TShopSubscription } from '@/_db/drizzle/schema/subscription/shop-subscriptions.schema';
@@ -27,17 +28,9 @@ export async function assertLocalGrantAllowed(
     }
   }
 
-  if (existing?.stripeSubscriptionId) {
-    const subscription = await stripe.retrieveSubscription(
-      existing.stripeSubscriptionId,
-    );
-    if (
-      subscription.status !== 'canceled' &&
-      subscription.status !== 'incomplete_expired'
-    ) {
-      throw new ConflictException(
-        'Resolve the Stripe subscription before granting a local subscription',
-      );
-    }
-  }
+  await assertStripeAgreementResolved(
+    existing?.stripeSubscriptionId,
+    stripe,
+    'Resolve the Stripe subscription before granting a local subscription',
+  );
 }

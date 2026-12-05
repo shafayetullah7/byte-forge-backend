@@ -4,3 +4,10 @@ export class SubscriptionDomainError extends Error {
     this.name = 'SubscriptionDomainError';
   }
 }
+
+export class SubscriptionAlreadyActiveError extends SubscriptionDomainError {
+  constructor(periodEnd: Date) {
+    super(`Subscription is already active until ${periodEnd.toISOString()}`);
+    this.name = 'SubscriptionAlreadyActiveError';
+  }
+}

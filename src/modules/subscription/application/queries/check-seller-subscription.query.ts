@@ -5,11 +5,7 @@ import { shopSubscriptionsTable } from '@/_db/drizzle/schema/subscription/shop-s
 import type { TShopSubscription } from '@/_db/drizzle/schema/subscription/shop-subscriptions.schema';
 import type { DrizzleTx } from '@/libs/db/types';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import {
-  computeStatus,
-  isEntitlementActive,
-  SubscriptionStatus,
-} from '../../domain';
+import { computeStatus, SubscriptionStatus } from '../../domain';
 import type { SellerSubscriptionEntitlement } from '../../mappers/seller-subscription-entitlement.types';
 import { ShopSubscriptionRepository } from '../../repositories/shop-subscription.repository';
 
@@ -104,10 +100,9 @@ export class CheckSellerSubscriptionQuery {
     }
 
     const status = computeStatus(row.currentPeriodEnd, now);
-    const entitled = isEntitlementActive(row.currentPeriodEnd, now);
 
     return {
-      active: entitled,
+      active: status === SubscriptionStatus.ACTIVE,
       status,
       currentPeriodEnd: row.currentPeriodEnd,
       billingProvider: row.billingProvider,

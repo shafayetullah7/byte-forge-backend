@@ -9,7 +9,7 @@ import {
 import { ShopSubscriptionRepository } from '../../repositories/shop-subscription.repository';
 import { SubscriptionInvoiceRepository } from '../../repositories/subscription-invoice.repository';
 
-const RECENT_INVOICE_LIMIT = 10;
+import { RECENT_SUBSCRIPTION_INVOICE_LIMIT } from '../subscription.constants';
 
 @Injectable()
 export class GetAdminShopSubscriptionQuery {
@@ -26,7 +26,7 @@ export class GetAdminShopSubscriptionQuery {
       this.shopSubscriptionRepository.findByShopId(shopId),
       this.subscriptionInvoiceRepository.findByShopId({
         shopId,
-        limit: RECENT_INVOICE_LIMIT,
+        limit: RECENT_SUBSCRIPTION_INVOICE_LIMIT,
       }),
     ]);
 

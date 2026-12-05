@@ -11,8 +11,7 @@ import { SubscriptionBillingProviderEnum } from '@/_db/drizzle/enum/subscription
 import { SubscriptionInvoiceStatusEnum } from '@/_db/drizzle/enum/subscription-invoice-status.enum';
 import { shopTable } from '@/_db/drizzle/schema';
 import {
-  computeStatus,
-  extendPeriod,
+  calculateGrantPeriod,
   SubscriptionDurationUnit,
   SubscriptionDomainError,
 } from '../../domain';
@@ -24,7 +23,7 @@ import {
 import { ShopSubscriptionRepository } from '../../repositories/shop-subscription.repository';
 import { SubscriptionInvoiceRepository } from '../../repositories/subscription-invoice.repository';
 
-const RECENT_INVOICE_LIMIT = 10;
+import { RECENT_SUBSCRIPTION_INVOICE_LIMIT } from '../subscription.constants';
 
 @Injectable()
 export class ExtendShopSubscriptionCommand {
@@ -66,20 +65,13 @@ export class ExtendShopSubscriptionCommand {
           tx,
         );
         const now = new Date();
-        const previousEnd = existing?.currentPeriodEnd ?? null;
-        const periodStart = new Date(
-          Math.max(
-            previousEnd?.getTime() ?? Number.NEGATIVE_INFINITY,
-            now.getTime(),
-          ),
-        );
-        const newPeriodEnd = extendPeriod(
-          previousEnd,
-          durationValue,
-          durationUnit,
-          now,
-        );
-        const status = computeStatus(newPeriodEnd, now);
+        const { periodStart, periodEnd: newPeriodEnd, status } =
+          calculateGrantPeriod(
+            existing?.currentPeriodEnd,
+            durationValue,
+            durationUnit,
+            now,
+          );
 
         const subscription =
           await this.shopSubscriptionRepository.upsertByShopId(
@@ -118,7 +110,7 @@ export class ExtendShopSubscriptionCommand {
         );
 
         const invoices = await this.subscriptionInvoiceRepository.findByShopId(
-          { shopId, limit: RECENT_INVOICE_LIMIT },
+          { shopId, limit: RECENT_SUBSCRIPTION_INVOICE_LIMIT },
           tx,
         );
 

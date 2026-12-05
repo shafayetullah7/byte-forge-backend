@@ -1,10 +1,6 @@
 import type { TShopSubscription } from '@/_db/drizzle/schema/subscription/shop-subscriptions.schema';
 import { SubscriptionBillingProviderEnum } from '@/_db/drizzle/enum/subscription-billing-provider.enum';
-import {
-  computeStatus,
-  isEntitlementActive,
-  SubscriptionStatus,
-} from '../domain';
+import { computeStatus, SubscriptionStatus } from '../domain';
 import type { SubscriptionPlanResponse } from './subscription-plan.mapper';
 
 export type SellerSubscriptionResponse = {
@@ -32,9 +28,10 @@ export function toSellerSubscriptionResponse(
     };
   }
 
+  const status = computeStatus(subscription.currentPeriodEnd, now);
   return {
-    status: computeStatus(subscription.currentPeriodEnd, now),
-    active: isEntitlementActive(subscription.currentPeriodEnd, now),
+    status,
+    active: status === SubscriptionStatus.ACTIVE,
     currentPeriodEnd: subscription.currentPeriodEnd?.toISOString() ?? null,
     billingProvider: subscription.billingProvider,
     cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,

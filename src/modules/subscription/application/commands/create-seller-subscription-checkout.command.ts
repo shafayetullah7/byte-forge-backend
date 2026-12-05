@@ -10,7 +10,12 @@ import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { SubscriptionBillingProviderEnum } from '@/_db/drizzle/enum/subscription-billing-provider.enum';
 import { SubscriptionInvoiceStatusEnum } from '@/_db/drizzle/enum/subscription-invoice-status.enum';
 import { userTable } from '@/_db/drizzle/schema/user/user.schema';
-import { assertCanRedeemCoupon, SubscriptionDomainError } from '../../domain';
+import {
+  assertCanRedeemCoupon,
+  SubscriptionAlreadyActiveError,
+  SubscriptionDomainError,
+} from '../../domain';
+import { assertStripeAgreementResolved } from '../utils/assert-stripe-agreement-resolved';
 import type { CreateSellerSubscriptionCheckoutDto } from '../../controllers/dto/create-seller-subscription-checkout.dto';
 import { StripeSubscriptionProvider } from '../../infrastructure/providers/stripe-subscription.provider';
 import {
@@ -27,9 +32,9 @@ import type { DrizzleTx } from '@/libs/db/types';
 // Keep retries inside Stripe's minimum idempotency-key retention window.
 const CHECKOUT_RETRY_LIMIT_MS = 23 * 60 * 60 * 1000;
 
-type PreparedCheckout =
-  | { checkout: SellerSubscriptionCheckoutResponse }
-  | { invoiceId: string };
+type CheckoutReady = { checkout: SellerSubscriptionCheckoutResponse };
+type CheckoutIntent = { invoiceId: string };
+type PreparedCheckout = CheckoutReady | CheckoutIntent;
 
 @Injectable()
 export class CreateSellerSubscriptionCheckoutCommand {
@@ -139,10 +144,10 @@ export class CreateSellerSubscriptionCheckoutCommand {
       ) {
         throw error;
       }
+      if (error instanceof SubscriptionAlreadyActiveError) {
+        throw new ConflictException(error.message);
+      }
       if (error instanceof SubscriptionDomainError) {
-        if (error.message.includes('already active until')) {
-          throw new ConflictException(error.message);
-        }
         throw new BadRequestException(error.message);
       }
       throw error;
@@ -198,20 +203,11 @@ export class CreateSellerSubscriptionCheckoutCommand {
       tx,
     );
     assertCanRedeemCoupon(existing?.currentPeriodEnd ?? null);
-    if (existing?.stripeSubscriptionId) {
-      const subscription =
-        await this.stripeSubscriptionProvider.retrieveSubscription(
-          existing.stripeSubscriptionId,
-        );
-      if (
-        subscription.status !== 'canceled' &&
-        subscription.status !== 'incomplete_expired'
-      ) {
-        throw new ConflictException(
-          'Resolve the existing Stripe subscription before starting checkout',
-        );
-      }
-    }
+    await assertStripeAgreementResolved(
+      existing?.stripeSubscriptionId,
+      this.stripeSubscriptionProvider,
+      'Resolve the existing Stripe subscription before starting checkout',
+    );
     return existing;
   }
 

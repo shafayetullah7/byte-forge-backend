@@ -392,8 +392,11 @@ export class PlaceOrderCommand {
     tx: DrizzleTx,
   ): Promise<void> {
     const shopIds = Array.from(shopGroups.keys());
-    const entitlements =
-      await this.checkSellerSubscription.executeMany(shopIds, new Date(), tx);
+    const entitlements = await this.checkSellerSubscription.executeMany(
+      shopIds,
+      new Date(),
+      tx,
+    );
 
     const unavailableShopNames = shopIds
       .filter((shopId) => !entitlements.get(shopId)?.active)

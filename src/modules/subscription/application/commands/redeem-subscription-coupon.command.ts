@@ -9,14 +9,12 @@ import { assertLocalGrantAllowed } from '../utils/assert-local-grant-allowed';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { SubscriptionBillingProviderEnum } from '@/_db/drizzle/enum/subscription-billing-provider.enum';
 import { SubscriptionInvoiceStatusEnum } from '@/_db/drizzle/enum/subscription-invoice-status.enum';
-import type { TSubscriptionDurationUnit } from '@/_db/drizzle/enum/subscription-duration-unit.enum';
 import {
   assertCanRedeemCoupon,
   assertCouponDefinitionValid,
-  computeStatus,
-  extendPeriod,
+  calculateGrantPeriod,
   SubscriptionDomainError,
-  SubscriptionDurationUnit,
+  SubscriptionAlreadyActiveError,
 } from '../../domain';
 import type { RedeemSubscriptionCouponDto } from '../../controllers/dto/redeem-subscription-coupon.dto';
 import {
@@ -101,21 +99,13 @@ export class RedeemSubscriptionCouponCommand {
           throw new ConflictException('Coupon redemption limit reached');
         }
 
-        const previousEnd = existingSubscription?.currentPeriodEnd ?? null;
-        const periodStart = new Date(
-          Math.max(
-            previousEnd?.getTime() ?? Number.NEGATIVE_INFINITY,
-            now.getTime(),
-          ),
-        );
-        const durationUnit = toSubscriptionDurationUnit(coupon.durationUnit);
-        const newPeriodEnd = extendPeriod(
-          previousEnd,
-          coupon.durationValue,
-          durationUnit,
-          now,
-        );
-        const status = computeStatus(newPeriodEnd, now);
+        const { periodStart, periodEnd: newPeriodEnd, status } =
+          calculateGrantPeriod(
+            existingSubscription?.currentPeriodEnd,
+            coupon.durationValue,
+            coupon.durationUnit,
+            now,
+          );
 
         const subscription =
           await this.shopSubscriptionRepository.upsertByShopId(
@@ -180,10 +170,10 @@ export class RedeemSubscriptionCouponCommand {
       if (error instanceof ConflictException) {
         throw error;
       }
+      if (error instanceof SubscriptionAlreadyActiveError) {
+        throw new ConflictException(error.message);
+      }
       if (error instanceof SubscriptionDomainError) {
-        if (error.message.includes('already active until')) {
-          throw new ConflictException(error.message);
-        }
         throw new BadRequestException(error.message);
       }
       if (isUniqueConstraintError(error)) {
@@ -194,18 +184,4 @@ export class RedeemSubscriptionCouponCommand {
       throw error;
     }
   }
-}
-
-function toSubscriptionDurationUnit(
-  unit: TSubscriptionDurationUnit,
-): SubscriptionDurationUnit {
-  if (unit === SubscriptionDurationUnit.DAY) {
-    return SubscriptionDurationUnit.DAY;
-  }
-  if (unit === SubscriptionDurationUnit.MONTH) {
-    return SubscriptionDurationUnit.MONTH;
-  }
-  throw new SubscriptionDomainError(
-    `Unsupported duration unit: ${String(unit)}`,
-  );
 }
