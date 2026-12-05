@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { CartQueryService } from '../queries/cart.query';
 import { CartCommandService } from './cart.command';
+import { lockCartOwner } from './lock-cart-owner';
 
 @Injectable()
 export class MergeGuestCartCommand {
@@ -17,6 +18,8 @@ export class MergeGuestCartCommand {
     }
 
     await this.db.transaction(async (tx) => {
+      await lockCartOwner(tx, 'user', userId);
+      await lockCartOwner(tx, 'guest', guestToken);
       const lockTx = { tx, lock: true };
       const userCart = await this.cartQueryService.getCartByUserId(
         userId,

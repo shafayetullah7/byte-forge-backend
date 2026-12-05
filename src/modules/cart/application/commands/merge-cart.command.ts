@@ -126,8 +126,10 @@ export class MergeCartCommand {
         }
 
         const variantIds = updatedCart.items.map((item) => item.variantId);
-        const inventories =
-          await this.cartRepository.getInventoryByVariantIds(variantIds, tx);
+        const inventories = await this.cartRepository.getInventoryByVariantIds(
+          variantIds,
+          tx,
+        );
 
         return {
           mergedCount: params.guestItems.length - failedItems.length,

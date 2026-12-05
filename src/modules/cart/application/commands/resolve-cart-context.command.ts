@@ -3,11 +3,17 @@ import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import type { CartContext } from '@/libs/types/cart-context.type';
 import { CartQueryService } from '../queries/cart.query';
 import { CartCommandService } from './cart.command';
+import { lockCartOwner } from './lock-cart-owner';
 
 const isUniqueConstraintError = (error: unknown): boolean => {
-  if (typeof error !== 'object' || error === null) return false;
-  const code = (error as { code?: string }).code;
-  return code === '23505';
+  let current = error;
+  for (let depth = 0; depth < 5; depth++) {
+    if (typeof current !== 'object' || current === null) return false;
+    const { code, cause } = current as { code?: unknown; cause?: unknown };
+    if (code === '23505') return true;
+    current = cause;
+  }
+  return false;
 };
 
 @Injectable()
@@ -38,6 +44,7 @@ export class ResolveCartContextCommand {
     userId: string,
   ): Promise<{ userId: string; cartId: string }> {
     return await this.db.transaction(async (tx) => {
+      await lockCartOwner(tx, 'user', userId);
       const lockTx = { tx, lock: true };
       const cart = await this.cartQueryService.getCartByUserId(userId, lockTx);
       if (cart) {
@@ -45,11 +52,8 @@ export class ResolveCartContextCommand {
       }
 
       try {
-        const newCart = await this.cartCommandService.createCart(
-          { userId },
-          {
-            tx,
-          },
+        const newCart = await tx.transaction((savepoint) =>
+          this.cartCommandService.createCart({ userId }, { tx: savepoint }),
         );
         return { userId, cartId: newCart.id };
       } catch (error) {
@@ -70,6 +74,7 @@ export class ResolveCartContextCommand {
     guestToken: string,
   ): Promise<{ guestToken: string; cartId: string }> {
     return await this.db.transaction(async (tx) => {
+      await lockCartOwner(tx, 'guest', guestToken);
       const lockTx = { tx, lock: true };
       const cart = await this.cartQueryService.getCartByGuestToken(
         guestToken,
@@ -80,9 +85,8 @@ export class ResolveCartContextCommand {
       }
 
       try {
-        const newCart = await this.cartCommandService.createCart(
-          { guestToken },
-          { tx },
+        const newCart = await tx.transaction((savepoint) =>
+          this.cartCommandService.createCart({ guestToken }, { tx: savepoint }),
         );
         return { guestToken, cartId: newCart.id };
       } catch (error) {
