@@ -18,14 +18,12 @@ import { AdminService } from '../../admin.service';
 
 describe('AdminRegistrationService', () => {
   const drizzle = {
-    client: {
-      select: jest.fn(),
-    },
     transaction: jest.fn(),
   };
 
   const adminService = {
     createAdmin: jest.fn(),
+    existsByUserName: jest.fn(),
   };
 
   const adminLocalAuthRepository = {
@@ -76,13 +74,6 @@ describe('AdminRegistrationService', () => {
     password: 'Secret123!',
   };
 
-  const mockAdminUserNameSelect = (rows: unknown[]) => {
-    const limit = jest.fn().mockResolvedValue(rows);
-    const where = jest.fn().mockReturnValue({ limit });
-    const from = jest.fn().mockReturnValue({ where });
-    drizzle.client.select.mockReturnValue({ from });
-  };
-
   beforeEach(() => {
     jest.clearAllMocks();
 
@@ -111,7 +102,7 @@ describe('AdminRegistrationService', () => {
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
 
     adminLocalAuthRepository.findOne.mockResolvedValue(null);
-    mockAdminUserNameSelect([]);
+    adminService.existsByUserName.mockResolvedValue(false);
     pendingRepository.findByUserNameExcludingEmail.mockResolvedValue(null);
     hashingService.hash
       .mockResolvedValueOnce('hashed-password')
@@ -159,7 +150,7 @@ describe('AdminRegistrationService', () => {
 
   it('rejects OTP request when username already exists on an admin', async () => {
     adminLocalAuthRepository.findOne.mockResolvedValue(null);
-    mockAdminUserNameSelect([{ id: 'existing-admin' }]);
+    adminService.existsByUserName.mockResolvedValue(true);
 
     await expect(
       service.requestRegistrationOtp(payload, 'en'),
@@ -171,7 +162,7 @@ describe('AdminRegistrationService', () => {
 
   it('rejects OTP request when username is reserved by another pending registration', async () => {
     adminLocalAuthRepository.findOne.mockResolvedValue(null);
-    mockAdminUserNameSelect([]);
+    adminService.existsByUserName.mockResolvedValue(false);
     pendingRepository.findByUserNameExcludingEmail.mockResolvedValue({
       email: 'other@example.com',
       userName: payload.userName,
@@ -187,7 +178,7 @@ describe('AdminRegistrationService', () => {
 
   it('rejects OTP request when global rate limit is active', async () => {
     adminLocalAuthRepository.findOne.mockResolvedValue(null);
-    mockAdminUserNameSelect([]);
+    adminService.existsByUserName.mockResolvedValue(false);
     pendingRepository.findByUserNameExcludingEmail.mockResolvedValue(null);
     rateLimiter.assertCanSendOtp.mockRejectedValueOnce(
       new CustomException({
@@ -210,7 +201,7 @@ describe('AdminRegistrationService', () => {
 
   it('replaces pending registration when the same email requests OTP again', async () => {
     adminLocalAuthRepository.findOne.mockResolvedValue(null);
-    mockAdminUserNameSelect([]);
+    adminService.existsByUserName.mockResolvedValue(false);
     pendingRepository.findByUserNameExcludingEmail.mockResolvedValue(null);
     hashingService.hash
       .mockResolvedValueOnce('hashed-password-1')

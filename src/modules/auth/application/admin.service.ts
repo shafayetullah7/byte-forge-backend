@@ -1,14 +1,12 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import { ErrorCode } from '@/libs/modules/response/dto/error.schema';
-import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import { adminTable } from '@/_db/drizzle/schema';
-import { DrizzlePgTransaction } from '@/_db/drizzle/types';
+import type { DrizzleTx } from '@/libs/db/types';
+import { AdminRepository } from '../repositories/admin.repository';
 
 @Injectable()
 export class AdminService {
-  constructor(private readonly drizzle: DrizzleService) {}
+  constructor(private readonly repository: AdminRepository) {}
 
   async createAdmin(
     payload: {
@@ -16,16 +14,10 @@ export class AdminService {
       firstName: string;
       lastName: string;
     },
-    tx?: DrizzlePgTransaction,
+    tx?: DrizzleTx,
   ) {
     const { userName } = payload;
-
-    const db = tx || this.drizzle.client;
-
-    const [existingAdmin] = await db
-      .select()
-      .from(adminTable)
-      .where(eq(adminTable.userName, userName));
+    const existingAdmin = await this.repository.findByUserName(userName, tx);
 
     if (existingAdmin) {
       throw new CustomException({
@@ -35,12 +27,10 @@ export class AdminService {
       });
     }
 
-    const [newAdmin] = await db
-      .insert(adminTable)
-      .values(payload)
-      .returning()
-      .execute();
+    return this.repository.create(payload, tx);
+  }
 
-    return newAdmin;
+  existsByUserName(userName: string): Promise<boolean> {
+    return this.repository.existsByUserName(userName);
   }
 }

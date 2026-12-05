@@ -2,11 +2,14 @@ import { SQL, eq, and } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import {
   adminSessionTable,
+  adminTable,
+  sessionTable,
   TAdminSession,
   TNewAdminSession,
 } from '@/_db/drizzle/schema';
 import { Injectable } from '@nestjs/common';
-import { DrizzleTx } from '@/_db/drizzle/types';
+import type { DrizzleTx } from '@/libs/db/types';
+import type { AdminProfile, AuthSession } from '../contracts/admin-session.type';
 
 export interface AdminSessionQuery {
   id?: string;
@@ -45,6 +48,30 @@ export class AdminSessionRepository {
       .limit(1)
       .execute();
     return row ?? null;
+  }
+
+  async findAdminWithSession(
+    sessionId: string,
+  ): Promise<{ admin: AdminProfile; session: AuthSession } | null> {
+    const [result] = await this.db.client
+      .select({ admin: adminTable, session: sessionTable })
+      .from(adminTable)
+      .innerJoin(
+        adminSessionTable,
+        eq(adminTable.id, adminSessionTable.adminId),
+      )
+      .innerJoin(sessionTable, eq(sessionTable.id, adminSessionTable.sessionId))
+      .where(eq(sessionTable.id, sessionId))
+      .execute();
+
+    return result || null;
+  }
+
+  async link(
+    data: { adminId: string; sessionId: string },
+    tx: DrizzleTx,
+  ): Promise<void> {
+    await tx.insert(adminSessionTable).values(data).execute();
   }
 
   async create(data: TNewAdminSession, tx?: DrizzleTx): Promise<TAdminSession> {

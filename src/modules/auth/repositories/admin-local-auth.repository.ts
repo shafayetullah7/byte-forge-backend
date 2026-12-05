@@ -2,9 +2,10 @@ import { SQL, eq, and } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import {
   adminLocalAuthTable,
+  adminTable,
   TAdminLocalAuth,
   TNewAdminLocalAuth,
-} from '@/_db/drizzle/schema';
+} from '@/_db/drizzle/schema/admin';
 import { Injectable } from '@nestjs/common';
 import { DrizzleTx } from '@/_db/drizzle/types';
 
@@ -45,6 +46,27 @@ export class AdminLocalAuthRepository {
       .limit(1)
       .execute();
     return row ?? null;
+  }
+
+  async findAdmins(query: { id?: string; email?: string }) {
+    const conditions: SQL[] = [];
+
+    if (query.id) {
+      conditions.push(eq(adminLocalAuthTable.adminId, query.id));
+    }
+    if (query.email) {
+      conditions.push(eq(adminLocalAuthTable.email, query.email));
+    }
+
+    return this.db.client
+      .select({ admin: adminTable, adminLocalAuth: adminLocalAuthTable })
+      .from(adminTable)
+      .innerJoin(
+        adminLocalAuthTable,
+        eq(adminTable.id, adminLocalAuthTable.adminId),
+      )
+      .where(and(...conditions))
+      .execute();
   }
 
   async create(

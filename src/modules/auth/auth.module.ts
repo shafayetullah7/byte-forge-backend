@@ -1,4 +1,5 @@
 import { Module, forwardRef } from '@nestjs/common';
+import { AdminRepository } from './repositories/admin.repository';
 import { JwtModule } from '@nestjs/jwt';
 import { DrizzleModule } from '@/_db/drizzle/drizzle.module';
 import { UserModule } from '@/modules/user/user.module';
@@ -55,6 +56,7 @@ import {
     AdminSessionController,
   ],
   providers: [
+    AdminRepository,
     SessionRepository,
     UserIdentityRepository,
     AdminSessionRepository,

@@ -1,22 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import {
-  adminSessionTable,
-  adminTable,
-  sessionTable,
-  TAdmin,
-  TNewAdminSession,
-  TSession,
-} from '@/_db/drizzle/schema';
-import { eq } from 'drizzle-orm';
 import { SessionRepository } from '../repositories/session.repository';
-import { CreateAdminSession } from '../controllers/types/create.admin.session.type';
+import { AdminSessionRepository } from '../repositories/admin-session.repository';
+import type { CreateAdminSession } from '../controllers/types/create.admin.session.type';
+import type { AdminProfile, AuthSession } from '../contracts/admin-session.type';
 
 @Injectable()
 export class AdminSessionService {
   constructor(
     private readonly drizzle: DrizzleService,
     private readonly sessionRepository: SessionRepository,
+    private readonly adminSessionRepository: AdminSessionRepository,
   ) {}
 
   async createAdminAuthSession(payload: CreateAdminSession) {
@@ -33,39 +27,22 @@ export class AdminSessionService {
       expiresAt,
     };
 
-    const result = await this.drizzle.client.transaction(async (tx) => {
+    return this.drizzle.client.transaction(async (tx) => {
       const newSession = await this.sessionRepository.create(sessionData, tx);
-      const adminSessionData: TNewAdminSession = {
-        adminId: admin.id,
-        sessionId: newSession.id,
-      };
 
-      await tx.insert(adminSessionTable).values(adminSessionData).execute();
+      await this.adminSessionRepository.link(
+        { adminId: admin.id, sessionId: newSession.id },
+        tx,
+      );
 
       return newSession;
     });
-
-    return result;
   }
 
   async getAdminSession(
     sessionId: string,
-  ): Promise<{ admin: TAdmin; session: TSession } | null> {
-    const [adminSession] = await this.drizzle.client
-      .select({
-        admin: adminTable,
-        session: sessionTable,
-      })
-      .from(adminTable)
-      .innerJoin(
-        adminSessionTable,
-        eq(adminTable.id, adminSessionTable.adminId),
-      )
-      .innerJoin(sessionTable, eq(sessionTable.id, adminSessionTable.sessionId))
-      .where(eq(sessionTable.id, sessionId))
-      .execute();
-
-    return adminSession || null;
+  ): Promise<{ admin: AdminProfile; session: AuthSession } | null> {
+    return this.adminSessionRepository.findAdminWithSession(sessionId);
   }
 
   async revokeSession(sessionId: string) {
