@@ -1,14 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import {
-  districtsTable,
-  divisionsTable,
-  TUserAddress,
-} from '@/_db/drizzle/schema';
+import { TUserAddress } from '@/_db/drizzle/schema';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import { UpdateAddressDto } from '../../controllers/dto/update-address.dto';
 import { UserAddressRepository } from '../../repositories/user-address.repository';
+import { validateAddressLocation } from './validate-address-location';
 
 @Injectable()
 export class UpdateAddressCommand {
@@ -42,18 +38,7 @@ export class UpdateAddressCommand {
           const targetDistrictId = dto.districtId ?? existing.districtId;
           const targetDivisionId = dto.divisionId ?? existing.divisionId;
 
-          const [district, division] = await Promise.all([
-            this.validateDistrict(targetDistrictId),
-            this.validateDivision(targetDivisionId),
-          ]);
-
-          if (district.divisionId !== division.id) {
-            throw CustomException.badRequest({
-              message: 'Invalid location',
-              details:
-                'The selected district does not belong to the selected division',
-            });
-          }
+          await validateAddressLocation(tx, targetDistrictId, targetDivisionId);
         }
 
         const effectiveType = dto.type ?? existing.type;
@@ -88,37 +73,5 @@ export class UpdateAddressCommand {
       );
       throw error;
     }
-  }
-
-  private async validateDistrict(districtId: string) {
-    const district = await this.db.client.query.districtsTable.findFirst({
-      where: eq(districtsTable.id, districtId),
-      columns: { id: true, divisionId: true },
-    });
-
-    if (!district) {
-      throw CustomException.badRequest({
-        message: 'Invalid district',
-        details: `District with ID "${districtId}" does not exist`,
-      });
-    }
-
-    return district;
-  }
-
-  private async validateDivision(divisionId: string) {
-    const division = await this.db.client.query.divisionsTable.findFirst({
-      where: eq(divisionsTable.id, divisionId),
-      columns: { id: true },
-    });
-
-    if (!division) {
-      throw CustomException.badRequest({
-        message: 'Invalid division',
-        details: `Division with ID "${divisionId}" does not exist`,
-      });
-    }
-
-    return division;
   }
 }

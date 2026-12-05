@@ -45,10 +45,6 @@ export class GetAddressesQuery {
         },
       });
 
-      if (addresses.length === 0) {
-        return { addresses: [], total: 0 };
-      }
-
       const resolvedAddresses = addresses.map((row) =>
         mapAddressToResponse(row, locale),
       );
