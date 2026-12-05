@@ -39,7 +39,7 @@ describe('AllExceptionsFilter', () => {
           error: expect.objectContaining({
             code: ErrorCode.INTERNAL_SERVER_ERROR,
             details: 'Unknown error',
-          }),
+          }) as unknown,
         }),
       );
     },
@@ -54,7 +54,7 @@ describe('AllExceptionsFilter', () => {
       expect.objectContaining({
         error: expect.objectContaining({
           code: ErrorCode.INTERNAL_SERVER_ERROR,
-        }),
+        }) as unknown,
       }),
     );
   });
@@ -74,7 +74,7 @@ describe('AllExceptionsFilter', () => {
       expect.objectContaining({
         error: expect.objectContaining({
           details: 'message.error.internal',
-        }),
+        }) as unknown,
       }),
     );
   });

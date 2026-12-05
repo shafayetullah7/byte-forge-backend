@@ -140,7 +140,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       message: this.i18n.t('message.error.internal', { lang }),
       details: this.isProduction()
         ? this.i18n.t('message.error.internal', { lang })
-        : error?.message ?? 'Unknown error',
+        : (error?.message ?? 'Unknown error'),
     });
   }
 
