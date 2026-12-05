@@ -14,9 +14,11 @@ describe('GetAdminCategoryByIdQuery transaction propagation', () => {
         .mockResolvedValueOnce([{ locale: 'en', name: 'Parent' }])
         .mockResolvedValueOnce([{ locale: 'en', name: 'Updated category' }]),
       listChildren: jest.fn().mockResolvedValue([{ id: 'child' }]),
-      listTranslationsByCategoryIds: jest.fn().mockResolvedValue([
-        { categoryId: 'child', locale: 'en', name: 'Child' },
-      ]),
+      listTranslationsByCategoryIds: jest
+        .fn()
+        .mockResolvedValue([
+          { categoryId: 'child', locale: 'en', name: 'Child' },
+        ]),
     };
     const query = new GetAdminCategoryByIdQuery(
       repository as never,

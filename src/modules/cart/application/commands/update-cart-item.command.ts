@@ -43,6 +43,7 @@ export class UpdateCartItemCommand {
 
         const variant = await this.cartRepository.getVariantForCartOperation(
           cartItem.variantId,
+          tx,
         );
         assertVariantExists(variant);
         assertVariantAvailableForPurchase(variant);

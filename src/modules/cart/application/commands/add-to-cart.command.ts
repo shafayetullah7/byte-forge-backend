@@ -29,6 +29,7 @@ export class AddToCartCommand {
 
         const variant = await this.cartRepository.getVariantForCartOperation(
           params.variantId,
+          tx,
         );
         assertVariantExists(variant, params.variantId);
         assertVariantAvailableForPurchase(variant);

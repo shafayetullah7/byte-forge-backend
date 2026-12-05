@@ -12,7 +12,7 @@ import {
   TInventory,
 } from '@/_db/drizzle/schema';
 import { Injectable } from '@nestjs/common';
-import type { TLockTransaction } from '@/libs/db/types';
+import type { DrizzleTx, TLockTransaction } from '@/libs/db/types';
 
 @Injectable()
 export class CartRepository {
@@ -262,9 +262,13 @@ export class CartRepository {
       .execute();
   }
 
-  async getInventoryByVariantIds(variantIds: string[]): Promise<TInventory[]> {
+  async getInventoryByVariantIds(
+    variantIds: string[],
+    tx?: DrizzleTx,
+  ): Promise<TInventory[]> {
     if (variantIds.length === 0) return [];
-    return await this.db.client
+    return await this.db
+      .getExecutor(tx)
       .select()
       .from(inventoryTable)
       .where(inArray(inventoryTable.variantId, variantIds))
@@ -382,8 +386,8 @@ export class CartRepository {
     });
   }
 
-  async getCartWithItemsById(cartId: string) {
-    return await this.db.client.query.cartsTable.findFirst({
+  async getCartWithItemsById(cartId: string, tx?: DrizzleTx) {
+    return await this.db.getExecutor(tx).query.cartsTable.findFirst({
       where: eq(cartsTable.id, cartId),
       with: {
         items: {
@@ -513,8 +517,8 @@ export class CartRepository {
     });
   }
 
-  async getVariantForCartOperation(variantId: string) {
-    return await this.db.client.query.productVariantsTable.findFirst({
+  async getVariantForCartOperation(variantId: string, tx?: DrizzleTx) {
+    return await this.db.getExecutor(tx).query.productVariantsTable.findFirst({
       where: eq(productVariantsTable.id, variantId),
       columns: {
         sku: true,

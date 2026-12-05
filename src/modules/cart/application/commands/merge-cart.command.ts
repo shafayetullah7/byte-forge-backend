@@ -25,6 +25,7 @@ export class MergeCartCommand {
         const lockTx = { tx, lock: true };
         const cart = await this.cartRepository.getCartWithItemsById(
           params.cartId,
+          tx,
         );
 
         if (!cart) {
@@ -38,6 +39,7 @@ export class MergeCartCommand {
             const variant =
               await this.cartRepository.getVariantForCartOperation(
                 guestItem.variantId,
+                tx,
               );
 
             if (!variant) {
@@ -117,6 +119,7 @@ export class MergeCartCommand {
 
         const updatedCart = await this.cartRepository.getCartWithItemsById(
           params.cartId,
+          tx,
         );
         if (!updatedCart) {
           throw new Error('Failed to retrieve cart after merge');
@@ -124,7 +127,7 @@ export class MergeCartCommand {
 
         const variantIds = updatedCart.items.map((item) => item.variantId);
         const inventories =
-          await this.cartRepository.getInventoryByVariantIds(variantIds);
+          await this.cartRepository.getInventoryByVariantIds(variantIds, tx);
 
         return {
           mergedCount: params.guestItems.length - failedItems.length,

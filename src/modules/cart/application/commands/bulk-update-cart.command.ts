@@ -32,6 +32,7 @@ export class BulkUpdateCartCommand {
         const lockTx = { tx, lock: true };
         const cart = await this.cartRepository.getCartWithItemsById(
           params.cartId,
+          tx,
         );
 
         if (!cart) {
@@ -74,6 +75,7 @@ export class BulkUpdateCartCommand {
             const variant =
               await this.cartRepository.getVariantForCartOperation(
                 cartItem.variantId,
+                tx,
               );
 
             if (!variant) {
