@@ -15,56 +15,43 @@ export class UpdateTagCommand {
   ) {}
 
   async execute(id: string, updateTagDto: UpdateTagDto) {
-    const tag = await this.getAdminTagByIdQuery.execute(id);
-
-    if (updateTagDto.slug && updateTagDto.slug !== tag.slug) {
-      const existingTag = await this.tagRepository.findBySlugs([
-        updateTagDto.slug,
-      ]);
-      if (existingTag.length > 0) {
-        throw new BadRequestException(
-          `Tag with slug '${updateTagDto.slug}' already exists.`,
-        );
-      }
-    }
-
-    const isChangingGroup =
-      updateTagDto.groupId && updateTagDto.groupId !== tag.groupId;
-    if (isChangingGroup) {
-      const group = await this.tagGroupRepository.findOne(
-        updateTagDto.groupId!,
-      );
-      if (!group) {
-        throw new BadRequestException(
-          `Target Tag Group ${updateTagDto.groupId} does not exist or has been deleted.`,
-        );
-      }
-    }
-
     try {
-      if (isChangingGroup) {
-        return await this.db.transaction(async (tx) => {
+      return await this.db.transaction(async (tx) => {
+        await this.tagGroupRepository.lockTaxonomy(tx);
+        const tag = await this.getAdminTagByIdQuery.execute(id, tx);
+
+        if (updateTagDto.slug && updateTagDto.slug !== tag.slug) {
+          const existingTag = await this.tagRepository.findBySlugs(
+            [updateTagDto.slug],
+            { tx },
+          );
+          if (existingTag.length > 0) {
+            throw new BadRequestException(
+              `Tag with slug '${updateTagDto.slug}' already exists.`,
+            );
+          }
+        }
+
+        const targetGroupId = updateTagDto.groupId;
+        if (targetGroupId && targetGroupId !== tag.groupId) {
+          const group = await this.tagGroupRepository.findOne(targetGroupId, {
+            tx,
+          });
+          if (!group) {
+            throw new BadRequestException(
+              `Target Tag Group ${targetGroupId} does not exist or has been deleted.`,
+            );
+          }
+
           await this.tagGroupRepository.decrementTagCount(tag.groupId, 1, tx);
-          await this.tagGroupRepository.incrementTagCount(
-            updateTagDto.groupId!,
-            1,
-            tx,
-          );
+          await this.tagGroupRepository.incrementTagCount(targetGroupId, 1, tx);
+        }
 
-          return await this.tagRepository.update(
-            tag.id,
-            {
-              ...updateTagDto,
-              updatedAt: new Date(),
-            },
-            tx,
-          );
-        });
-      }
-
-      return await this.tagRepository.update(tag.id, {
-        ...updateTagDto,
-        updatedAt: new Date(),
+        return this.tagRepository.update(
+          tag.id,
+          { ...updateTagDto, updatedAt: new Date() },
+          tx,
+        );
       });
     } catch (error: unknown) {
       if ((error as { code?: string }).code === '23505') {

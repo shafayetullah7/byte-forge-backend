@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import type { DrizzleTx } from '@/libs/db/types';
 import { resolveTranslation } from '@/libs/utils/resolve-translation.util';
 import { isUuid } from '@/libs/utils/is-uuid.util';
 import { TagGroupAdminRepository } from '../../repositories/tag-group-admin.repository';
@@ -9,8 +10,8 @@ export class GetAdminTagGroupByIdQuery {
     private readonly tagGroupAdminRepository: TagGroupAdminRepository,
   ) {}
 
-  async execute(id: string, lang: string) {
-    const group = await this.tagGroupAdminRepository.findByIdOrSlug(id);
+  async execute(id: string, lang: string, tx?: DrizzleTx) {
+    const group = await this.tagGroupAdminRepository.findByIdOrSlug(id, tx);
     if (!group) {
       throw new NotFoundException(
         `Tag Group with ${isUuid(id) ? 'ID' : 'slug'} '${id}' not found`,

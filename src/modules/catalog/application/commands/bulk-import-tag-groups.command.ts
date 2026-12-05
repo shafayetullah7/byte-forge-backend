@@ -274,11 +274,7 @@ export class BulkImportTagGroupsCommand {
           groupUpdatePayload.isActive = group.isActive;
         }
         if (Object.keys(groupUpdatePayload).length > 0) {
-          await this.tagGroupRepository.update(
-            groupId,
-            groupUpdatePayload,
-            tx,
-          );
+          await this.tagGroupRepository.update(groupId, groupUpdatePayload, tx);
         }
         if (group.translations?.length) {
           await this.tagGroupRepository.upsertTranslations(
@@ -332,11 +328,7 @@ export class BulkImportTagGroupsCommand {
           tagUpdatePayload.isActive = tag.isActive;
         }
         if (Object.keys(tagUpdatePayload).length > 0) {
-          await this.tagRepository.update(
-            existingTag.id,
-            tagUpdatePayload,
-            tx,
-          );
+          await this.tagRepository.update(existingTag.id, tagUpdatePayload, tx);
         }
         await this.tagRepository.upsertTranslations(
           existingTag.id,
@@ -373,9 +365,7 @@ export class BulkImportTagGroupsCommand {
       );
 
       const tagTranslationsData: TNewTagTranslation[] = [];
-      const tagsBySlug = new Map(
-        tagsToCreate.map((tag) => [tag.slug, tag]),
-      );
+      const tagsBySlug = new Map(tagsToCreate.map((tag) => [tag.slug, tag]));
       for (const insertedTag of insertedTags) {
         const tagDto = tagsBySlug.get(insertedTag.slug);
         if (!tagDto) {

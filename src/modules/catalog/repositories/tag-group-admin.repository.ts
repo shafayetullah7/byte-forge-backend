@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, exists, ilike, isNull, sql } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
+import type { DrizzleTx } from '@/libs/db/types';
 import {
   tagGroupsTable,
   tagGroupTranslationsTable,
@@ -89,20 +90,21 @@ export class TagGroupAdminRepository {
     return { groups, total, page, limit };
   }
 
-  async findByIdOrSlug(idOrSlug: string) {
+  async findByIdOrSlug(idOrSlug: string, tx?: DrizzleTx) {
     const isIdUuid = isUuid(idOrSlug);
     const lookupCondition = isIdUuid
       ? eq(tagGroupsTable.id, idOrSlug)
       : eq(tagGroupsTable.slug, idOrSlug);
 
-    return this.db.client.query.tagGroupsTable.findFirst({
+    return this.db.getExecutor(tx).query.tagGroupsTable.findFirst({
       where: and(lookupCondition, isNull(tagGroupsTable.deletedAt)),
       with: { translations: true },
     });
   }
 
-  async hasActiveTags(groupId: string): Promise<boolean> {
-    const relatedTags = await this.db.client
+  async hasActiveTags(groupId: string, tx?: DrizzleTx): Promise<boolean> {
+    const relatedTags = await this.db
+      .getExecutor(tx)
       .select({ id: tagsTable.id })
       .from(tagsTable)
       .where(and(eq(tagsTable.groupId, groupId), isNull(tagsTable.deletedAt)))

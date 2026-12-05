@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, exists, ilike, isNull, sql } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
+import type { DrizzleTx } from '@/libs/db/types';
 import { tagsTable, tagTranslationsTable } from '@/_db/drizzle/schema/taxonomy';
 import { languagesTable } from '@/_db/drizzle/schema/i18n/language.schema';
 import { isUuid } from '@/libs/utils/is-uuid.util';
@@ -69,13 +70,13 @@ export class TagAdminRepository {
     return { data, total, page, limit };
   }
 
-  async findByIdOrSlug(idOrSlug: string) {
+  async findByIdOrSlug(idOrSlug: string, tx?: DrizzleTx) {
     const isIdUuid = isUuid(idOrSlug);
     const lookupCondition = isIdUuid
       ? eq(tagsTable.id, idOrSlug)
       : eq(tagsTable.slug, idOrSlug);
 
-    return this.db.client.query.tagsTable.findFirst({
+    return this.db.getExecutor(tx).query.tagsTable.findFirst({
       where: and(lookupCondition, isNull(tagsTable.deletedAt)),
       with: { translations: true },
     });

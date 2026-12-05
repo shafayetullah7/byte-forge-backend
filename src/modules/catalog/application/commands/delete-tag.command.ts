@@ -14,15 +14,16 @@ export class DeleteTagCommand {
   ) {}
 
   async execute(id: string) {
-    const tag = await this.getAdminTagByIdQuery.execute(id);
-
-    if (tag.usageCount > 0) {
-      throw new BadRequestException(
-        'Cannot delete tag. It is currently being used by products.',
-      );
-    }
-
     await this.db.transaction(async (tx) => {
+      await this.tagGroupRepository.lockTaxonomy(tx);
+      const tag = await this.getAdminTagByIdQuery.execute(id, tx);
+
+      if (tag.usageCount > 0) {
+        throw new BadRequestException(
+          'Cannot delete tag. It is currently being used by products.',
+        );
+      }
+
       await this.tagRepository.softDelete(tag.id, tx);
       await this.tagGroupRepository.decrementTagCount(tag.groupId, 1, tx);
     });
