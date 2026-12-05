@@ -25,7 +25,9 @@ describe('AllExceptionsFilter', () => {
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
   });
 
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
 
   it.each([null, undefined, 'unexpected'])(
     'handles non-Error thrown values (%p)',
@@ -58,9 +60,11 @@ describe('AllExceptionsFilter', () => {
   });
 
   it('preserves nested PostgreSQL unique violation handling', () => {
-    const { status } = capture(new Error('query failed', {
-      cause: { code: '23505' },
-    }));
+    const { status } = capture(
+      new Error('query failed', {
+        cause: { code: '23505' },
+      }),
+    );
     expect(status).toHaveBeenCalledWith(HttpStatus.CONFLICT);
   });
 

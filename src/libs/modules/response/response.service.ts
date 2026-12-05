@@ -4,6 +4,7 @@ import { ErrorResponse } from './dto/error.response.dto';
 import { ErrorCode } from './dto/error.schema';
 import { PaginatedSuccessResponse } from './dto/paginated.success.response.dto';
 import { WarningDto } from './dto/response.warning.schema';
+import type { ResponseValidationError } from './dto/response.validation.error.schema';
 
 @Injectable()
 export class ResponseService {
@@ -27,7 +28,7 @@ export class ResponseService {
     code?: ErrorCode;
     details?: string;
     warnings?: WarningDto[];
-    validationErrors?: any[];
+    validationErrors?: ResponseValidationError[];
   }): ErrorResponse {
     return {
       success: false,
