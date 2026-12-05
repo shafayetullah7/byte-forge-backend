@@ -35,6 +35,11 @@ import { InventoryCommandService } from '@/modules/inventory/application/command
 import { PaymentQueryService } from '@/modules/payment/application/queries';
 import { CheckSellerSubscriptionQuery } from '@/modules/subscription/application/queries/check-seller-subscription.query';
 import { checkoutGroupId } from '../utils/checkout-group-id';
+import {
+  groupCheckoutItemsByShop,
+  mapCheckoutItem,
+  selectCheckoutItems,
+} from '../utils/checkout-items';
 import { OrderRepository } from '../../repositories/order.repository';
 import type {
   PlaceOrderItem,
@@ -125,13 +130,12 @@ export class PlaceOrderCommand {
         throw new NotFoundException('Cart is empty');
       }
 
-      const itemIdSet = new Set(params.itemIds);
-      const selectedItems = cart.items.filter((item) => itemIdSet.has(item.id));
+      const selectedItems = selectCheckoutItems(cart.items, params.itemIds);
 
       if (
-        itemIdSet.size === 0 ||
-        itemIdSet.size !== params.itemIds.length ||
-        selectedItems.length !== itemIdSet.size
+        selectedItems.length === 0 ||
+        selectedItems.length !== params.itemIds.length ||
+        new Set(params.itemIds).size !== params.itemIds.length
       ) {
         throw new BadRequestException('No valid items selected for order');
       }
@@ -157,35 +161,9 @@ export class PlaceOrderCommand {
         inventories.map((inv) => [inv.variantId, inv]),
       );
 
-      const items: PlaceOrderItem[] = selectedItems.map((item) => {
-        const variant = item.variant;
-        const product = variant?.product;
-        const shop = product?.shop;
-        const translation = product?.translations?.find(
-          (t) => t.locale === lang,
-        );
-        const variantTranslation = variant?.translations?.find(
-          (t) => t.locale === lang,
-        );
-        const shopTranslation = resolveTranslation(
-          shop?.translations ?? null,
-          lang,
-        );
-
-        return {
-          id: item.id,
-          variantId: item.variantId,
-          productId: product?.id ?? '',
-          quantity: item.quantity,
-          price: variant?.price ?? '0.00',
-          productName: translation?.name ?? 'Unknown Product',
-          productSlug: product?.slug ?? '',
-          shopId: product?.shopId ?? '',
-          shopName: shopTranslation?.name ?? 'Unknown Shop',
-          variantTitle: variantTranslation?.title ?? undefined,
-          sku: variant?.sku ?? undefined,
-        };
-      });
+      const items: PlaceOrderItem[] = selectedItems.map((item) =>
+        mapCheckoutItem(item, lang),
+      );
 
       const stockCheckErrors: string[] = [];
       for (const item of items) {
@@ -208,12 +186,7 @@ export class PlaceOrderCommand {
         throw new BadRequestException(stockCheckErrors);
       }
 
-      const shopGroups = new Map<string, PlaceOrderItem[]>();
-      for (const item of items) {
-        const existing = shopGroups.get(item.shopId) || [];
-        existing.push(item);
-        shopGroups.set(item.shopId, existing);
-      }
+      const shopGroups = groupCheckoutItemsByShop(items);
 
       await this.assertShopsAcceptOrders(shopGroups, lang);
 
@@ -227,10 +200,9 @@ export class PlaceOrderCommand {
           tx,
         );
 
-      const rateMap = new Map<string, string>();
-      for (const rate of shippingRates) {
-        rateMap.set(rate.shopId, rate.cost);
-      }
+      const rateMap = new Map(
+        shippingRates.map((rate) => [rate.shopId, rate.cost]),
+      );
 
       const districtName = await this.orderRepository.getDistrictTranslatedName(
         districtId,

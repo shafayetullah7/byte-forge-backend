@@ -9,7 +9,11 @@ import {
   calculateShopTotals,
 } from '../utils/calculate-shop-totals';
 import { computeLineTotal, computeStockStatus } from '@/libs/cart/stock.util';
-import { resolveTranslation } from '@/libs/utils/resolve-translation.util';
+import {
+  groupCheckoutItemsByShop,
+  mapCheckoutItem,
+  selectCheckoutItems,
+} from '../utils/checkout-items';
 import { OrderRepository } from '../../repositories/order.repository';
 
 export type CheckoutCartItem = {
@@ -75,8 +79,7 @@ export class CalculatePriceBreakdownQuery {
         return emptyBreakdown();
       }
 
-      const itemIdSet = new Set(itemIds);
-      const selectedItems = cart.items.filter((item) => itemIdSet.has(item.id));
+      const selectedItems = selectCheckoutItems(cart.items, itemIds);
 
       if (selectedItems.length === 0) {
         return emptyBreakdown();
@@ -90,51 +93,23 @@ export class CalculatePriceBreakdownQuery {
       );
 
       const items: CheckoutCartItem[] = selectedItems.map((item) => {
-        const variant = item.variant;
-        const product = variant?.product;
-        const shop = product?.shop;
-        const translation = product?.translations?.find(
-          (t) => t.locale === locale,
-        );
-        const variantTranslation = variant?.translations?.find(
-          (t) => t.locale === locale,
-        );
-        const shopTranslation = resolveTranslation(
-          shop?.translations ?? null,
-          locale,
-        );
+        const mapped = mapCheckoutItem(item, locale);
+        const { productId, ...preview } = mapped;
+        void productId;
         const inventory = inventoryMap.get(item.variantId) ?? null;
         const stockInfo = computeStockStatus(inventory);
-
-        const price = variant?.price ?? '0.00';
-        const lineTotal = computeLineTotal(price, item.quantity);
+        const thumbnail = item.variant?.product?.thumbnail;
 
         return {
-          id: item.id,
-          variantId: item.variantId,
-          quantity: item.quantity,
-          price,
-          lineTotal,
-          productName: translation?.name ?? 'Unknown Product',
-          productSlug: product?.slug ?? '',
-          shopId: product?.shopId ?? '',
-          shopName: shopTranslation?.name ?? 'Unknown Shop',
-          thumbnail: product?.thumbnail
-            ? { id: product.thumbnail.id, url: product.thumbnail.url }
-            : null,
+          ...preview,
+          lineTotal: computeLineTotal(mapped.price, mapped.quantity),
+          thumbnail: thumbnail ? { id: thumbnail.id, url: thumbnail.url } : null,
           stockStatus: stockInfo.stockStatus,
           availableQuantity: stockInfo.availableQuantity,
-          variantTitle: variantTranslation?.title ?? undefined,
-          sku: variant?.sku ?? undefined,
         };
       });
 
-      const shopGroups = new Map<string, CheckoutCartItem[]>();
-      for (const item of items) {
-        const existing = shopGroups.get(item.shopId) || [];
-        existing.push(item);
-        shopGroups.set(item.shopId, existing);
-      }
+      const shopGroups = groupCheckoutItemsByShop(items);
 
       const shopIds = Array.from(shopGroups.keys());
       const shippingRates =
@@ -143,10 +118,9 @@ export class CalculatePriceBreakdownQuery {
           districtId,
         );
 
-      const rateMap = new Map<string, string>();
-      for (const rate of shippingRates) {
-        rateMap.set(rate.shopId, rate.cost);
-      }
+      const rateMap = new Map(
+        shippingRates.map((rate) => [rate.shopId, rate.cost]),
+      );
 
       const shopBreakdowns: ShopBreakdown[] = [];
       let subtotal = 0n;
