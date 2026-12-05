@@ -208,7 +208,7 @@ const first = migrated.indexOf("describe('HTTP DTO validation contract'");
 const last = migrated.indexOf("describe('Native Standard Schema validation pilot'");
 assert.ok(first >= 0 && last > first, 'regression test sections');
 let section = migrated.slice(first, last)
-  .replaceAll("', () => {", "', async () => {")
+  .replace(/(\bit\('[^'\n]*', )\(\) => \{/g, '$1async () => {')
   .replaceAll('= pipe.transform(', '= await pipe.transform(')
   .replace('      pipe.transform({}, loginMetadata);', '      await pipe.transform({}, loginMetadata);')
   .replace("    expect(() => {\n      pipe.transform({ page: '0', limit: '101' }, queryMetadata);\n    }).toThrow(SchemaValidationException);",
