@@ -137,7 +137,10 @@ export class GetSellerProductByIdQuery {
       status: product.status,
       thumbnail,
       translations,
-      variants: variants.map(({ _stockStatus: _, ...variant }) => variant),
+      variants: variants.map(({ _stockStatus, ...variant }) => {
+        void _stockStatus;
+        return variant;
+      }),
       stockBreakdown: {
         totalStock,
         availableStock: totalStock,

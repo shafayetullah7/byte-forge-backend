@@ -119,7 +119,10 @@ export class GetSellerProductOverviewQuery {
       status: product.status,
       createdAt: product.createdAt,
       thumbnail,
-      variants: variants.map(({ stockStatus: _s, ...variant }) => variant),
+      variants: variants.map(({ stockStatus, ...variant }) => {
+        void stockStatus;
+        return variant;
+      }),
       stockBreakdown: {
         totalStock,
         availableStock: totalStock,

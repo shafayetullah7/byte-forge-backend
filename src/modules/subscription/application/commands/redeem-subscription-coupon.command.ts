@@ -197,7 +197,9 @@ function toSubscriptionDurationUnit(
   if (unit === SubscriptionDurationUnit.MONTH) {
     return SubscriptionDurationUnit.MONTH;
   }
-  throw new SubscriptionDomainError(`Unsupported duration unit: ${String(unit)}`);
+  throw new SubscriptionDomainError(
+    `Unsupported duration unit: ${String(unit)}`,
+  );
 }
 
 function resolveBillingProviderAfterCouponRedeem(

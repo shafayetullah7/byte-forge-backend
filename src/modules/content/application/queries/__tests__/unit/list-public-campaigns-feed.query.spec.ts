@@ -27,8 +27,9 @@ describe('ListPublicCampaignsFeedQuery', () => {
     } as unknown as CampaignRepository;
 
     const entitlementSql = Symbol('entitlement') as never;
+    const shopHasActiveEntitlement = jest.fn().mockReturnValue(entitlementSql);
     const checkSellerSubscription = {
-      shopHasActiveEntitlement: jest.fn().mockReturnValue(entitlementSql),
+      shopHasActiveEntitlement,
     } as unknown as CheckSellerSubscriptionQuery;
 
     const query = new ListPublicCampaignsFeedQuery(
@@ -38,7 +39,7 @@ describe('ListPublicCampaignsFeedQuery', () => {
 
     const result = await query.execute({ page: 1, limit: 8 }, 'en');
 
-    expect(checkSellerSubscription.shopHasActiveEntitlement).toHaveBeenCalled();
+    expect(shopHasActiveEntitlement).toHaveBeenCalled();
     expect(listPublicFeedPage).toHaveBeenCalledWith(
       expect.objectContaining({
         page: 1,

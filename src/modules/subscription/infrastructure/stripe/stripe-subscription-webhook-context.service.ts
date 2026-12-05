@@ -85,9 +85,7 @@ export class StripeSubscriptionWebhookContextService {
       case 'checkout.session.completed':
         return extractPlanIdFromMetadata(event.data.object.metadata);
       case 'invoice.paid':
-        return extractPlanIdFromMetadata(
-          (event.data.object as Stripe.Invoice).metadata,
-        );
+        return extractPlanIdFromMetadata(event.data.object.metadata);
       case 'customer.subscription.updated':
       case 'customer.subscription.deleted':
         return extractPlanIdFromMetadata(event.data.object.metadata);

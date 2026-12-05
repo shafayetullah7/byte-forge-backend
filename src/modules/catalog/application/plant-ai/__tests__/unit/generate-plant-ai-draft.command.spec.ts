@@ -4,14 +4,16 @@ import { AiDisabledError, AiGenerationError } from '@/libs/ai/ai.errors';
 import type { GeminiClient } from '@/libs/ai/gemini.client';
 import { AppConfigService } from '@/libs/modules/app-config/app-config.service';
 import { BuildPlantAiContextQuery } from '../../build-plant-ai-context.query';
+import { plantAiDraftResponseSchema } from '../../plant-ai-draft.schema';
 import { GeneratePlantAiDraftCommand } from '../../generate-plant-ai-draft.command';
 
-const monsteraFixture = JSON.parse(
+const rawFixture: unknown = JSON.parse(
   readFileSync(
     join(__dirname, '..', '..', '__fixtures__', 'plant-ai-draft.monstera.json'),
     'utf8',
   ),
 );
+const monsteraFixture = plantAiDraftResponseSchema.parse(rawFixture);
 
 const CATEGORY_ID = '11111111-1111-4111-8111-111111111111';
 const TAG_ID = '22222222-2222-4222-8222-222222222222';
@@ -84,7 +86,7 @@ describe('GeneratePlantAiDraftCommand', () => {
       { geminiClient },
     );
 
-    expect(geminiClient.generateJson).toHaveBeenCalled();
+    expect(jest.mocked(geminiClient.generateJson)).toHaveBeenCalled();
     expect(result.translations.en.name).toBe('Monstera');
     expect(result.plantDetails.categoryId).toBe(CATEGORY_ID);
   });
@@ -134,7 +136,7 @@ describe('GeneratePlantAiDraftCommand', () => {
       { geminiClient },
     );
 
-    expect(geminiClient.generateJson).toHaveBeenCalledTimes(2);
+    expect(jest.mocked(geminiClient.generateJson)).toHaveBeenCalledTimes(2);
     expect(result.translations.en.name).toBe('Monstera');
   });
 
@@ -158,7 +160,7 @@ describe('GeneratePlantAiDraftCommand', () => {
       ),
     ).rejects.toMatchObject({ code: 'RATE_LIMITED' });
 
-    expect(geminiClient.generateJson).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(geminiClient.generateJson)).toHaveBeenCalledTimes(1);
   });
 
   it('retries when Gemini model is overloaded', async () => {
@@ -184,7 +186,7 @@ describe('GeneratePlantAiDraftCommand', () => {
     await jest.runAllTimersAsync();
     const result = await resultPromise;
 
-    expect(geminiClient.generateJson).toHaveBeenCalledTimes(2);
+    expect(jest.mocked(geminiClient.generateJson)).toHaveBeenCalledTimes(2);
     expect(result.translations.en.name).toBe('Monstera');
     jest.useRealTimers();
   });

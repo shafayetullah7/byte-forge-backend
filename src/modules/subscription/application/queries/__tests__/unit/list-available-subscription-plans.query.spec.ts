@@ -3,13 +3,14 @@ import { SubscriptionPlanRepository } from '../../../../repositories/subscriptio
 
 describe('ListAvailableSubscriptionPlansQuery', () => {
   it('requests only plans active for new purchases', async () => {
+    const findAll = jest.fn().mockResolvedValue([]);
     const repository = {
-      findAll: jest.fn().mockResolvedValue([]),
+      findAll,
     } as unknown as SubscriptionPlanRepository;
 
     const query = new ListAvailableSubscriptionPlansQuery(repository);
     await query.execute();
 
-    expect(repository.findAll).toHaveBeenCalledWith({ activeForNewOnly: true });
+    expect(findAll).toHaveBeenCalledWith({ activeForNewOnly: true });
   });
 });

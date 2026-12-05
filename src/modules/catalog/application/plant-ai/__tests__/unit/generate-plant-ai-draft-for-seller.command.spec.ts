@@ -3,18 +3,19 @@ import { join } from 'node:path';
 import { HttpStatus } from '@nestjs/common';
 import { ZodError } from 'zod';
 import { AiDisabledError, AiGenerationError } from '@/libs/ai/ai.errors';
-import { CustomException } from '@/libs/exceptions/custom.exception';
+import { plantAiDraftResponseSchema } from '../../plant-ai-draft.schema';
 import { GeneratePlantAiDraftForSellerCommand } from '../../generate-plant-ai-draft-for-seller.command';
 import { GeneratePlantAiDraftCommand } from '../../generate-plant-ai-draft.command';
 import { PlantAiRateLimiterService } from '../../plant-ai-rate-limiter.service';
 import { ValidatePlantAiThumbnailQuery } from '../../validate-plant-ai-thumbnail.query';
 
-const monsteraFixture = JSON.parse(
+const rawFixture: unknown = JSON.parse(
   readFileSync(
     join(__dirname, '..', '..', '__fixtures__', 'plant-ai-draft.monstera.json'),
     'utf8',
   ),
 );
+const monsteraFixture = plantAiDraftResponseSchema.parse(rawFixture);
 
 describe('GeneratePlantAiDraftForSellerCommand', () => {
   const rateLimiter = {

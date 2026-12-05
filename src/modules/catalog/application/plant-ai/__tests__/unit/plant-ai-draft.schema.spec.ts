@@ -4,14 +4,16 @@ import {
   parsePlantAiDraftRequest,
   parsePlantAiDraftResponse,
   plantAiDraftRequestSchema,
+  plantAiDraftResponseSchema,
 } from '../../plant-ai-draft.schema';
 
-const monsteraFixture = JSON.parse(
+const rawFixture: unknown = JSON.parse(
   readFileSync(
     join(__dirname, '..', '..', '__fixtures__', 'plant-ai-draft.monstera.json'),
     'utf8',
   ),
 );
+const monsteraFixture = plantAiDraftResponseSchema.parse(rawFixture);
 
 const CATEGORY_ID = '11111111-1111-4111-8111-111111111111';
 const TAG_ID = '22222222-2222-4222-8222-222222222222';
@@ -43,7 +45,7 @@ describe('plantAiDraftRequestSchema', () => {
 
 describe('parsePlantAiDraftResponse', () => {
   it('accepts valid fixture with allowlisted ids', () => {
-    const result = parsePlantAiDraftResponse(monsteraFixture, allowlists);
+    const result = parsePlantAiDraftResponse(rawFixture, allowlists);
     expect(result.translations.en.name).toBe('Monstera');
     expect(result.translations.bn.name).toBe('মনস্টেরা');
     expect(result.plantDetails.categoryId).toBe(CATEGORY_ID);

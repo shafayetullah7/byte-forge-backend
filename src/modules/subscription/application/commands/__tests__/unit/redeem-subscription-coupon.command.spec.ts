@@ -122,7 +122,6 @@ describe('RedeemSubscriptionCouponCommand', () => {
     );
     expect(result.status).toBe(SubscriptionStatus.ACTIVE);
     expect(result.active).toBe(true);
-
   });
 
   it('throws 404 when coupon code is unknown', async () => {
