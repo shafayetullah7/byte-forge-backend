@@ -147,7 +147,9 @@ export class AppConfigService {
   }
 
   get plantAiMaxImageBytes(): number {
-    return this.configService.get('PLANT_AI_MAX_IMAGE_BYTES') ?? 5 * 1024 * 1024;
+    return (
+      this.configService.get('PLANT_AI_MAX_IMAGE_BYTES') ?? 5 * 1024 * 1024
+    );
   }
 
   get plantAiMaxOutputTokens(): number {
@@ -182,9 +184,7 @@ export class AppConfigService {
 
   /** Reachable from the API process (token exchange, JWKS fetch). */
   get oidcInternalIssuer(): string {
-    return (
-      this.configService.get('OIDC_INTERNAL_ISSUER') ?? this.oidcIssuer
-    );
+    return this.configService.get('OIDC_INTERNAL_ISSUER') ?? this.oidcIssuer;
   }
 
   get oidcDefaultResource(): AppEnv['OIDC_DEFAULT_RESOURCE'] {

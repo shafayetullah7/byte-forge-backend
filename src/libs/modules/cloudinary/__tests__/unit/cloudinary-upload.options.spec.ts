@@ -17,7 +17,10 @@ describe('buildCloudinaryUploadOptions', () => {
   });
 
   it('strips EXIF for GIF without resizing', () => {
-    const options = buildCloudinaryUploadOptions(AllowedMimeType.GIF, 'sellers/u1');
+    const options = buildCloudinaryUploadOptions(
+      AllowedMimeType.GIF,
+      'sellers/u1',
+    );
 
     expect(options.transformation).toBeUndefined();
     expect(options.quality).toBeUndefined();
@@ -25,7 +28,10 @@ describe('buildCloudinaryUploadOptions', () => {
   });
 
   it('keeps SVG folder-only', () => {
-    const options = buildCloudinaryUploadOptions(AllowedMimeType.SVG, 'sellers/u1');
+    const options = buildCloudinaryUploadOptions(
+      AllowedMimeType.SVG,
+      'sellers/u1',
+    );
 
     expect(options.folder).toBe('sellers/u1');
     expect(options.transformation).toBeUndefined();

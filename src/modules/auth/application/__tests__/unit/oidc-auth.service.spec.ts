@@ -45,7 +45,9 @@ describe('OidcAuthService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     global.fetch = jest.fn().mockResolvedValue({ ok: true });
-    jwksClient.verifyIdToken.mockResolvedValue({ payload: { nonce: 'nonce-1' } });
+    jwksClient.verifyIdToken.mockResolvedValue({
+      payload: { nonce: 'nonce-1' },
+    });
     service = new OidcAuthService(
       appConfig as unknown as AppConfigService,
       cookieService as unknown as CookieService,
@@ -198,9 +200,7 @@ describe('OidcAuthService', () => {
         error: 'server_error<script>',
       });
 
-      expect(redirectUrl).toBe(
-        'http://localhost:3000/login?oidc_error=failed',
-      );
+      expect(redirectUrl).toBe('http://localhost:3000/login?oidc_error=failed');
       expect(cookieService.clearOidcPkceCookies).toHaveBeenCalledWith(res);
       expect(cookieService.setOidcSessionCookies).not.toHaveBeenCalled();
     });
@@ -316,7 +316,7 @@ describe('OidcAuthService', () => {
       expect(html).toContain(
         'name="post_logout_redirect_uri" value="http://localhost:3000/"',
       );
-      expect(html).toContain('document.getElementById(\'bf-logout\').submit()');
+      expect(html).toContain("document.getElementById('bf-logout').submit()");
       expect(global.fetch).toHaveBeenCalledWith(
         'http://localhost:3010/token/revocation',
         expect.objectContaining({ method: 'POST' }),

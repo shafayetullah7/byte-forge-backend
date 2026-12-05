@@ -16,13 +16,8 @@ export class EmailDispatchListener {
   async handleAdminRegistrationOtpEmail(
     event: AdminRegistrationOtpEmailSendEvent,
   ): Promise<void> {
-    const {
-      to,
-      otp,
-      registrantEmail,
-      registrantUserName,
-      registrantName,
-    } = event.payload;
+    const { to, otp, registrantEmail, registrantUserName, registrantName } =
+      event.payload;
 
     try {
       await this.emailService.sendAdminRegistrationOtpEmail(to, {

@@ -144,9 +144,13 @@ describe('AdminRegistrationService', () => {
   });
 
   it('rejects OTP request when email already exists', async () => {
-    adminLocalAuthRepository.findOne.mockResolvedValue({ email: payload.email });
+    adminLocalAuthRepository.findOne.mockResolvedValue({
+      email: payload.email,
+    });
 
-    await expect(service.requestRegistrationOtp(payload, 'en')).rejects.toMatchObject({
+    await expect(
+      service.requestRegistrationOtp(payload, 'en'),
+    ).rejects.toMatchObject({
       statusCode: HttpStatus.CONFLICT,
       errorCode: ErrorCode.DUPLICATE_ENTRY,
     });
@@ -158,7 +162,9 @@ describe('AdminRegistrationService', () => {
     adminLocalAuthRepository.findOne.mockResolvedValue(null);
     mockAdminUserNameSelect([{ id: 'existing-admin' }]);
 
-    await expect(service.requestRegistrationOtp(payload, 'en')).rejects.toMatchObject({
+    await expect(
+      service.requestRegistrationOtp(payload, 'en'),
+    ).rejects.toMatchObject({
       statusCode: HttpStatus.CONFLICT,
       errorCode: ErrorCode.DUPLICATE_ENTRY,
     });
@@ -172,7 +178,9 @@ describe('AdminRegistrationService', () => {
       userName: payload.userName,
     });
 
-    await expect(service.requestRegistrationOtp(payload, 'en')).rejects.toMatchObject({
+    await expect(
+      service.requestRegistrationOtp(payload, 'en'),
+    ).rejects.toMatchObject({
       statusCode: HttpStatus.CONFLICT,
       errorCode: ErrorCode.DUPLICATE_ENTRY,
     });
@@ -190,7 +198,9 @@ describe('AdminRegistrationService', () => {
       }),
     );
 
-    await expect(service.requestRegistrationOtp(payload, 'en')).rejects.toMatchObject({
+    await expect(
+      service.requestRegistrationOtp(payload, 'en'),
+    ).rejects.toMatchObject({
       statusCode: HttpStatus.TOO_MANY_REQUESTS,
       errorCode: ErrorCode.TOO_MANY_REQUESTS,
     });
@@ -208,7 +218,9 @@ describe('AdminRegistrationService', () => {
       .mockResolvedValueOnce('hashed-otp-1')
       .mockResolvedValueOnce('hashed-password-2')
       .mockResolvedValueOnce('hashed-otp-2');
-    otpService.generateOtp.mockReturnValueOnce('111111').mockReturnValueOnce('222222');
+    otpService.generateOtp
+      .mockReturnValueOnce('111111')
+      .mockReturnValueOnce('222222');
 
     await service.requestRegistrationOtp(payload, 'en');
     await service.requestRegistrationOtp(payload, 'en');
@@ -278,7 +290,9 @@ describe('AdminRegistrationService', () => {
     };
 
     pendingRepository.findByEmail.mockResolvedValue(pending);
-    hashingService.compare.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    hashingService.compare
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
 
     await expect(
       service.completeRegistration({ ...payload, otp: '000000' }, 'en'),

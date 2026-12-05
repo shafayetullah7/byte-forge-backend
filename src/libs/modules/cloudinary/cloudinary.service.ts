@@ -43,9 +43,7 @@ export class CloudinaryService {
     files: Express.Multer.File[],
     folder?: string,
   ): Promise<UploadApiResponse[]> {
-    const uploads = files.map((file) =>
-      this.uploadFile(file, { folder }),
-    );
+    const uploads = files.map((file) => this.uploadFile(file, { folder }));
     return Promise.all(uploads);
   }
 

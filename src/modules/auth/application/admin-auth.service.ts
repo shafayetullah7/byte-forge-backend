@@ -32,7 +32,10 @@ export class AdminAuthService {
     return this.adminRegistrationService.requestRegistrationOtp(payload, lang);
   }
 
-  async completeRegistration(payload: CompleteLocalAdminDto, lang: string = 'en') {
+  async completeRegistration(
+    payload: CompleteLocalAdminDto,
+    lang: string = 'en',
+  ) {
     return this.adminRegistrationService.completeRegistration(payload, lang);
   }
 

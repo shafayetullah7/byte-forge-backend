@@ -27,10 +27,7 @@ function logOidcContract(
     ].join(' '),
   );
 
-  if (
-    appConfig.nodeEnv === 'development' &&
-    !appConfig.cookieDomain?.trim()
-  ) {
+  if (appConfig.nodeEnv === 'development' && !appConfig.cookieDomain?.trim()) {
     logger.warn(
       'COOKIE_DOMAIN is empty — bfAccessToken / bf-xsrf-token will be host-only on :3005; storefront SSR and federated logout CSRF will break across :3000 ↔ :3005. Set COOKIE_DOMAIN=localhost for local OIDC.',
     );

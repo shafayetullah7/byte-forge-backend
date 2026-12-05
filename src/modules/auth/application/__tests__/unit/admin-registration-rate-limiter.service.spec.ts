@@ -44,9 +44,7 @@ describe('AdminRegistrationRateLimiterService', () => {
   });
 
   it('throws when global cooldown is active', async () => {
-    rateLimitRepository.getLastOtpSentAtForUpdate.mockResolvedValue(
-      new Date(),
-    );
+    rateLimitRepository.getLastOtpSentAtForUpdate.mockResolvedValue(new Date());
 
     await expect(limiter.assertCanSendOtp(tx, 'en')).rejects.toThrow(
       CustomException,
