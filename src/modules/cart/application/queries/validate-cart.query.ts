@@ -1,4 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
+import type { CartContext } from '@/libs/types/cart-context.type';
+import { assertCartOwner } from '../commands/assert-cart-owner';
 import { ProductStatusEnum } from '@/_db/drizzle/enum';
 import { getAvailableQuantity } from '../assert-cart-variant.util';
 import { CartQueryService } from './cart.query';
@@ -16,9 +18,12 @@ export class ValidateCartQuery {
   async execute(
     cartId: string,
     locale: string = 'en',
+    owner?: CartContext,
   ): Promise<ValidateCartResult> {
     try {
       const cart = await this.cartQueryService.getCartWithItemsById(cartId);
+
+      if (cart) assertCartOwner(cart, owner);
 
       if (!cart || cart.items.length === 0) {
         return {

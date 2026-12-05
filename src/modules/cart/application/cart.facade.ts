@@ -67,7 +67,7 @@ export class CartFacade {
     locale?: string,
   ): Promise<CartResult | null> {
     const resolved = await this.resolveCartContextCommand.execute(context);
-    return this.getCartQuery.execute(resolved.cartId, locale);
+    return this.getCartQuery.execute(resolved.cartId, locale, resolved);
   }
 
   getCartCount(context: CartContext): Promise<CartCountResult> {
@@ -124,7 +124,7 @@ export class CartFacade {
     locale?: string,
   ): Promise<ValidateCartResult> {
     const resolved = await this.resolveCartContextCommand.execute(context);
-    return this.validateCartQuery.execute(resolved.cartId, locale);
+    return this.validateCartQuery.execute(resolved.cartId, locale, resolved);
   }
 
   async bulkUpdateCartItems(

@@ -1,4 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
+import type { CartContext } from '@/libs/types/cart-context.type';
+import { assertCartOwner } from '../commands/assert-cart-owner';
 import { mapCartWithItemsToResult } from '../../mappers/cart.mapper';
 import { CartQueryService } from './cart.query';
 import type { CartResult } from './get-cart.query.types';
@@ -12,6 +14,7 @@ export class GetCartQuery {
   async execute(
     cartId: string,
     locale: string = 'en',
+    owner?: CartContext,
   ): Promise<CartResult | null> {
     try {
       const cart = await this.cartQueryService.getCartWithItemsById(cartId);
@@ -20,6 +23,7 @@ export class GetCartQuery {
         return null;
       }
 
+      assertCartOwner(cart, owner);
       const variantIds = cart.items.map((item) => item.variantId);
       const inventories =
         await this.cartQueryService.getInventoryByVariantIds(variantIds);
