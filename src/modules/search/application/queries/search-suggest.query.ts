@@ -118,7 +118,9 @@ export class SearchSuggestQuery {
         name: sql<string>`coalesce(${productTranslationsTable.name}, ${englishProduct.name}, ${productsTable.slug})`.as(
           'name',
         ),
-        subtitle: sql<string | null>`coalesce(${shopTranslationsTable.name}, ${englishShop.name})`.as(
+        subtitle: sql<
+          string | null
+        >`coalesce(${shopTranslationsTable.name}, ${englishShop.name})`.as(
           'subtitle',
         ),
         imageId: mediaTable.id,
@@ -190,7 +192,9 @@ export class SearchSuggestQuery {
         name: sql<string>`coalesce(${shopTranslationsTable.name}, ${englishShop.name}, ${shopTable.slug})`.as(
           'name',
         ),
-        subtitle: sql<string | null>`coalesce(${shopAddressTranslationsTable.district}, ${englishAddress.district}, case when ${shopTranslationsTable.id} is not null then ${shopTranslationsTable.tagline} else ${englishShop.tagline} end)`.as(
+        subtitle: sql<
+          string | null
+        >`coalesce(${shopAddressTranslationsTable.district}, ${englishAddress.district}, case when ${shopTranslationsTable.id} is not null then ${shopTranslationsTable.tagline} else ${englishShop.tagline} end)`.as(
           'subtitle',
         ),
         imageId: mediaTable.id,

@@ -4,10 +4,6 @@ import * as nodemailer from 'nodemailer';
 import { Transporter } from 'nodemailer';
 import { AppEnvService } from '@/_config/app-env/app-env.service';
 
-interface SentMessageInfo {
-  messageId: string;
-}
-
 @Injectable()
 export class GmailProvider implements IEmailProvider {
   private transporter: Transporter;
@@ -35,6 +31,9 @@ export class GmailProvider implements IEmailProvider {
       host,
       port,
       secure,
+      connectionTimeout: 15_000,
+      greetingTimeout: 15_000,
+      socketTimeout: 60_000,
       auth: {
         user,
         pass: password,
@@ -49,24 +48,30 @@ export class GmailProvider implements IEmailProvider {
     html?: string;
   }): Promise<void> {
     try {
-      console.log(
-        '[DEBUG] GmailProvider attempting to send email to:',
-        options.to,
-      );
-      const sendMailResult: unknown = await this.transporter.sendMail({
-        from: `"${this.fromName}" <${this.fromEmail}>`,
+      const result: unknown = await this.transporter.sendMail({
+        from: { name: this.fromName, address: this.fromEmail },
         to: options.to,
         subject: options.subject,
         text: options.text,
         html: options.html,
+        disableFileAccess: true,
+        disableUrlAccess: true,
       });
-      const info = sendMailResult as SentMessageInfo;
-
-      this.logger.log(`Email sent to ${options.to}: ${info.messageId}`);
-      console.log('[DEBUG] GmailProvider success. MessageID:', info.messageId);
+      if (
+        !result ||
+        typeof result !== 'object' ||
+        !('accepted' in result) ||
+        !Array.isArray(result.accepted) ||
+        result.accepted.length === 0 ||
+        ('rejected' in result &&
+          Array.isArray(result.rejected) &&
+          result.rejected.length > 0)
+      ) {
+        throw new Error('SMTP server did not accept all recipients');
+      }
+      this.logger.log('Email accepted by SMTP server');
     } catch (error) {
-      this.logger.error(`Failed to send email to ${options.to}:`, error);
-      console.error('[DEBUG] GmailProvider failed:', error);
+      this.logger.error('SMTP email delivery failed');
       throw error;
     }
   }

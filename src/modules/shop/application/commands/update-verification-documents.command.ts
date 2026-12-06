@@ -1,4 +1,10 @@
+import { emitShopNotification } from '../utils/emit-shop-notification';
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import {
+  NotificationEventNames,
+  ShopVerificationSubmittedEvent,
+} from '@/libs/modules/events/events';
 import { I18nService } from 'nestjs-i18n';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import type { TNewShopVerification } from '@/_db/drizzle/schema';
@@ -23,6 +29,7 @@ export class UpdateVerificationDocumentsCommand {
     private readonly mediaRepository: MediaRepository,
     private readonly getMyShopVerificationQuery: GetMyShopVerificationQuery,
     private readonly i18n: I18nService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async execute(
@@ -30,7 +37,7 @@ export class UpdateVerificationDocumentsCommand {
     dto: UpdateVerificationDto,
     lang: string,
   ): Promise<VerificationStatusResponse | null> {
-    return this.db.transaction(async (tx) => {
+    const { ownerId, result } = await this.db.transaction(async (tx) => {
       const shopRow = await this.shopRepository.getShopById(shopId, {
         tx,
         lock: true,
@@ -177,7 +184,17 @@ export class UpdateVerificationDocumentsCommand {
         );
       }
 
-      return this.getMyShopVerificationQuery.execute(shopRow.ownerId, tx);
+      return {
+        ownerId: shopRow.ownerId,
+        result: await this.getMyShopVerificationQuery.execute(shopRow.ownerId, tx),
+      };
     });
+
+    emitShopNotification(
+      this.eventEmitter,
+      NotificationEventNames.SHOP_VERIFICATION_SUBMITTED,
+      new ShopVerificationSubmittedEvent({ shopId, ownerId }),
+    );
+    return result;
   }
 }

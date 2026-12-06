@@ -1,3 +1,4 @@
+import { emitShopNotification } from '../utils/emit-shop-notification';
 import {
   BadRequestException,
   Injectable,
@@ -92,7 +93,8 @@ export class ApproveShopCommand {
       return shop.ownerId;
     });
 
-    this.eventEmitter.emit(
+    emitShopNotification(
+      this.eventEmitter,
       NotificationEventNames.SHOP_VERIFICATION_DECIDED,
       new ShopVerificationDecidedEvent({
         shopId,

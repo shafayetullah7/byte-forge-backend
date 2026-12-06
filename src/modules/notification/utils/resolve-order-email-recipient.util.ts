@@ -6,7 +6,8 @@ export type OrderEmailRecipient = 'buyer' | 'seller';
 export function resolveOrderEmailRecipient(
   payload: OrderStatusChangedEvent['payload'],
 ): OrderEmailRecipient | null {
-  const { toStatus, changedByUserId, buyerUserId } = payload;
+  const { fromStatus, toStatus, changedByUserId, buyerUserId } = payload;
+  if (fromStatus === toStatus) return null;
 
   if (toStatus === OrderStatusEnum.CANCELLED) {
     return changedByUserId === buyerUserId ? 'seller' : 'buyer';
@@ -35,7 +36,8 @@ export function resolveOrderEmailRecipient(
 export function resolveOrderEmailTemplateKey(
   payload: OrderStatusChangedEvent['payload'],
 ): string | null {
-  const { toStatus, changedByUserId, buyerUserId } = payload;
+  const { fromStatus, toStatus, changedByUserId, buyerUserId } = payload;
+  if (fromStatus === toStatus) return null;
 
   if (toStatus === OrderStatusEnum.CANCELLED) {
     return changedByUserId === buyerUserId

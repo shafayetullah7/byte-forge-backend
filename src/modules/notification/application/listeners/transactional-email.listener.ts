@@ -22,15 +22,24 @@ export class TransactionalEmailListener {
 
   @OnEvent(NotificationEventNames.ORDER_PLACED)
   async handleOrderPlaced(event: OrderPlacedEvent): Promise<void> {
+    const { buyerUserId, orderGroupId, orders } = event.payload;
     try {
-      const buyer = await this.recipientService.resolveBuyer(
-        event.payload.buyerUserId,
-      );
+      const buyer = await this.recipientService.resolveBuyer(buyerUserId);
       if (buyer) {
         await this.transactionalEmailService.sendOrderPlacedBuyer(buyer, event);
       }
+    } catch (error) {
+      this.logger.error(
+        `Failed to send buyer order email for group ${orderGroupId}`,
+        error instanceof Error ? error.stack : undefined,
+      );
+    }
 
-      for (const order of event.payload.orders) {
+    const attemptedOrderIds = new Set<string>();
+    for (const order of orders) {
+      if (attemptedOrderIds.has(order.orderId)) continue;
+      attemptedOrderIds.add(order.orderId);
+      try {
         const seller = await this.recipientService.resolveShopOwner(
           order.shopId,
         );
@@ -40,12 +49,12 @@ export class TransactionalEmailListener {
             order,
           );
         }
+      } catch (error) {
+        this.logger.error(
+          `Failed to send seller order email for order ${order.orderId}`,
+          error instanceof Error ? error.stack : undefined,
+        );
       }
-    } catch (error) {
-      this.logger.error(
-        `Failed to send order placed emails for group ${event.payload.orderGroupId}`,
-        error instanceof Error ? error.stack : undefined,
-      );
     }
   }
 

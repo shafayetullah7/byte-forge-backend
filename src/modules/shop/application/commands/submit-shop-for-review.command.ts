@@ -1,3 +1,4 @@
+import { emitShopNotification } from '../utils/emit-shop-notification';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { I18nService } from 'nestjs-i18n';
@@ -74,7 +75,8 @@ export class SubmitShopForReviewCommand {
       return shop.ownerId;
     });
 
-    this.eventEmitter.emit(
+    emitShopNotification(
+      this.eventEmitter,
       NotificationEventNames.SHOP_VERIFICATION_SUBMITTED,
       new ShopVerificationSubmittedEvent({ shopId, ownerId }),
     );
