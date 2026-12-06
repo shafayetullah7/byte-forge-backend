@@ -26,11 +26,8 @@ export class EmailDispatchListener {
         registrantUserName,
         registrantName,
       });
-    } catch (error) {
-      this.logger.error(
-        `Failed to send admin registration OTP email to ${to}`,
-        error instanceof Error ? error.stack : undefined,
-      );
+    } catch {
+      this.logger.error('Failed to send admin registration OTP email');
     }
   }
 }

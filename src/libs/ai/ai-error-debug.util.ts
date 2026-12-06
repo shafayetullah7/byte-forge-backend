@@ -1,31 +1,20 @@
 import { AiGenerationError } from './ai.errors';
 
-/** Safe structured error detail for logs (never includes API keys). */
+/** Allowlisted diagnostics only; provider messages and payloads may contain secrets. */
 export function formatAiErrorForLog(error: unknown): Record<string, unknown> {
   if (error instanceof AiGenerationError) {
-    return {
-      name: error.name,
-      message: error.message,
-      code: error.code,
-      cause: error.cause ? formatAiErrorForLog(error.cause) : undefined,
-    };
+    return { name: 'AiGenerationError', code: error.code };
   }
 
   if (error instanceof Error) {
-    const extra = error as Error & {
-      status?: number;
-      statusText?: string;
-      errorDetails?: unknown;
-    };
-
+    const status = (error as Error & { status?: unknown }).status;
     return {
-      name: error.name,
-      message: error.message,
-      status: extra.status,
-      statusText: extra.statusText,
-      errorDetails: extra.errorDetails,
+      name: 'ProviderError',
+      ...(typeof status === 'number' && Number.isInteger(status)
+        ? { status }
+        : {}),
     };
   }
 
-  return { value: String(error) };
+  return { name: 'UnknownError' };
 }

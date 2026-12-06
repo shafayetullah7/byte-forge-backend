@@ -79,10 +79,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
         cause?: { code?: string; message?: string; detail?: string };
       };
 
-      this.logger.error(
-        `Database Error [${pgCode || 'unknown'}]: ${error.message}`,
-        error.stack,
-      );
+      // Query errors can contain SQL parameters, credentials and personal data.
+      this.logger.error(`Database error [${pgCode || 'unknown'}]`);
 
       // Map unique_violation (23505) to CONFLICT
       if (pgCode === '23505') {
@@ -141,10 +139,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     // 6. Unknown / Internal Server Error
     const error = exception instanceof Error ? exception : undefined;
-    this.logger.error(
-      `Unexpected Error: ${error?.message ?? 'Unknown error'}`,
-      error?.stack,
-    );
+    this.logger.error('Unexpected application error');
     return this.responseService.error({
       statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
       code: ErrorCode.INTERNAL_SERVER_ERROR,

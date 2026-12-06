@@ -58,22 +58,14 @@ async function bootstrap() {
   app.set('x-powered-by', false);
   app.use(cookieParser());
   app.use(createHttpSecurityMiddleware(appConfig.nodeEnv === 'production'));
-  logOidcContract(logger, appConfig);
+  if (appConfig.nodeEnv !== 'production') logOidcContract(logger, appConfig);
 
-  process.on('unhandledRejection', (reason, promise) => {
-    const logger = app.get(AppLoggerService);
-    logger.error('Unhandled Rejection at:', promise, 'reason:', reason);
-    if (reason instanceof Error) {
-      logger.error('Stack trace:', reason.stack);
-    }
+  process.on('unhandledRejection', () => {
+    logger.error('Unhandled promise rejection');
   });
 
-  process.on('uncaughtException', (error) => {
-    const logger = app.get(AppLoggerService);
-    logger.error('Uncaught Exception thrown:', error);
-    if (error instanceof Error) {
-      logger.error('Stack trace:', error.stack);
-    }
+  process.on('uncaughtException', () => {
+    logger.error('Uncaught application exception');
     process.exit(1);
   });
 
@@ -193,7 +185,7 @@ bootstrap()
     // Alternatively, we can rely on Nest's internal logger which logs the port.
     console.log('Application started');
   })
-  .catch((err) => {
-    console.error('Application failed to start', err);
+  .catch(() => {
+    console.error('Application failed to start');
     process.exit(1);
   });

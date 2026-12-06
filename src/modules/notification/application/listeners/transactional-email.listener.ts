@@ -28,10 +28,9 @@ export class TransactionalEmailListener {
       if (buyer) {
         await this.transactionalEmailService.sendOrderPlacedBuyer(buyer, event);
       }
-    } catch (error) {
+    } catch {
       this.logger.error(
         `Failed to send buyer order email for group ${orderGroupId}`,
-        error instanceof Error ? error.stack : undefined,
       );
     }
 
@@ -49,10 +48,9 @@ export class TransactionalEmailListener {
             order,
           );
         }
-      } catch (error) {
+      } catch {
         this.logger.error(
           `Failed to send seller order email for order ${order.orderId}`,
-          error instanceof Error ? error.stack : undefined,
         );
       }
     }
@@ -82,10 +80,9 @@ export class TransactionalEmailListener {
         event,
         templateKey,
       );
-    } catch (error) {
+    } catch {
       this.logger.error(
         `Failed to send order status email for order ${event.payload.orderId}`,
-        error instanceof Error ? error.stack : undefined,
       );
     }
   }
@@ -100,10 +97,9 @@ export class TransactionalEmailListener {
       );
       if (!recipient) return;
       await this.transactionalEmailService.sendVerificationSubmitted(recipient);
-    } catch (error) {
+    } catch {
       this.logger.error(
         `Failed to send verification submitted email for shop ${event.payload.shopId}`,
-        error instanceof Error ? error.stack : undefined,
       );
     }
   }
@@ -121,10 +117,9 @@ export class TransactionalEmailListener {
         recipient,
         event,
       );
-    } catch (error) {
+    } catch {
       this.logger.error(
         `Failed to send verification decided email for shop ${event.payload.shopId}`,
-        error instanceof Error ? error.stack : undefined,
       );
     }
   }

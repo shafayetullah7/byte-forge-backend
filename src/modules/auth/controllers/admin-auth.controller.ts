@@ -127,7 +127,7 @@ export class AdminAuthController {
 
   @ApiOperation({
     summary: 'Admin login',
-    description: 'Authenticates admin and returns session tokens.',
+    description: 'Authenticates admin and sets HttpOnly session cookies.',
   })
   @ApiResponse({ status: 200, description: 'Admin successfully logged in' })
   @ApiUnauthorizedResponse()
@@ -164,7 +164,6 @@ export class AdminAuthController {
     return this.responseService.success({
       message: 'Admin logged in successfully',
       data: {
-        tokens,
         admin,
       },
     });
@@ -220,7 +219,6 @@ export class AdminAuthController {
     return this.responseService.success({
       message: 'Tokens refreshed successfully',
       data: {
-        tokens,
         admin,
       },
     });

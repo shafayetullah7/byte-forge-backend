@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { CloudinaryProvider } from './cloudinary.provider';
 import { UploadApiResponse } from 'cloudinary';
 import { CustomException } from '@/libs/exceptions/custom.exception';
@@ -12,6 +12,8 @@ const CLOUDINARY_TIMEOUT_MS = 30_000;
 
 @Injectable()
 export class CloudinaryService {
+  private readonly logger = new Logger(CloudinaryService.name);
+
   constructor(private readonly cloudinaryProvider: CloudinaryProvider) {}
 
   /**
@@ -27,15 +29,12 @@ export class CloudinaryService {
         options?.folder,
       );
       return await this.uploadToCloudinary(file.buffer, uploadOptions);
-    } catch (error: unknown) {
-      console.error('Cloudinary Upload Error:', error);
-      const errorMessage =
-        error instanceof Error ? error.message : 'Unknown error';
+    } catch {
+      this.logger.error('Cloudinary upload failed');
       throw CustomException.create({
         message: 'Failed to upload file to media server',
         errorCode: ErrorCode.SERVICE_UNAVAILABLE,
         statusCode: HttpStatus.SERVICE_UNAVAILABLE,
-        details: errorMessage,
       });
     }
   }
@@ -76,15 +75,12 @@ export class CloudinaryService {
       ) {
         throw new Error('Cloudinary did not confirm deletion');
       }
-    } catch (error: unknown) {
-      console.error('Cloudinary Delete Error:', error);
-      const errorMessage =
-        error instanceof Error ? error.message : 'Unknown error';
+    } catch {
+      this.logger.error('Cloudinary deletion failed');
       throw CustomException.create({
-        message: `Failed to delete media with publicId ${publicId}`,
+        message: 'Failed to delete media from media server',
         errorCode: ErrorCode.SERVICE_UNAVAILABLE,
         statusCode: HttpStatus.SERVICE_UNAVAILABLE,
-        details: errorMessage,
       });
     }
   }

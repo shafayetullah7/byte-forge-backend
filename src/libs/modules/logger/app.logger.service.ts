@@ -1,6 +1,10 @@
 import { Injectable, LoggerService } from '@nestjs/common';
 import * as winston from 'winston';
 
+function safeLogLine(value: string): string {
+  return value.replace(/[\r\n\t]/g, ' ').slice(0, 4096);
+}
+
 interface LogInfo {
   level: string;
   message: unknown;
@@ -15,7 +19,7 @@ export class AppLoggerService implements LoggerService {
 
   constructor() {
     this.logger = winston.createLogger({
-      level: 'debug',
+      level: process.env.NODE_ENV === 'production' ? 'info' : 'debug',
       format: winston.format.combine(
         winston.format.timestamp(),
         winston.format.errors({ stack: true }),
@@ -28,18 +32,8 @@ export class AppLoggerService implements LoggerService {
             info.message instanceof Error
               ? info.message.message
               : String(info.message);
-          const stack = info.stack;
-          const extra = Object.keys(info)
-            .filter(
-              (k) =>
-                !['timestamp', 'level', 'message', 'stack', 'context'].includes(
-                  k,
-                ),
-            )
-            .map((k) => `${k}: ${JSON.stringify(info[k])}`)
-            .join(' ');
-
-          return `${timestamp} [${level}] ${context ? `[${context}] ` : ''}${msg}${stack ? `\n${stack}` : ''}${extra ? ' ' + extra : ''}`;
+          const safeContext = context ? safeLogLine(context) : '';
+          return `${timestamp} [${level}] ${safeContext ? `[${safeContext}] ` : ''}${safeLogLine(msg)}`;
         }),
       ),
       transports: [new winston.transports.Console()],
@@ -47,7 +41,7 @@ export class AppLoggerService implements LoggerService {
   }
 
   log(message: unknown, ...optionalParams: unknown[]) {
-    const { context, messages } = this.extractContext(optionalParams);
+    const { context } = this.extractContext(optionalParams);
     // Suppress internal NestJS logs that are too verbose during startup
     const internalContexts = [
       'RoutesResolver',
@@ -58,53 +52,43 @@ export class AppLoggerService implements LoggerService {
     if (context && internalContexts.includes(context)) {
       return;
     }
-    this.logger.info(String(message), { context, ...messages });
+    this.logger.info(
+      typeof message === 'string' ? message : 'Application event',
+      { context },
+    );
   }
 
   error(message: unknown, ...optionalParams: unknown[]) {
-    const { context, messages } = this.extractContext(optionalParams);
+    const { context } = this.extractContext(optionalParams);
 
-    // If the input message is an Error, use it directly
-    if (message instanceof Error) {
-      this.logger.error(message.message, {
-        context,
-        stack: message.stack,
-        ...messages,
-      });
-      return;
-    }
-
-    // Extract trace from messages if available
-    let trace: string | undefined;
-    const ctx = context;
-
-    if (messages.length > 0) {
-      const firstMessage = messages[0];
-      if (typeof firstMessage === 'string') {
-        trace = firstMessage;
-      }
-    }
-
-    this.logger.error(String(message), {
-      context: ctx,
-      stack: trace,
-      ...messages,
-    });
+    this.logger.error(
+      typeof message === 'string' ? message : 'Application error',
+      { context },
+    );
   }
 
   warn(message: unknown, ...optionalParams: unknown[]) {
-    const { context, messages } = this.extractContext(optionalParams);
-    this.logger.warn(String(message), { context, ...messages });
+    const { context } = this.extractContext(optionalParams);
+    this.logger.warn(
+      typeof message === 'string' ? message : 'Application event',
+      { context },
+    );
   }
 
   debug?(message: unknown, ...optionalParams: unknown[]) {
-    const { context, messages } = this.extractContext(optionalParams);
-    this.logger.debug(String(message), { context, ...messages });
+    const { context } = this.extractContext(optionalParams);
+    this.logger.debug(
+      typeof message === 'string' ? message : 'Application event',
+      { context },
+    );
   }
 
   verbose?(message: unknown, ...optionalParams: unknown[]) {
-    const { context, messages } = this.extractContext(optionalParams);
-    this.logger.verbose(String(message), { context, ...messages });
+    const { context } = this.extractContext(optionalParams);
+    this.logger.verbose(
+      typeof message === 'string' ? message : 'Application event',
+      { context },
+    );
   }
 
   private extractContext(params: unknown[]): {
