@@ -40,6 +40,12 @@ describe('WishlistRepository', () => {
           where: jest.fn().mockResolvedValue([]),
         }),
       }),
+      query: {
+        wishlistItemsTable: {
+          findMany: jest.fn().mockResolvedValue([]),
+          findFirst: jest.fn().mockResolvedValue(undefined),
+        },
+      },
       insert: jest.fn(),
     };
     const db = {
@@ -58,6 +64,8 @@ describe('WishlistRepository', () => {
 
     await expect(repository.listItems('user')).resolves.toEqual([]);
     await expect(repository.hasItem('user', 'variant')).resolves.toBe(false);
+    expect(client.query.wishlistItemsTable.findMany).toHaveBeenCalledTimes(1);
+    expect(client.query.wishlistItemsTable.findFirst).toHaveBeenCalledTimes(1);
     expect(client.insert).not.toHaveBeenCalled();
     expect(db.transaction).not.toHaveBeenCalled();
   });

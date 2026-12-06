@@ -40,7 +40,10 @@ export class WishlistRepository {
   async listItems(userId: string) {
     return this.db.client.query.wishlistItemsTable.findMany({
       where: inArray(wishlistItemsTable.wishlistId, this.ownedWishlist(userId)),
-      orderBy: [desc(wishlistItemsTable.createdAt), desc(wishlistItemsTable.id)],
+      orderBy: [
+        desc(wishlistItemsTable.createdAt),
+        desc(wishlistItemsTable.id),
+      ],
       with: {
         variant: {
           with: {

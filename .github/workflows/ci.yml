@@ -156,6 +156,31 @@ jobs:
           docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production run --rm --no-deps --entrypoint sh app -ec 'test "$(id -u)" != 0; test -f dist/main.js; test ! -e .env.production; test "$(node --version)" = "v26.14.0"; test "$(pnpm --version)" = "12.27.0"; node -e "const bcrypt = require(\"bcrypt\"); if (!bcrypt.compareSync(\"test\", bcrypt.hashSync(\"test\", 4))) process.exit(1)"'
           docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production config --format json | python3 -c 'import json,sys; db=json.load(sys.stdin)["services"]["db"]; assert not db.get("ports"), "Production database must not publish a host port"'
 
+      - name: Exercise production image with PostgreSQL and graceful shutdown
+        shell: bash
+        run: |
+          set -euo pipefail
+          export NODE_ENV=production DOCKER_BUILD_TARGET=production
+          sed -i 's/^APP_EXTERNAL_PORT=.*/APP_EXTERNAL_PORT=38006/' .env.production
+          compose() { docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production "$@"; }
+          trap 'compose down -v --remove-orphans' EXIT
+          compose up -d --wait db
+          compose run --rm --no-deps app pnpm db:migrate
+          compose up -d --wait --wait-timeout 90 app
+          curl -fsS --max-time 5 http://127.0.0.1:38006/health/ready
+          curl -fsSI --max-time 5 http://127.0.0.1:38006/health | grep -i '^strict-transport-security:'
+          compose stop db
+          code="$(curl -sS --max-time 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:38006/health/ready)"
+          test "$code" = 503
+          curl -fsS --max-time 5 http://127.0.0.1:38006/health
+          compose up -d --wait db
+          compose up -d --wait --wait-timeout 90 app
+          cid="$(compose ps -q app)"
+          compose stop -t 30 app
+          exit_code="$(docker inspect --format '{{.State.ExitCode}}' "$cid")"
+          test "$exit_code" = 0 || test "$exit_code" = 143
+          test "$(docker inspect --format '{{.State.OOMKilled}}' "$cid")" = false
+
   full-app-smoke:
     permissions:
       contents: read

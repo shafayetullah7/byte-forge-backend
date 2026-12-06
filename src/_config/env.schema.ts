@@ -35,7 +35,7 @@ export const envSchema = z
   .object({
     // === Application Settings ===
     NODE_ENV: z.enum(['development', 'test', 'production']),
-    PORT: z.coerce.number(),
+    PORT: z.coerce.number().int().min(1).max(65535),
     APP_NAME: z.string(),
 
     // === Frontend (deep links in transactional emails) ===
@@ -43,7 +43,7 @@ export const envSchema = z
 
     // === Database ===
     DB_HOST: z.string(),
-    DB_PORT: z.coerce.number(),
+    DB_PORT: z.coerce.number().int().min(1).max(65535),
     DB_USER: z.string(),
     DB_PASSWORD: z.string(),
     DB_NAME: z.string(),
@@ -52,14 +52,14 @@ export const envSchema = z
     // DATABASE_URL: z.string().url().optional(),
     // === Docker Compose ===
     COMPOSE_PROJECT_NAME: z.string(),
-    APP_EXTERNAL_PORT: z.coerce.number(),
-    DB_EXTERNAL_PORT: z.coerce.number(),
+    APP_EXTERNAL_PORT: z.coerce.number().int().min(1).max(65535),
+    DB_EXTERNAL_PORT: z.coerce.number().int().min(1).max(65535),
     SALT_ROUNDS: z.coerce.number(),
 
     // Email / SMTP
     MAIL_PROVIDER: z.enum(['gmail', 'smtp', 'console']),
     MAIL_HOST: z.string(),
-    MAIL_PORT: z.coerce.number(),
+    MAIL_PORT: z.coerce.number().int().min(1).max(65535),
     MAIL_SECURE: z.string(),
     MAIL_USER: z.string().optional(),
     MAIL_PASSWORD: z.string().optional(),

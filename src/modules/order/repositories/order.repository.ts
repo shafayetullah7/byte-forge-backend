@@ -589,10 +589,7 @@ export class OrderRepository {
         .select({ groupId: ordersTable.groupId })
         .from(ordersTable)
         .where(and(...orderConditions));
-      groupWhere = and(
-        userWhere,
-        inArray(orderGroupsTable.id, matchingGroups),
-      );
+      groupWhere = and(userWhere, inArray(orderGroupsTable.id, matchingGroups));
     }
 
     // Count total matching groups

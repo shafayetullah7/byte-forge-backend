@@ -4,6 +4,18 @@ services:
     volumes: !reset []
     # Production uses the image's non-root node account, not the developer UID.
     user: '1000:1000'
+    init: true
+    stop_grace_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:' + process.env.PORT + '/health/ready', { signal: AbortSignal.timeout(3000) }).then(r => { if (!r.ok) process.exitCode = 1; }).catch(() => { process.exitCode = 1; })"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
   db:
     # Only the application network can reach PostgreSQL in production.
     ports: !reset []

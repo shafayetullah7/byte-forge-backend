@@ -36,4 +36,4 @@ COPY --chown=node:node --from=builder /app/src/_db/drizzle/schema ./src/_db/driz
 RUN chown node:node /app
 USER node
 
-CMD ["pnpm", "run", "start:prod"]
+CMD ["node", "dist/main.js"]

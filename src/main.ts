@@ -43,13 +43,14 @@ async function bootstrap() {
   });
   const logger = app.get(AppLoggerService);
   app.useLogger(logger);
+  app.enableShutdownHooks(['SIGTERM', 'SIGINT']);
 
   app.enableVersioning({
     type: VersioningType.URI,
     defaultVersion: '1',
   });
 
-  app.setGlobalPrefix('api', { exclude: ['health'] });
+  app.setGlobalPrefix('api', { exclude: ['health', 'health/ready'] });
 
   const appEnv = app.get(AppEnvService);
   const appConfig = app.get(AppConfigService);
@@ -175,7 +176,7 @@ All errors follow a standard format:
   const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig);
   SwaggerModule.setup('swagger', app, swaggerDocument);
 
-  await app.listen(appEnv.APP_EXTERNAL_PORT);
+  await app.listen(appEnv.PORT, '0.0.0.0');
 }
 bootstrap()
   .then(() => {
