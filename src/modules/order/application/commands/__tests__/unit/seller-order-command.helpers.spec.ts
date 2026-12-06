@@ -3,7 +3,10 @@ import { CustomException } from '@/libs/exceptions/custom.exception';
 import { ErrorCode } from '@/libs/modules/response/dto/error.schema';
 import { SubscriptionStatus } from '@/modules/subscription/domain/subscription-status';
 import { CheckSellerSubscriptionQuery } from '@/modules/subscription/application/queries/check-seller-subscription.query';
-import { assertSellerSubscriptionAllowsFulfillment } from '../../seller-order-command.helpers';
+import {
+  assertSellerSubscriptionAllowsFulfillment,
+  requireLockedSellerOrder,
+} from '../../seller-order-command.helpers';
 
 describe('assertSellerSubscriptionAllowsFulfillment', () => {
   const shopId = 'shop-1';
@@ -47,4 +50,63 @@ describe('assertSellerSubscriptionAllowsFulfillment', () => {
     );
     expect(execute).toHaveBeenCalledWith(shopId, expect.any(Date), tx);
   });
+});
+
+describe('requireLockedSellerOrder', () => {
+  const tx = {} as never;
+  const updatedAt = new Date('2026-01-01T00:00:00Z');
+
+  it('returns the owned order using the transaction write lock', async () => {
+    const order = { updatedAt };
+    const getOrderByIdAndShopId = jest.fn().mockResolvedValue(order);
+    await expect(
+      requireLockedSellerOrder(
+        { getOrderByIdAndShopId } as never,
+        'order',
+        'shop',
+        updatedAt.toISOString(),
+        tx,
+      ),
+    ).resolves.toBe(order);
+    expect(getOrderByIdAndShopId).toHaveBeenCalledWith('order', 'shop', {
+      tx,
+      lock: true,
+    });
+  });
+
+  it('rejects missing orders before checking their timestamp', async () => {
+    const repository = {
+      getOrderByIdAndShopId: jest.fn().mockResolvedValue(null),
+    };
+    await expect(
+      requireLockedSellerOrder(
+        repository as never,
+        'order',
+        'shop',
+        'invalid',
+        tx,
+      ),
+    ).rejects.toMatchObject({ message: 'Order not found', status: 404 });
+  });
+
+  it.each(['invalid', '2025-12-31T00:00:00Z'])(
+    'rejects stale or invalid versions: %s',
+    async (expected) => {
+      const repository = {
+        getOrderByIdAndShopId: jest.fn().mockResolvedValue({ updatedAt }),
+      };
+      await expect(
+        requireLockedSellerOrder(
+          repository as never,
+          'order',
+          'shop',
+          expected,
+          tx,
+        ),
+      ).rejects.toMatchObject({
+        message: 'Order was modified elsewhere. Refresh and try again.',
+        status: 409,
+      });
+    },
+  );
 });

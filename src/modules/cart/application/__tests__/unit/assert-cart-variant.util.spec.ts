@@ -41,9 +41,9 @@ describe('shared cart purchase and stock checks', () => {
       expect(getVariantPurchaseError(variant as never)).toBe(
         'Product is not available for purchase',
       );
-      expect(() =>
-        assertVariantAvailableForPurchase(variant as never),
-      ).toThrow('This product is not available for purchase');
+      expect(() => assertVariantAvailableForPurchase(variant as never)).toThrow(
+        'This product is not available for purchase',
+      );
     }
   });
 
