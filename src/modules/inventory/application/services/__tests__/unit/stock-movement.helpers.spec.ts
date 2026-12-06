@@ -43,7 +43,9 @@ describe('shared stock movement execution', () => {
       errorCode: ErrorCode.NOT_FOUND,
     });
     expect(limit).toHaveBeenCalledWith(1);
-    execute.mockResolvedValueOnce([{ variantId: 'variant', variantSku: 'sku' }]);
+    execute.mockResolvedValueOnce([
+      { variantId: 'variant', variantSku: 'sku' },
+    ]);
     await expect(
       requireOwnedVariant(db, i18n, 'shop', 'product', 'variant', 'en'),
     ).resolves.toEqual(variant);
