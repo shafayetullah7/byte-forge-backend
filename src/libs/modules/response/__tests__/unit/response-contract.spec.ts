@@ -25,7 +25,7 @@ describe('shared response contracts', () => {
       message: 'Listed',
       data: [],
       meta: { page: 1, limit: 10, total, pages },
-      timestamp: expect.any(String),
+      timestamp: expect.any(String) as unknown,
     });
     expect(PaginatedSuccessResponseSchema.safeParse(response).success).toBe(
       true,

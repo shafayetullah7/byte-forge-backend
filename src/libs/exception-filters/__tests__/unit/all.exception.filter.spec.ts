@@ -131,12 +131,8 @@ describe('AllExceptionsFilter', () => {
       true,
     );
     capture(new Error(sensitive), true);
-    expect(log).toHaveBeenCalledWith(
-      'Database error [23505]',
-    );
-    expect(log).toHaveBeenCalledWith(
-      'Unexpected application error',
-    );
+    expect(log).toHaveBeenCalledWith('Database error [23505]');
+    expect(log).toHaveBeenCalledWith('Unexpected application error');
     expect(JSON.stringify(log.mock.calls)).not.toContain(sensitive);
   });
 

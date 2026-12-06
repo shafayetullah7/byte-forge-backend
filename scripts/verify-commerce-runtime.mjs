@@ -30,6 +30,7 @@ export async function verifyCommerceRuntime(db, schema, require) {
   const tag = 'ci-commerce-' + userId;
   const adminId = randomUUID(), bannerId = randomUUID(), foreignBannerId = randomUUID(), foreignUserId = randomUUID();
   const contestedMediaId = randomUUID();
+  const checkoutDivisionId = randomUUID(), checkoutDistrictId = randomUUID();
   const item = { variantId, shopId, quantity: 3, productName: 'Fixture plant' };
   const readStock = async () => {
     const row = await inventory.findByVariantId(variantId);
@@ -404,6 +405,89 @@ export async function verifyCommerceRuntime(db, schema, require) {
     assert.equal(usage.requestCount, 3);
     await db.delete(schema.plantAiUsageTable).where(eq(schema.plantAiUsageTable.shopId, shopId));
     console.log('AI quota regression: concurrent reservations stop at the configured cap.');
+
+    // Exercise the actual checkout application command, not a reproduction of
+    // its database writes. The original unselected cart line must survive.
+    const { PlaceOrderCommand } = require('../dist/modules/order/application/commands/place-order.command');
+    const { CancelBuyerOrderCommand } = require('../dist/modules/order/application/commands/cancel-buyer-order.command');
+    const { CalculatePriceBreakdownQuery } = require('../dist/modules/order/application/queries/calculate-price-breakdown.query');
+    const { checkoutGroupId } = require('../dist/modules/order/application/utils/checkout-group-id');
+    const { OrderCartIntegration } = require('../dist/libs/integrations/order/order-cart.integration');
+    const { CartQueryService } = require('../dist/modules/cart/application/queries/cart.query');
+    const { CartCommandService } = require('../dist/modules/cart/application/commands/cart.command');
+    const { UserQueryService } = require('../dist/modules/user/application/queries/user.query');
+    const { UserAddressRepository } = require('../dist/modules/user/repositories/user-address.repository');
+    const { PaymentQueryService } = require('../dist/modules/payment/application/queries/payment.query');
+    const { PaymentMethodRepository } = require('../dist/modules/payment/repositories/payment-method.repository');
+    const { CheckSellerSubscriptionQuery } = require('../dist/modules/subscription/application/queries/check-seller-subscription.query');
+    const { ShopSubscriptionRepository } = require('../dist/modules/subscription/repositories/shop-subscription.repository');
+    const integration = new OrderCartIntegration(new CartQueryService(carts), new CartCommandService(carts));
+    const userQueries = new UserQueryService({}, new UserAddressRepository(executor));
+    const paymentQueries = new PaymentQueryService(new PaymentMethodRepository(executor));
+    const entitlement = new CheckSellerSubscriptionQuery(new ShopSubscriptionRepository(executor), executor);
+    const emitted = [];
+    const events = { emit: (name, event) => { emitted.push({ name, event }); return true; } };
+    const checkout = new PlaceOrderCommand(integration, userQueries, orders, executor, paymentQueries, commands, events, entitlement, { t: key => key }, payments);
+    const preview = new CalculatePriceBreakdownQuery(integration, userQueries, orders);
+    const cancel = new CancelBuyerOrderCommand(executor, orders, commands, events, payments);
+    const addressId = randomUUID(), selectedId = randomUUID();
+    const locationCode = 'x-' + randomUUID().slice(0, 8);
+    await db.transaction(async tx => {
+      await tx.insert(schema.divisionsTable).values({ id: checkoutDivisionId, code: locationCode });
+      await tx.insert(schema.districtsTable).values({ id: checkoutDistrictId, divisionId: checkoutDivisionId, code: locationCode });
+      await tx.insert(schema.districtTranslationsTable).values({ districtId: checkoutDistrictId, locale: 'en', name: 'Checkout district' });
+      await tx.insert(schema.userAddressesTable).values({
+        id: addressId, userId, districtId: checkoutDistrictId, divisionId: checkoutDivisionId,
+        label: 'Fixture', recipientName: 'Fixture buyer', phone: '01700000000', addressLine1: 'Fixture address',
+      });
+      await tx.insert(schema.shopShippingRatesTable).values({ shopId, districtId: checkoutDistrictId, cost: '1.23' });
+      await tx.insert(schema.cartItemsTable).values({ id: selectedId, cartId, variantId: secondVariantId, quantity: 1 });
+      await tx.insert(schema.paymentMethodsTable).values({
+        key: 'COD', displayName: 'Cash on delivery', status: 'ACTIVE',
+      }).onConflictDoUpdate({ target: schema.paymentMethodsTable.key, set: { status: 'ACTIVE' } });
+    });
+    const params = { cartId, userId, addressId, itemIds: [selectedId], paymentMethod: 'COD' };
+    const group = checkoutGroupId(params);
+    assert.equal((await entitlement.execute(shopId)).active, false);
+    await assert.rejects(checkout.execute(params), error => error.statusCode === 400 && error.errorCode === 'SHOP_UNAVAILABLE');
+    assert.equal(await db.transaction(tx => orders.findCheckoutGroup(group, userId, tx)), undefined);
+    assert.equal((await inventory.findByVariantId(secondVariantId)).reservedQuantity, 0);
+    assert.equal(emitted.length, 0);
+    await db.insert(schema.shopSubscriptionsTable).values({
+      shopId, status: 'ACTIVE', billingProvider: 'ADMIN', currentPeriodEnd: new Date(Date.now() + 86_400_000),
+    });
+    const quote = await preview.executeByCartId(cartId, addressId, [selectedId]);
+    assert.equal(quote.total, '3.23');
+    const placed = await checkout.execute(params);
+    assert.equal(placed.orderGroupId, group);
+    assert.equal(placed.totalAmount, quote.total);
+    assert.equal(placed.orders.length, 1);
+    const placedId = placed.orders[0].orderId;
+    const saved = await orders.getOrderById(placedId);
+    assert.equal(saved.status, 'PENDING_PAYMENT');
+    assert.equal(saved.total, quote.total);
+    assert.equal((await paymentRepository.findByOrderId(placedId)).status, 'PENDING');
+    assert.equal((await inventory.findByVariantId(secondVariantId)).reservedQuantity, 1);
+    assert.deepEqual(await carts.getCountForOwner({ userId }), { itemsCount: 1, totalQuantity: 3 });
+    assert.equal(emitted.length, 1);
+    const replayed = await checkout.execute(params);
+    assert.equal(replayed.orderGroupId, placed.orderGroupId);
+    assert.deepEqual(replayed.orderNumbers, placed.orderNumbers);
+    assert.equal(replayed.totalAmount, placed.totalAmount);
+    assert.equal((await inventory.findByVariantId(secondVariantId)).reservedQuantity, 1);
+    assert.equal(emitted.length, 1);
+    await assert.rejects(cancel.execute(foreignUserId, placedId), error => error.getStatus() === 404);
+    await cancel.execute(userId, placedId, 'Fixture cancellation');
+    assert.equal((await orders.getOrderById(placedId)).status, 'CANCELLED');
+    assert.equal((await paymentRepository.findByOrderId(placedId)).status, 'FAILED');
+    assert.equal((await inventory.findByVariantId(secondVariantId)).reservedQuantity, 0);
+    assert.equal((await inventory.findByVariantId(secondVariantId)).quantity, 2);
+    await cancel.execute(userId, placedId, 'Repeated cancellation');
+    assert.equal(emitted.length, 2);
+    await db.update(schema.shopSubscriptionsTable).set({ currentPeriodEnd: new Date(Date.now() - 1000) })
+      .where(eq(schema.shopSubscriptionsTable.shopId, shopId));
+    assert.equal((await entitlement.execute(shopId)).active, false);
+    console.log('Business workflow regression: actual checkout preview, entitlement gate, persistence, selected cart removal, replay, ownership and cancellation verified.');
     console.log('Inventory access regression: shop and variant scoping, filtered totals verified.');
     console.log('Commerce database regression: checkout rollback, competing reservations, stock projection, cancellation, COD settlement, order numbering and guest-cart counts verified.');
   } finally {
@@ -414,6 +498,8 @@ export async function verifyCommerceRuntime(db, schema, require) {
     await db.delete(schema.shopTable).where(eq(schema.shopTable.id, shopId));
     await db.delete(schema.userTable).where(eq(schema.userTable.id, userId));
     await db.delete(schema.userTable).where(eq(schema.userTable.id, foreignUserId));
+    await db.delete(schema.districtsTable).where(eq(schema.districtsTable.id, checkoutDistrictId));
+    await db.delete(schema.divisionsTable).where(eq(schema.divisionsTable.id, checkoutDivisionId));
     await db.delete(schema.mediaTable).where(eq(schema.mediaTable.id, bannerId));
     await db.delete(schema.mediaTable).where(eq(schema.mediaTable.id, foreignBannerId));
     await db.delete(schema.mediaTable).where(eq(schema.mediaTable.id, contestedMediaId));

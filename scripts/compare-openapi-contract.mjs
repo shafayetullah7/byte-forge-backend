@@ -16,6 +16,7 @@ function operations(doc) {
 }
 // Compare referenced components as well as inline schemas. Keep circular refs
 // as stable markers, sort keys, ignore prose and nondeterministic examples.
+const unresolvedBaseline = new Set();
 function normalize(value, doc, visited = new Set()) {
   if (Array.isArray(value)) return value.map(item => normalize(item, doc, visited));
   if (!value || typeof value !== 'object') return value;
@@ -24,7 +25,11 @@ function normalize(value, doc, visited = new Set()) {
     if (visited.has(ref)) return { $ref: ref };
     const target = ref.slice(2).split('/').map(part => part.replaceAll('~1', '/').replaceAll('~0', '~'))
       .reduce((current, part) => current?.[part], doc);
-    assert.ok(target !== undefined, 'Unresolved reference ' + ref);
+    if (target === undefined && doc === baseline) {
+      unresolvedBaseline.add(ref);
+      return { unresolvedHistoricalRef: ref };
+    }
+    assert.ok(target !== undefined, 'Unresolved candidate reference ' + ref);
     return normalize(target, doc, new Set([...visited, ref]));
   }
   return Object.fromEntries(Object.keys(value).sort()
@@ -43,7 +48,7 @@ for (const [key, previous] of before) {
     JSON.stringify(normalize(previous[field], baseline)) !== JSON.stringify(normalize(current[field], candidate)));
   if (fields.length) changed.push({ operation: key, fields });
 }
-const report = { baselineOperations: before.size, candidateOperations: after.size, removed, added, changed };
+const report = { baselineOperations: before.size, candidateOperations: after.size, removed, added, changed, unresolvedBaselineRefs: [...unresolvedBaseline].sort() };
 writeFileSync(reportFile, JSON.stringify(report, null, 2) + '\n');
 console.log(JSON.stringify(report, null, 2));
 assert.equal(removed.length, 0, 'Removed API operations require explicit review');
