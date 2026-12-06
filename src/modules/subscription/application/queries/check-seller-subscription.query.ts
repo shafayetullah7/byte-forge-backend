@@ -1,12 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { gt, inArray, type SQLWrapper } from 'drizzle-orm';
+import type { SQLWrapper } from 'drizzle-orm';
 import { SubscriptionBillingProviderEnum } from '@/_db/drizzle/enum/subscription-billing-provider.enum';
-import { shopSubscriptionsTable } from '@/_db/drizzle/schema/subscription/shop-subscriptions.schema';
-import type { TShopSubscription } from '@/_db/drizzle/schema/subscription/shop-subscriptions.schema';
 import type { DrizzleTx } from '@/libs/db/types';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { computeStatus, SubscriptionStatus } from '../../domain';
 import type { SellerSubscriptionEntitlement } from '../../mappers/seller-subscription-entitlement.types';
+import { buildActiveShopEntitlementFilter } from '../../repositories/subscription-entitlement.read';
 import { ShopSubscriptionRepository } from '../../repositories/shop-subscription.repository';
 
 /**
@@ -25,13 +24,7 @@ export class CheckSellerSubscriptionQuery {
    * alias the shops table as "shopTable" still generate valid SQL.
    */
   shopHasActiveEntitlement(shopIdColumn: SQLWrapper, now: Date = new Date()) {
-    return inArray(
-      shopIdColumn,
-      this.db.client
-        .select({ shopId: shopSubscriptionsTable.shopId })
-        .from(shopSubscriptionsTable)
-        .where(gt(shopSubscriptionsTable.currentPeriodEnd, now)),
-    );
+    return buildActiveShopEntitlementFilter(this.db, shopIdColumn, now);
   }
 
   async execute(
@@ -87,7 +80,10 @@ export class CheckSellerSubscriptionQuery {
   }
 
   private toEntitlement(
-    row: TShopSubscription | null,
+    row: Pick<
+      SellerSubscriptionEntitlement,
+      'currentPeriodEnd' | 'billingProvider'
+    > | null,
     now: Date,
   ): SellerSubscriptionEntitlement {
     if (!row) {

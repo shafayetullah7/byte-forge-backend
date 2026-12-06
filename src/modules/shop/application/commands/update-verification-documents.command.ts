@@ -111,10 +111,13 @@ export class UpdateVerificationDocumentsCommand {
       const removed = [...oldIds].filter((id) => !nextIds.has(id));
 
       if (added.length > 0) {
-        const medias = await this.mediaReferences.findUserMediaReferences(added, {
-          tx,
-          lock: true,
-        });
+        const medias = await this.mediaReferences.findUserMediaReferences(
+          added,
+          {
+            tx,
+            lock: true,
+          },
+        );
         if (medias.some((m) => m.userId !== shopRow.ownerId)) {
           throw new CustomException({
             message: this.i18n.t('message.error.mediaNotOwned', { lang }),

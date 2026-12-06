@@ -17,14 +17,11 @@ describe('GetShippingRatesQuery', () => {
       ]),
     };
     const repository = {
-      findByShopId: jest.fn().mockResolvedValue([
-        { districtId: 'a', cost: '50', costPerKg: '10' },
-      ]),
+      findByShopId: jest
+        .fn()
+        .mockResolvedValue([{ districtId: 'a', cost: '50', costPerKg: '10' }]),
     };
-    const query = new GetShippingRatesQuery(
-      directory as never,
-      repository as never,
-    );
+    const query = new GetShippingRatesQuery(directory as never, repository as never);
     await expect(query.execute('shop', 'bn')).resolves.toEqual([
       {
         districtId: 'a',

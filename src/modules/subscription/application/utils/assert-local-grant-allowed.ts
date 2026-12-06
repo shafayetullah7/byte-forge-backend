@@ -1,14 +1,13 @@
 import { assertStripeAgreementResolved } from './assert-stripe-agreement-resolved';
 import { ConflictException } from '@nestjs/common';
 import type { DrizzleTx } from '@/libs/db/types';
-import type { TShopSubscription } from '@/_db/drizzle/schema/subscription/shop-subscriptions.schema';
 import type { StripeSubscriptionProvider } from '../../infrastructure/providers/stripe-subscription.provider';
 import type { SubscriptionInvoiceRepository } from '../../repositories/subscription-invoice.repository';
 
 /** Call only after acquiring the per-shop subscription lock. */
 export async function assertLocalGrantAllowed(
   shopId: string,
-  existing: TShopSubscription | null,
+  existing: { stripeSubscriptionId: string | null } | null,
   invoices: SubscriptionInvoiceRepository,
   stripe: StripeSubscriptionProvider,
   tx: DrizzleTx,

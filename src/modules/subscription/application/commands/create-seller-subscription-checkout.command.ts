@@ -5,11 +5,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { SubscriptionBillingProviderEnum } from '@/_db/drizzle/enum/subscription-billing-provider.enum';
 import { SubscriptionInvoiceStatusEnum } from '@/_db/drizzle/enum/subscription-invoice-status.enum';
-import { userTable } from '@/_db/drizzle/schema/user/user.schema';
+import { findUserEmail } from '@/modules/user/application/queries/user-email.query';
 import {
   assertCanRedeemCoupon,
   SubscriptionAlreadyActiveError,
@@ -51,7 +50,7 @@ export class CreateSellerSubscriptionCheckoutCommand {
     userId: string,
     dto: CreateSellerSubscriptionCheckoutDto,
   ): Promise<SellerSubscriptionCheckoutResponse> {
-    const sellerEmail = await this.resolveSellerEmail(userId);
+    const sellerEmail = await findUserEmail(this.db, userId);
 
     try {
       const prepared = await this.db.transaction(
@@ -173,17 +172,6 @@ export class CreateSellerSubscriptionCheckoutCommand {
         `Subscription plan '${planId}' is not synced to Stripe yet`,
       );
     }
-  }
-
-  private async resolveSellerEmail(userId: string): Promise<string | null> {
-    const [row] = await this.db.client
-      .select({ email: userTable.email })
-      .from(userTable)
-      .where(eq(userTable.id, userId))
-      .limit(1)
-      .execute();
-
-    return row?.email ?? null;
   }
 
   private async loadPlan(planId: string, tx: DrizzleTx) {
