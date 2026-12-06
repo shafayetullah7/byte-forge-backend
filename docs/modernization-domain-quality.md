@@ -9,3 +9,7 @@ Buyer address list/detail queries now use the owning repository. List pagination
 ## Follow-up
 
 Audit remaining unbounded reads, duplicate domain rules, and transaction edge cases using concrete findings. Do not mechanically move working SQL or add wrappers solely for layer purity. Regression coverage for these changes runs within the disposable PostgreSQL CI suite.
+
+## Shared domain rules
+
+Buyer and seller cancellation retain separate authorization, transition checks, idempotency, response mapping and event payloads. A single persistence helper handles payment synchronization, saving, inventory release and status history under the caller's existing transaction. Article and campaign edit/delete policies use the same canonical functions; their distinct submission content requirements and error messages remain separate. Compatibility exports remain for existing policy callers.
