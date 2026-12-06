@@ -478,39 +478,48 @@ export class OrderRepository {
   }
 
   async getBuyerOrderStats(userId: string): Promise<BuyerOrderStats> {
-    const allGroups = await this.db.client.query.orderGroupsTable.findMany({
-      where: eq(orderGroupsTable.userId, userId),
-      with: {
-        orders: true,
-      },
-    });
-
-    const activeStatuses = [
-      'PENDING_PAYMENT',
-      'PROCESSING',
-      'CONFIRMED',
-      'SHIPPED',
-      'DELIVERED',
-    ];
-
-    return {
-      total: allGroups.length,
-      active: allGroups.filter((g) =>
-        g.orders.some((o) => activeStatuses.includes(o.status)),
-      ).length,
-      delivered: allGroups.filter((g) =>
-        g.orders.some(
-          (o) => o.status === 'DELIVERED' || o.status === 'COMPLETED',
+    const groups = this.db.client
+      .select({
+        id: orderGroupsTable.id,
+        amount: orderGroupsTable.totalAmount,
+        active: sql<boolean>`bool_or(${ordersTable.status} in ('PENDING_PAYMENT', 'PROCESSING', 'CONFIRMED', 'SHIPPED', 'DELIVERED'))`.as(
+          'active',
         ),
-      ).length,
-      cancelled: allGroups.filter((g) =>
-        g.orders.some((o) => o.status === 'CANCELLED'),
-      ).length,
-      totalSpent: allGroups
-        .filter((g) => g.orders.some((o) => o.status === 'COMPLETED'))
-        .reduce((sum, g) => sum + parseFloat(g.totalAmount), 0)
-        .toFixed(0),
-    };
+        delivered: sql<boolean>`bool_or(${ordersTable.status} in ('DELIVERED', 'COMPLETED'))`.as(
+          'delivered',
+        ),
+        cancelled: sql<boolean>`bool_or(${ordersTable.status} = 'CANCELLED')`.as(
+          'cancelled',
+        ),
+        completed: sql<boolean>`bool_or(${ordersTable.status} = 'COMPLETED')`.as(
+          'completed',
+        ),
+      })
+      .from(orderGroupsTable)
+      .leftJoin(ordersTable, eq(ordersTable.groupId, orderGroupsTable.id))
+      .where(eq(orderGroupsTable.userId, userId))
+      .groupBy(orderGroupsTable.id, orderGroupsTable.totalAmount)
+      .as('buyer_groups');
+
+    const [stats] = await this.db.client
+      .select({
+        total: count(),
+        active: sql<number>`count(*) filter (where ${groups.active})`.mapWith(
+          Number,
+        ),
+        delivered:
+          sql<number>`count(*) filter (where ${groups.delivered})`.mapWith(
+            Number,
+          ),
+        cancelled:
+          sql<number>`count(*) filter (where ${groups.cancelled})`.mapWith(
+            Number,
+          ),
+        totalSpent: sql<string>`round(coalesce(sum(${groups.amount}) filter (where ${groups.completed}), 0), 0)::text`,
+      })
+      .from(groups);
+
+    return stats;
   }
 
   async getBuyerOrderGroupsPaginated(
@@ -644,31 +653,40 @@ export class OrderRepository {
     };
   }
 
-  async getSellerOrderStats(shopId: string): Promise<SellerOrderStats> {
-    const orders = await this.db.client
-      .select()
+  getSellerOrderStats(shopId: string): Promise<SellerOrderStats> {
+    return this.aggregateOrderStats(eq(ordersTable.shopId, shopId));
+  }
+
+  private async aggregateOrderStats(where?: SQL): Promise<SellerOrderStats> {
+    const [stats] = await this.db.client
+      .select({
+        total: count(),
+        pending:
+          sql<number>`count(*) filter (where ${ordersTable.status} = 'PENDING_PAYMENT')`.mapWith(
+            Number,
+          ),
+        processing:
+          sql<number>`count(*) filter (where ${ordersTable.status} in ('PROCESSING', 'CONFIRMED'))`.mapWith(
+            Number,
+          ),
+        shipped:
+          sql<number>`count(*) filter (where ${ordersTable.status} = 'SHIPPED')`.mapWith(
+            Number,
+          ),
+        delivered:
+          sql<number>`count(*) filter (where ${ordersTable.status} in ('DELIVERED', 'COMPLETED'))`.mapWith(
+            Number,
+          ),
+        cancelled:
+          sql<number>`count(*) filter (where ${ordersTable.status} = 'CANCELLED')`.mapWith(
+            Number,
+          ),
+        revenue: sql<string>`round(coalesce(sum(${ordersTable.total}) filter (where ${ordersTable.status} = 'COMPLETED'), 0), 2)::text`,
+      })
       .from(ordersTable)
-      .where(eq(ordersTable.shopId, shopId))
-      .execute();
+      .where(where);
 
-    const pendingStatuses = ['PENDING_PAYMENT'];
-    const processingStatuses = ['PROCESSING', 'CONFIRMED'];
-
-    return {
-      total: orders.length,
-      pending: orders.filter((o) => pendingStatuses.includes(o.status)).length,
-      processing: orders.filter((o) => processingStatuses.includes(o.status))
-        .length,
-      shipped: orders.filter((o) => o.status === 'SHIPPED').length,
-      delivered: orders.filter(
-        (o) => o.status === 'DELIVERED' || o.status === 'COMPLETED',
-      ).length,
-      cancelled: orders.filter((o) => o.status === 'CANCELLED').length,
-      revenue: orders
-        .filter((o) => o.status === 'COMPLETED')
-        .reduce((sum, o) => sum + parseFloat(o.total), 0)
-        .toFixed(2),
-    };
+    return stats;
   }
 
   async getSellerOrdersPaginated(params: GetSellerOrdersParams): Promise<{
@@ -894,37 +912,13 @@ export class OrderRepository {
     return conditions;
   }
 
-  async getAdminOrderStats(filters?: {
+  getAdminOrderStats(filters?: {
     shopId?: string;
     userId?: string;
   }): Promise<SellerOrderStats> {
-    const conditions = this.buildAdminOrderConditions(filters ?? {});
-    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
-
-    const orders = await this.db.client
-      .select()
-      .from(ordersTable)
-      .where(whereClause)
-      .execute();
-
-    const pendingStatuses = ['PENDING_PAYMENT'];
-    const processingStatuses = ['PROCESSING', 'CONFIRMED'];
-
-    return {
-      total: orders.length,
-      pending: orders.filter((o) => pendingStatuses.includes(o.status)).length,
-      processing: orders.filter((o) => processingStatuses.includes(o.status))
-        .length,
-      shipped: orders.filter((o) => o.status === 'SHIPPED').length,
-      delivered: orders.filter(
-        (o) => o.status === 'DELIVERED' || o.status === 'COMPLETED',
-      ).length,
-      cancelled: orders.filter((o) => o.status === 'CANCELLED').length,
-      revenue: orders
-        .filter((o) => o.status === 'COMPLETED')
-        .reduce((sum, o) => sum + parseFloat(o.total), 0)
-        .toFixed(2),
-    };
+    return this.aggregateOrderStats(
+      and(...this.buildAdminOrderConditions(filters ?? {})),
+    );
   }
 
   async getAdminOrdersPaginated(params: GetAdminOrdersParams): Promise<{
