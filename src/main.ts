@@ -1,4 +1,6 @@
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { createHttpSecurityMiddleware } from './libs/security/http-security.middleware';
 import { AppModule } from './app.module';
 import { AppLoggerService } from './libs/modules/logger/app.logger.service';
 import { VersioningType } from '@nestjs/common';
@@ -35,7 +37,7 @@ function logOidcContract(
 }
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: ['error', 'warn'],
     rawBody: true,
   });
@@ -49,10 +51,13 @@ async function bootstrap() {
 
   app.setGlobalPrefix('api', { exclude: ['health'] });
 
-  app.use(cookieParser());
-
   const appEnv = app.get(AppEnvService);
   const appConfig = app.get(AppConfigService);
+  const trustedProxies = appConfig.trustedProxies;
+  app.set('trust proxy', trustedProxies.length ? trustedProxies : false);
+  app.set('x-powered-by', false);
+  app.use(cookieParser());
+  app.use(createHttpSecurityMiddleware(appConfig.nodeEnv === 'production'));
   logOidcContract(logger, appConfig);
 
   process.on('unhandledRejection', (reason, promise) => {

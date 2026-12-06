@@ -1,11 +1,9 @@
 import { isIP } from 'node:net';
 import type { Request } from 'express';
 
-/** Resolve a syntactically valid IP, preserving the existing proxy precedence. */
+/** Express resolves forwarded addresses only through explicitly trusted proxies. */
 export function getClientIp(req: Request): string {
-  const forwarded = req.headers['x-forwarded-for'];
-  const first = Array.isArray(forwarded) ? forwarded[0] : forwarded;
-  const candidates = [first?.split(',')[0], req.socket?.remoteAddress];
+  const candidates = [req.ip, req.socket?.remoteAddress];
 
   for (const candidate of candidates) {
     const ip = candidate?.trim();

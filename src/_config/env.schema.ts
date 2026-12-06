@@ -1,6 +1,7 @@
 // src/config/env.schema.ts
 import { z } from 'zod';
 import { parseAllowedOrigins } from '@/libs/security/allowed-origins';
+import { parseTrustedProxies } from '@/libs/security/trusted-proxies';
 
 export const OIDC_PRODUCTION_REQUIRED_KEYS = [
   'OIDC_ISSUER',
@@ -77,6 +78,7 @@ export const envSchema = z
     COOKIE_DOMAIN: z.string(),
     /** Comma-separated absolute origins for CORS + CSRF. Required in production. */
     ALLOWED_ORIGINS: z.string().optional(),
+    TRUSTED_PROXIES: z.string().optional(),
 
     // === Admin JWT ===
     JWT_ADMIN_ACCESS_SECRET: z.string().min(32),
@@ -135,6 +137,15 @@ export const envSchema = z
     OIDC_HTTP_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
   })
   .superRefine((data, ctx) => {
+    try {
+      parseTrustedProxies(data.TRUSTED_PROXIES);
+    } catch {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['TRUSTED_PROXIES'],
+        message: 'TRUSTED_PROXIES must contain explicit IPs or CIDRs',
+      });
+    }
     let parsedOrigins: string[] | undefined;
     if (data.ALLOWED_ORIGINS != null && data.ALLOWED_ORIGINS.trim() !== '') {
       try {
@@ -162,6 +173,13 @@ export const envSchema = z
       });
     }
 
+    if (parsedOrigins?.some((origin) => !origin.startsWith('https://'))) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['ALLOWED_ORIGINS'],
+        message: 'Production browser origins must use HTTPS',
+      });
+    }
     if (!parsedOrigins || parsedOrigins.length === 0) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

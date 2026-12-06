@@ -45,6 +45,7 @@ describe('admin token and session binding', () => {
       new SessionRepository({} as never),
       service,
       cookies as never,
+      { allowedOrigins: ['https://admin.example.com'] } as never,
     );
     return { service, admin, session, sessions, cookies, guard };
   }

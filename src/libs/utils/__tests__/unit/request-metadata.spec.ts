@@ -7,15 +7,17 @@ describe('request metadata', () => {
   const request = (
     forwarded: string | string[] | undefined,
     remoteAddress?: string,
+    ip?: string,
   ) =>
     ({
       headers: { 'x-forwarded-for': forwarded },
       socket: { remoteAddress },
+      ip,
     }) as unknown as Request;
 
-  it('retains the first forwarded address for valid proxy headers', () => {
-    expect(getClientIp(request('203.0.113.4, 192.0.2.1'))).toBe('203.0.113.4');
-    expect(getClientIp(request(['2001:db8::1, 192.0.2.1']))).toBe(
+  it('ignores raw forwarded headers and uses the resolved Express address', () => {
+    expect(getClientIp(request('203.0.113.4', '192.0.2.1'))).toBe('192.0.2.1');
+    expect(getClientIp(request('203.0.113.4', '192.0.2.1', '2001:db8::1'))).toBe(
       '2001:db8::1',
     );
   });

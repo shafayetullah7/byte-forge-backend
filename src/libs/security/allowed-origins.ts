@@ -21,7 +21,15 @@ export function parseAllowedOrigins(raw?: string): string[] {
       continue;
     }
     try {
-      origins.push(new URL(trimmed).origin);
+      const url = new URL(trimmed);
+      if (
+        !['http:', 'https:'].includes(url.protocol) ||
+        url.username ||
+        url.password
+      ) {
+        throw new Error('Invalid web origin');
+      }
+      origins.push(url.origin);
     } catch {
       throw new Error(`Invalid ALLOWED_ORIGINS entry: ${trimmed}`);
     }

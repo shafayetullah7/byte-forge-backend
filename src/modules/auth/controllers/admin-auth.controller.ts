@@ -25,6 +25,10 @@ import {
   ApiUnauthorizedResponse,
 } from '@/libs/decorators/api-error.decorator';
 import { AdminAuthGuard } from '@/libs/guards/admin-auth-guard/admin-auth.guard';
+import {
+  AdminCsrfGuard,
+  AdminOriginGuard,
+} from '@/libs/security/admin-csrf.guard';
 import { CookieService } from '@/libs/modules/cookie/cookie.service';
 import { ResponseService } from '@/libs/modules/response/response.service';
 import { AuthenticAdmin } from '@/libs/types';
@@ -41,6 +45,7 @@ import {
 
 @ApiTags('🔐 Admin Auth')
 @Controller({ path: 'admin/auth', version: '1' })
+@UseGuards(AdminOriginGuard)
 export class AdminAuthController {
   constructor(
     private readonly adminAuthService: AdminAuthService,
@@ -165,6 +170,7 @@ export class AdminAuthController {
   })
   @ApiResponse({ status: 200, description: 'Tokens refreshed successfully' })
   @ApiUnauthorizedResponse()
+  @UseGuards(AdminCsrfGuard)
   @Post('refresh')
   async refresh(
     @Req() req: Request,

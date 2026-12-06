@@ -7,6 +7,7 @@ import {
 import { Request } from 'express';
 import { OidcJwksClientService } from '@/libs/auth/oidc-jwks-client.service';
 import { AppConfigService } from '@/libs/modules/app-config/app-config.service';
+import { assertUserCsrfToken } from '@/libs/security/csrf';
 import { buildOidcAccessTokenContext } from '@/libs/auth/oidc/build-oidc-access-token-context';
 import { RequestWithOidcAccessToken } from '@/libs/types/oidc-access-token.type';
 
@@ -25,8 +26,8 @@ function extractBearerToken(
   }
 
   for (const name of cookieNames) {
-    const cookieToken = request.cookies?.[name] as string | undefined;
-    if (cookieToken?.trim()) {
+    const cookieToken: unknown = request.cookies?.[name];
+    if (typeof cookieToken === 'string' && cookieToken.trim()) {
       return cookieToken.trim();
     }
   }
@@ -49,6 +50,14 @@ export class JwtResourceGuard implements CanActivate {
     const token = extractBearerToken(request);
     if (!token) {
       throw new UnauthorizedException('Bearer token required');
+    }
+
+    // An explicitly supplied bearer token is not an ambient cookie credential.
+    if (
+      !request.headers.authorization?.startsWith('Bearer ') ||
+      !request.headers.authorization.slice('Bearer '.length).trim()
+    ) {
+      assertUserCsrfToken(request, this.appConfig.allowedOrigins, false);
     }
 
     try {

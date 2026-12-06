@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AppEnv } from '@/_config/env.schema';
 import { resolveAllowedOrigins } from '@/libs/security/allowed-origins';
+import { parseTrustedProxies } from '@/libs/security/trusted-proxies';
 
 @Injectable()
 export class AppConfigService {
@@ -78,6 +79,10 @@ export class AppConfigService {
       this.configService.get<string>('ALLOWED_ORIGINS'),
       this.nodeEnv,
     );
+  }
+
+  get trustedProxies(): string[] {
+    return parseTrustedProxies(this.configService.get<string>('TRUSTED_PROXIES'));
   }
 
   // === Mail ===

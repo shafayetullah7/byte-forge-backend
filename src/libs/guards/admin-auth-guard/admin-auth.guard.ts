@@ -3,7 +3,6 @@ import {
   ExecutionContext,
   Injectable,
   UnauthorizedException,
-  ForbiddenException,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { AdminSessionService } from '@/modules/auth/application/admin-session.service';
@@ -11,6 +10,8 @@ import { AdminAuthService } from '@/modules/auth/application/admin-auth.service'
 import { AccessAdminAuth } from '@/libs/types';
 import { SessionRepository } from '@/modules/auth/repositories/session.repository';
 import { CookieService } from '@/libs/modules/cookie/cookie.service';
+import { AppConfigService } from '@/libs/modules/app-config/app-config.service';
+import { assertAdminCsrfToken } from '@/libs/security/csrf';
 
 type RequestWithUser = Request & { user?: AccessAdminAuth };
 
@@ -21,23 +22,14 @@ export class AdminAuthGuard implements CanActivate {
     private readonly sessionRepository: SessionRepository,
     private readonly adminAuthService: AdminAuthService,
     private readonly cookieService: CookieService,
+    private readonly configService: AppConfigService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<RequestWithUser>();
     const response = context.switchToHttp().getResponse<Response>();
 
-    // 1. CSRF Protection (Double Submit Cookie)
-    const stateChangingMethods = ['POST', 'PUT', 'DELETE', 'PATCH'];
-    if (stateChangingMethods.includes(request.method)) {
-      const xsrfCookie = request.cookies?.['xsrf-token'] as string | undefined;
-      const xsrfHeader = request.headers?.['x-xsrf-token'] as
-        string | undefined;
-
-      if (!xsrfCookie || !xsrfHeader || xsrfCookie !== xsrfHeader) {
-        throw new ForbiddenException('Invalid CSRF token');
-      }
-    }
+    assertAdminCsrfToken(request, this.configService.allowedOrigins);
 
     // 2. JWT Verification
     const accessToken = request.cookies?.adminAccessToken as string | undefined;

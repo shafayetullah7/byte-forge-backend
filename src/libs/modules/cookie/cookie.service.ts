@@ -55,9 +55,9 @@ export class CookieService {
 
     res.cookie('adminAccessToken', token, {
       httpOnly: true,
-      secure: true,
+      secure: isProduction,
       maxAge: 3600000,
-      sameSite: 'none',
+      sameSite: isProduction ? 'none' : 'lax',
       domain: isProduction ? this.configService.cookieDomain : undefined,
       path: '/',
     });
@@ -68,9 +68,9 @@ export class CookieService {
 
     res.cookie('adminRefreshToken', token, {
       httpOnly: true,
-      secure: true,
+      secure: isProduction,
       maxAge: this.configService.sessionMaxAge,
-      sameSite: 'none',
+      sameSite: isProduction ? 'none' : 'lax',
       domain: isProduction ? this.configService.cookieDomain : undefined,
       path: '/',
     });
@@ -81,9 +81,9 @@ export class CookieService {
 
     res.cookie('xsrf-token', token, {
       httpOnly: false,
-      secure: true,
+      secure: isProduction,
       maxAge: this.configService.sessionMaxAge,
-      sameSite: 'none',
+      sameSite: isProduction ? 'none' : 'lax',
       domain: isProduction ? this.configService.cookieDomain : undefined,
       path: '/',
     });
@@ -106,8 +106,8 @@ export class CookieService {
 
     const options = {
       httpOnly: true,
-      secure: true,
-      sameSite: 'none' as const,
+      secure: isProduction,
+      sameSite: isProduction ? ('none' as const) : ('lax' as const),
       domain: isProduction ? this.configService.cookieDomain : undefined,
       path: '/',
     };
@@ -153,6 +153,8 @@ export class CookieService {
     res.cookie('bfOidcNonce', options.nonce, cookieOptions);
     if (options.returnTo) {
       res.cookie('bfOidcReturnTo', options.returnTo, cookieOptions);
+    } else {
+      res.clearCookie('bfOidcReturnTo', this.getUserCookieOptions(true));
     }
   }
 
