@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import { userAddressesTable } from '@/_db/drizzle/schema';
 import { CustomException } from '@/libs/exceptions/custom.exception';
-import { UserAddressRepository } from '../../repositories/user-address.repository';
+import {
+  ownedAddressPredicate,
+  UserAddressRepository,
+} from '../../repositories/user-address.repository';
 
 @Injectable()
 export class DeleteAddressCommand {
@@ -16,10 +17,7 @@ export class DeleteAddressCommand {
     await this.db.transaction(async (tx) => {
       await this.addressRepository.lockOwner(userId, tx);
       const deleted = await this.addressRepository.delete(
-        and(
-          eq(userAddressesTable.id, addressId),
-          eq(userAddressesTable.userId, userId),
-        )!,
+        ownedAddressPredicate(addressId, userId),
         tx,
       );
 

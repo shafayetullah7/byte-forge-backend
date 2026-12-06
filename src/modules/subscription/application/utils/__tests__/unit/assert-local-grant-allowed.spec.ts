@@ -13,9 +13,7 @@ describe('assertLocalGrantAllowed', () => {
     const run = (subscriptionId?: string) =>
       assertLocalGrantAllowed(
         'shop',
-        subscriptionId
-          ? ({ stripeSubscriptionId: subscriptionId } as never)
-          : null,
+        subscriptionId ? { stripeSubscriptionId: subscriptionId } : null,
         invoices as never,
         stripe as never,
         tx as never,

@@ -6,16 +6,22 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { randomBytes } from 'crypto';
-import { eq } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import { TUser, userTable } from '@/_db/drizzle/schema';
+import {
+  markIdentityEmailVerified,
+  synchronizeIdentityEmail,
+} from '@/modules/user/application/commands/user-identity-email.command';
 import { DrizzleTx } from '@/_db/drizzle/types';
 import { OidcAccessTokenContext } from '@/libs/types/oidc-access-token.type';
 import { CreateUserCommand } from '@/modules/user/application/commands/create-user.command';
 import { UserQueryService } from '@/modules/user/application/queries/user.query';
 import { UserIdentityRepository } from '../repositories/user-identity.repository';
 
-export type OidcProvisionedUser = TUser & { email: string };
+type IdentityUser = NonNullable<
+  Awaited<ReturnType<UserQueryService['findById']>>
+>;
+
+export type OidcProvisionedUser = IdentityUser & { email: string };
 
 function readPostgresErrorCode(error: unknown): string | undefined {
   let current: unknown = error;
@@ -155,7 +161,7 @@ export class OidcIdentityProvisionerService {
 
   private async linkExistingUser(
     token: OidcAccessTokenContext,
-    user: TUser,
+    user: IdentityUser,
     email: string,
     tx: DrizzleTx,
   ): Promise<OidcProvisionedUser> {
@@ -181,10 +187,7 @@ export class OidcIdentityProvisionerService {
     await this.createIdentityWithRaceRecovery(token.sub, user.id, tx);
 
     if (!user.emailVerifiedAt) {
-      await tx
-        .update(userTable)
-        .set({ emailVerifiedAt: new Date() })
-        .where(eq(userTable.id, user.id));
+      await markIdentityEmailVerified(user.id, tx);
     }
 
     const refreshed = await this.userQueryService.findById(user.id, {
@@ -218,10 +221,7 @@ export class OidcIdentityProvisionerService {
     );
 
     if (token.email_verified) {
-      await tx
-        .update(userTable)
-        .set({ emailVerifiedAt: new Date() })
-        .where(eq(userTable.id, user.id));
+      await markIdentityEmailVerified(user.id, tx);
     }
 
     await this.createIdentityWithRaceRecovery(token.sub, user.id, tx);
@@ -234,11 +234,11 @@ export class OidcIdentityProvisionerService {
   }
 
   private async ensureUserEmail(
-    user: TUser,
+    user: IdentityUser,
     email: string,
     tx?: DrizzleTx,
     emailVerified = false,
-  ): Promise<TUser> {
+  ): Promise<IdentityUser> {
     if (!emailVerified) {
       return user;
     }
@@ -258,11 +258,7 @@ export class OidcIdentityProvisionerService {
 
     const executor = tx ?? this.drizzle.client;
     try {
-      const [updated] = await executor
-        .update(userTable)
-        .set({ email })
-        .where(eq(userTable.id, user.id))
-        .returning();
+      const updated = await synchronizeIdentityEmail(executor, user.id, email);
 
       return updated ?? { ...user, email };
     } catch (error) {

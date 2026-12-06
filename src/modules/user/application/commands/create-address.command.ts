@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import { TUserAddress } from '@/_db/drizzle/schema';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import { CreateAddressDto } from '../../controllers/dto/create-address.dto';
 import { UserAddressRepository } from '../../repositories/user-address.repository';
@@ -15,7 +14,7 @@ export class CreateAddressCommand {
     private readonly db: DrizzleService,
   ) {}
 
-  async execute(userId: string, dto: CreateAddressDto): Promise<TUserAddress> {
+  async execute(userId: string, dto: CreateAddressDto) {
     try {
       return await this.db.transaction(async (tx) => {
         await validateAddressLocation(tx, dto.districtId, dto.divisionId);

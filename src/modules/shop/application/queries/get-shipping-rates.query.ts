@@ -22,8 +22,7 @@ export class GetShippingRatesQuery {
     shopId: string,
     lang: string = 'en',
   ): Promise<ShippingRateResponse[]> {
-    const districts =
-      await this.locationDirectory.listDistrictsWithDivisions();
+    const districts = await this.locationDirectory.listDistrictsWithDivisions();
     const rates = await this.shopShippingRatesRepository.findByShopId(shopId);
 
     const rateMap = new Map<string, { cost: string; costPerKg: string }>();

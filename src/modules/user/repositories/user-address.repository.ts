@@ -9,6 +9,13 @@ import {
 import { Injectable } from '@nestjs/common';
 import type { DrizzleTx, TLockTransaction } from '@/libs/db/types';
 
+export function ownedAddressPredicate(addressId: string, userId: string): SQL {
+  return and(
+    eq(userAddressesTable.id, addressId),
+    eq(userAddressesTable.userId, userId),
+  )!;
+}
+
 export interface UserAddressQuery {
   id?: string;
   userId?: string;

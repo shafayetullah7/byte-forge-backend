@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import { TUserAddress } from '@/_db/drizzle/schema';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import { UserAddressRepository } from '../../repositories/user-address.repository';
 
@@ -13,7 +12,7 @@ export class SetDefaultAddressCommand {
     private readonly db: DrizzleService,
   ) {}
 
-  async execute(addressId: string, userId: string): Promise<TUserAddress> {
+  async execute(addressId: string, userId: string) {
     try {
       return await this.db.transaction(async (tx) => {
         await this.addressRepository.lockOwner(userId, tx);
