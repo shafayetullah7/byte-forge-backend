@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { OrderStatusEnum } from '@/_db/drizzle/enum/order-status.enum';
@@ -7,13 +7,13 @@ import { emitOrderStatusChanged } from '../utils/emit-order-status-changed';
 import type { TAuthorizedShop } from '@/libs/types';
 import { CatalogQueryService } from '@/modules/catalog/application/queries';
 import { InventoryCommandService } from '@/modules/inventory/application/commands/inventory.command';
-import { assertOrderNotStale } from '../assert-order-not-stale.util';
 import { OrderPaymentService } from '@/modules/payment/application/order-payment.service';
 import { OrderRepository } from '../../repositories/order.repository';
 import { persistOrderCancellation } from './persist-order-cancellation';
 import type { CancelSellerOrderParams } from './command.params';
 import {
   mapSellerOrderResponse,
+  requireLockedSellerOrder,
   requireSellerOrderDetail,
   rethrowOrderDomainError,
 } from './seller-order-command.helpers';
@@ -37,17 +37,13 @@ export class CancelSellerOrderCommand {
     lang: string,
   ) {
     const { result, emitPayload } = await this.db.transaction(async (tx) => {
-      const order = await this.orderRepository.getOrderByIdAndShopId(
+      const order = await requireLockedSellerOrder(
+        this.orderRepository,
         orderId,
         shop.id,
-        { tx, lock: true },
+        params.expectedUpdatedAt,
+        tx,
       );
-
-      if (!order) {
-        throw new NotFoundException('Order not found');
-      }
-
-      assertOrderNotStale(order.updatedAt, params.expectedUpdatedAt);
 
       if (order.isCancelledOrExpired()) {
         const existing = requireSellerOrderDetail(

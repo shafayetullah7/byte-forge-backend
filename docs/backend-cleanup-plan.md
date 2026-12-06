@@ -108,3 +108,7 @@ Consolidate identical ownership lookup, tracking validation, stock update/moveme
 ### Phase 4.4 — Shared cart eligibility and stock checks
 
 Use one purchase-eligibility decision (inactive variant before unavailable product) and one stock-shortage decision across single-item assertions, bulk updates, local cart merges and cart validation. Preserve each caller's existing error messages, error codes, optional details and result shape. Preserve missing-variant handling and per-item savepoints, quantity-zero deletion, aggregate quantity checks, raw available stock (including zero/negative values), and untracked inventory behavior. Do not change automatic guest-cart ownership transfer or checkout/order stock reservation rules. Combined CI required.
+
+### Phase 4.5 — Shared order and subscription policies
+
+Reuse the seller-owned order lookup, write lock and optimistic timestamp validation in cancellation, shipping and status updates. Keep entitlement checks in their original positions; cancellation does not gain a new entitlement gate. Preserve domain transitions, payment/inventory changes, event dispatch after commit and separate return shapes. Existing cancellation persistence and grant calculation helpers already consolidate their respective policies. Avoid a generalized transaction runner. Combined CI required.

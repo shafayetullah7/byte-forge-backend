@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { I18nService } from 'nestjs-i18n';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
@@ -15,11 +11,11 @@ import { CheckSellerSubscriptionQuery } from '@/modules/subscription/application
 import { OrderStatus } from '../../domain/order-status';
 import { OrderPaymentService } from '@/modules/payment/application/order-payment.service';
 import { OrderRepository } from '../../repositories/order.repository';
-import { assertOrderNotStale } from '../assert-order-not-stale.util';
 import type { UpdateSellerOrderStatusParams } from './command.params';
 import {
   assertSellerSubscriptionAllowsFulfillment,
   mapSellerOrderResponse,
+  requireLockedSellerOrder,
   requireSellerOrderDetail,
   rethrowOrderDomainError,
 } from './seller-order-command.helpers';
@@ -51,17 +47,13 @@ export class UpdateSellerOrderStatusCommand {
         this.i18n,
         tx,
       );
-      const order = await this.orderRepository.getOrderByIdAndShopId(
+      const order = await requireLockedSellerOrder(
+        this.orderRepository,
         orderId,
         shop.id,
-        { tx, lock: true },
+        params.expectedUpdatedAt,
+        tx,
       );
-
-      if (!order) {
-        throw new NotFoundException('Order not found');
-      }
-
-      assertOrderNotStale(order.updatedAt, params.expectedUpdatedAt);
 
       const previousStatus = order.status;
       const previousPaymentStatus = order.paymentStatus;

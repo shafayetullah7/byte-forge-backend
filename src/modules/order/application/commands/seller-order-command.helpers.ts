@@ -16,6 +16,8 @@ import {
   mapSellerOrder,
 } from '../../mappers/seller-orders.mapper';
 import { OrderDomainError } from '../../domain/order.errors';
+import type { OrderRepository } from '../../repositories/order.repository';
+import { assertOrderNotStale } from '../assert-order-not-stale.util';
 import type { SellerOrderWithRelations } from '../../repositories/order.repository.types';
 
 /** Seller mappers live under `modules/order/mappers/`. */
@@ -97,5 +99,24 @@ export function requireSellerOrderDetail(
   if (!order) {
     throw new NotFoundException(message);
   }
+  return order;
+}
+
+/** Resolve the seller-owned order under its existing write lock. */
+export async function requireLockedSellerOrder(
+  repository: OrderRepository,
+  orderId: string,
+  shopId: string,
+  expectedUpdatedAt: string | undefined,
+  tx: DrizzleTx,
+) {
+  const order = await repository.getOrderByIdAndShopId(orderId, shopId, {
+    tx,
+    lock: true,
+  });
+  if (!order) {
+    throw new NotFoundException('Order not found');
+  }
+  assertOrderNotStale(order.updatedAt, expectedUpdatedAt);
   return order;
 }
