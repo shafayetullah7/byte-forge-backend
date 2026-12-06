@@ -239,6 +239,9 @@ jobs:
           OPENAPI_SNAPSHOT_PATH="$RUNNER_TEMP/backend-openapi.json" node scripts/verify-http-runtime.mjs
           node scripts/verify-security-http-runtime.mjs
 
+      - name: Test OpenAPI comparator
+        run: node --test scripts/compare-openapi-contract.test.mjs
+
       # Temporary Phase 11 comparison against the verified Phase 5 artifact.
       # Replace the expiring reference with a durable reviewed baseline at sign-off.
       - name: Compare against verified Phase 5 OpenAPI
