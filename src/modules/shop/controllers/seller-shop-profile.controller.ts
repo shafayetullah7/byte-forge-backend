@@ -22,7 +22,6 @@ import {
   ApiConsumes,
 } from '@nestjs/swagger';
 import { I18nLang, I18nService } from 'nestjs-i18n';
-import type { TShop } from '@/_db/drizzle/schema';
 import { AuthenticUser } from '@/libs/decorators/authentic-user.decorator';
 import { AuthenticShop } from '@/libs/decorators/authentic-shop.decorator';
 import { TAuthenticUser, TAuthorizedShop } from '@/libs/types';
@@ -100,7 +99,9 @@ export class SellerShopProfileController {
     @Body({ schema: ApplySellerDtoSchema }) dto: ApplySellerDto,
     @AuthenticUser() authenticUser: TAuthenticUser,
     @I18nLang() lang: string,
-  ): Promise<SuccessResponse<TShop>> {
+  ): Promise<
+    SuccessResponse<Awaited<ReturnType<ApplyAsSellerCommand['execute']>>>
+  > {
     const shop = await this.applyAsSellerCommand.execute(
       authenticUser.user.id,
       dto,

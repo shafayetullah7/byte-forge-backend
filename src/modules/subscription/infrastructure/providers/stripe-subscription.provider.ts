@@ -1,7 +1,9 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import type Stripe from 'stripe';
-import type { TSubscriptionPlan } from '@/_db/drizzle/schema/subscription/subscription-plans.schema';
-import { stripePriceMatchesPlan } from '../stripe/stripe-plan.util';
+import {
+  stripePriceMatchesPlan,
+  type StripePlanPrice,
+} from '../stripe/stripe-plan.util';
 import { AppConfigService } from '@/libs/modules/app-config/app-config.service';
 import { StripeClientService } from '@/libs/gateways/stripe/stripe-client.service';
 
@@ -28,8 +30,8 @@ export class StripeSubscriptionProvider {
     private readonly appConfig: AppConfigService,
   ) {}
 
-  async assertPriceMatchesPlan(
-    plan: TSubscriptionPlan & { stripePriceId: string },
+  async assertPriceMatchesPlan<T extends StripePlanPrice>(
+    plan: T & { stripePriceId: string },
   ): Promise<void> {
     const stripe = this.stripeClientService.requireConfigured();
     const price = await stripe.prices.retrieve(plan.stripePriceId);

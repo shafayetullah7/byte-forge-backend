@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import type Stripe from 'stripe';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import type { TSubscriptionPlan } from '@/_db/drizzle/schema/subscription/subscription-plans.schema';
+import type { TSubscriptionInterval } from '@/_db/drizzle/enum/subscription-interval.enum';
 import { StripeClientService } from '@/libs/gateways/stripe/stripe-client.service';
 import { bdtDecimalToStripeUnitAmount } from '@/libs/gateways/stripe/stripe-amount.util';
 import {
@@ -108,7 +108,13 @@ export class SyncPlanToStripeCommand {
 
   private async ensureStripeProduct(
     stripe: Stripe,
-    plan: TSubscriptionPlan,
+    plan: {
+      id: string;
+      name: string;
+      description: string | null;
+      interval: TSubscriptionInterval;
+      stripeProductId: string | null;
+    },
   ): Promise<string> {
     if (plan.stripeProductId) return plan.stripeProductId;
 

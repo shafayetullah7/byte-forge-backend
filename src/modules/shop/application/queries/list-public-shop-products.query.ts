@@ -1,25 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  ilike,
-  inArray,
-  or,
-  sql,
-} from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
+import { ShopStatusEnum } from '@/_db/drizzle/enum';
 import {
-  mediaTable,
-  productTranslationsTable,
-  productVariantsTable,
-  productsTable,
-  reviewsTable,
-} from '@/_db/drizzle/schema';
-import { shopTable } from '@/_db/drizzle/schema/shop';
-import { ReviewStatusEnum, ShopStatusEnum } from '@/_db/drizzle/enum';
+  findPublicShopBySlug,
+  readPublicShopProducts,
+} from '../../repositories/public-shop-products.read';
 import { paginate } from '@/libs/utils/pagination.util';
 import { mapVariantStockToApi } from '@/modules/catalog/mappers/variant-stock.mapper';
 import type { ListPublicShopProductsQueryDto } from '../../controllers/dto/list-public-shop-products-query.dto';
@@ -48,9 +33,7 @@ export class ListPublicShopProductsQuery {
   ) {}
 
   private async assertPublicShop(slug: string) {
-    const shop = await this.db.client.query.shopTable.findFirst({
-      where: eq(shopTable.slug, slug),
-    });
+    const shop = await findPublicShopBySlug(this.db, slug);
 
     if (!shop || shop.status !== ShopStatusEnum.ACTIVE) {
       throw new NotFoundException('Shop not found');
@@ -71,96 +54,12 @@ export class ListPublicShopProductsQuery {
       return paginate<PublicShopProductDto>([], 0, query.page, query.limit);
     }
 
-    const { page, limit, search, sort } = query;
-    const offset = (page - 1) * limit;
-
-    const baseWhere = and(
-      eq(productsTable.shopId, shop.id),
-      eq(productsTable.status, 'ACTIVE'),
-      eq(productsTable.productType, 'plant'),
-      search?.trim()
-        ? or(
-            ilike(productsTable.slug, `%${search.trim()}%`),
-            sql`exists (
-              select 1 from ${productTranslationsTable}
-              where ${productTranslationsTable.productId} = ${productsTable.id}
-              and ${productTranslationsTable.name} ilike ${`%${search.trim()}%`}
-            )`,
-          )
-        : undefined,
-    );
-
-    const [{ total }] = await this.db.client
-      .select({ total: count() })
-      .from(productsTable)
-      .where(baseWhere);
-
-    const orderBy =
-      sort === 'price_asc'
-        ? [asc(productVariantsTable.price)]
-        : sort === 'price_desc'
-          ? [desc(productVariantsTable.price)]
-          : sort === 'newest'
-            ? [desc(productsTable.createdAt)]
-            : [desc(productsTable.createdAt)];
-
-    const rows = await this.db.client
-      .select({
-        id: productsTable.id,
-        slug: productsTable.slug,
-        productType: productsTable.productType,
-        name: productTranslationsTable.name,
-        price: productVariantsTable.price,
-        availableQuantity: productVariantsTable.availableQuantity,
-        stockStatus: productVariantsTable.stockStatus,
-        thumbnailUrl: mediaTable.url,
-        createdAt: productsTable.createdAt,
-      })
-      .from(productsTable)
-      .leftJoin(
-        productTranslationsTable,
-        and(
-          eq(productTranslationsTable.productId, productsTable.id),
-          eq(productTranslationsTable.locale, lang),
-        ),
-      )
-      .leftJoin(
-        productVariantsTable,
-        and(
-          eq(productVariantsTable.productId, productsTable.id),
-          eq(productVariantsTable.isBase, true),
-        ),
-      )
-      .leftJoin(mediaTable, eq(mediaTable.id, productsTable.thumbnailId))
-      .where(baseWhere)
-      .orderBy(...orderBy)
-      .limit(limit)
-      .offset(offset);
-
-    const productIds = rows.map((r) => r.id);
-    const reviewStats = productIds.length
-      ? await this.db.client
-          .select({
-            productId: reviewsTable.productId,
-            avg: sql<string>`coalesce(avg(${reviewsTable.rating}), 0)`,
-            cnt: count(),
-          })
-          .from(reviewsTable)
-          .where(
-            and(
-              inArray(reviewsTable.productId, productIds),
-              eq(reviewsTable.status, ReviewStatusEnum.APPROVED),
-              eq(reviewsTable.isRemovedByAdmin, false),
-            ),
-          )
-          .groupBy(reviewsTable.productId)
-      : [];
-
-    const reviewMap = new Map(
-      reviewStats.map((r) => [
-        r.productId,
-        { avg: Number(r.avg), cnt: Number(r.cnt) },
-      ]),
+    const { page, limit, sort } = query;
+    const { rows, total, reviewMap } = await readPublicShopProducts(
+      this.db,
+      shop.id,
+      query,
+      lang,
     );
 
     const data: PublicShopProductDto[] = rows.map((row) => {

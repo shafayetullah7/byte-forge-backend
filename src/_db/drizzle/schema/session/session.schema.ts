@@ -7,9 +7,15 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm/sql';
-import { deviceInfoSchema, type DeviceInfo } from '@/libs/types/device-info.type';
+import {
+  deviceInfoSchema,
+  type DeviceInfo,
+} from '@/libs/types/device-info.type';
 
-export { deviceInfoSchema, type DeviceInfo } from '@/libs/types/device-info.type';
+export {
+  deviceInfoSchema,
+  type DeviceInfo,
+} from '@/libs/types/device-info.type';
 
 const deviceInfoJson = customType<{ data: DeviceInfo; driverData: unknown }>({
   dataType() {

@@ -1,4 +1,7 @@
-import { deviceInfoSchema, type DeviceInfo } from '@/libs/types/device-info.type';
+import {
+  deviceInfoSchema,
+  type DeviceInfo,
+} from '@/libs/types/device-info.type';
 import { UAParser } from 'ua-parser-js';
 import { DeviceType } from '@/_db/drizzle/enum/device.type.enum';
 
