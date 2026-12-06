@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { test } from 'node:test';
+
+const script = fileURLToPath(new URL('./compare-openapi-contract.mjs', import.meta.url));
+const document = (schema = {}) => ({
+  paths: {
+    '/items': {
+      get: { responses: { 200: { content: { 'application/json': { schema } } } } },
+    },
+  },
+});
+
+function compare(before, after) {
+  const dir = mkdtempSync(join(tmpdir(), 'openapi-comparison-'));
+  try {
+    const paths = ['before.json', 'after.json', 'report.json'].map(name => join(dir, name));
+    writeFileSync(paths[0], JSON.stringify(before));
+    writeFileSync(paths[1], JSON.stringify(after));
+    const result = spawnSync(process.execPath, [script, ...paths], { encoding: 'utf8' });
+    assert.ifError(result.error);
+    return {
+      status: result.status,
+      stderr: result.stderr,
+      report: result.status === 0 ? JSON.parse(readFileSync(paths[2], 'utf8')) : undefined,
+    };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('keeps actual schema property names that overlap documentation keywords', () => {
+  for (const name of ['description', 'title', 'examples', 'tags', 'properties']) {
+    const before = document({ properties: { [name]: { type: 'string' } } });
+    const after = document({ properties: { [name]: { type: 'number' } } });
+    const result = compare(before, after);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(result.report.changed, [{ operation: 'GET /items', fields: ['responses'] }]);
+  }
+});
+
+test('ignores annotation-only changes, including within actual properties', () => {
+  const before = document({ properties: { description: { type: 'string', description: 'Before' } } });
+  const after = document({ properties: { description: { type: 'string', description: 'After' } } });
+  const result = compare(before, after);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.report.changed, []);
+});
+
+test('rejects unresolved candidate refs even outside matching operations', () => {
+  const before = document();
+  const after = document();
+  after.paths['/new'] = { get: { responses: { 200: { $ref: '#/components/responses/Missing' } } } };
+  const added = compare(before, after);
+  assert.notEqual(added.status, 0);
+  assert.match(added.stderr, /Unresolved candidate reference/);
+
+  delete after.paths['/new'];
+  after.components = { schemas: { Unused: { $ref: '#/components/schemas/Missing' } } };
+  const unused = compare(before, after);
+  assert.notEqual(unused.status, 0);
+  assert.match(unused.stderr, /Unresolved candidate reference/);
+});
+
+test('accepts recursive schemas and escaped JSON pointer keys', () => {
+  const candidate = document({ $ref: '#/components/schemas/A~1B~0C' });
+  candidate.components = { schemas: { 'A/B~C': { properties: { self: { $ref: '#/components/schemas/A~1B~0C' } } } } };
+  const result = compare(candidate, candidate);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.report.changed, []);
+});
+
+test('reports historical unresolved references and rejects removed operations', () => {
+  const result = compare(document({ $ref: '#/$defs/Missing' }), document({ type: 'string' }));
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.report.unresolvedBaselineRefs, ['#/$defs/Missing']);
+  assert.notEqual(compare(document(), { paths: {} }).status, 0);
+});
