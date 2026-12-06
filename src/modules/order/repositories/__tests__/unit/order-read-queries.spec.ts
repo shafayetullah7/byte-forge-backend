@@ -15,15 +15,14 @@ describe('OrderRepository read-model delegation', () => {
     ).resolves.toBe(order);
     expect(getExecutor).toHaveBeenCalledWith(tx);
     expect(findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        limit: 1,
-        with: expect.objectContaining({
-          items: true,
-          address: true,
-          shipment: true,
-        }),
-      }),
+      expect.objectContaining({ limit: 1 }),
     );
+    const options = findMany.mock.calls[0][0] as { with: unknown };
+    expect(options.with).toMatchObject({
+      items: true,
+      address: true,
+      shipment: true,
+    });
     findMany.mockResolvedValueOnce([]);
     await expect(
       repository.getSellerOrderDetail('missing', 'shop', tx as never),

@@ -524,6 +524,10 @@ export class OrderRepository {
     userId: string,
     lang: string = 'en',
   ): Promise<BuyerOrderGroupWithDetails | null> {
-    return this.readQueries.getBuyerOrderGroupWithDetails(groupId, userId, lang);
+    return this.readQueries.getBuyerOrderGroupWithDetails(
+      groupId,
+      userId,
+      lang,
+    );
   }
 }
