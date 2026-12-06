@@ -13,7 +13,7 @@
 8. Validate with typecheck/lint/tests.
 
 ## Add a New Seller/Buyer/Admin Guarded Route
-1. Place route in correct actor module.
+1. Place the actor-specific route in the domain that owns the resource, not a separate audience module.
 2. Apply existing auth guard stack for that actor.
 3. Enforce ownership constraints in service/repository query.
 4. Ensure cross-actor leakage cannot occur.
@@ -40,8 +40,9 @@
 4. Avoid inline user-facing English strings.
 
 ## Pre-PR Validation Checklist
-- `npx tsc --noEmit --incremental false`
+- `pnpm typecheck` and `pnpm exec tsc6 --noEmit`
 - `pnpm lint`
 - Targeted tests for touched feature
 - API contract sanity check for changed routes
 - No secrets or environment-sensitive files staged
+- For changed behavior, add regression tests and use [testing and validation](./testing-and-validation.md) for full CI scope.

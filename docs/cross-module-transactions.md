@@ -1,6 +1,6 @@
 # Cross-Module Transactions
 
-> **Scope:** `byte-forge-auth` modular monolith.  
+> **Scope:** `byte-forge-backend` modular monolith.  
 > **Policy:** Single-database ACID for coupled writes (checkout, cancel, ship). Optional transaction parameter on repositories and command services.
 
 ---
@@ -238,9 +238,9 @@ List endpoints compose data **after** separate batched reads — no multi-module
 | Order number query uses `db.client` while rest uses `tx` | Not in same transaction snapshot |
 | Long-running HTTP call inside `transaction` | Holds DB locks |
 
-### Known legacy issue to fix in Order refactor
+### Historical pitfall
 
-`place-order.service.ts` runs `this.db.client.select(...)` for order numbers **inside** `transaction()` but **without** passing `tx`. Move to `orderRepo.nextOrderNumber({ tx })` using the transaction executor.
+The legacy order-number query bypassed the caller's transaction. Keep order number allocation and all other coupled persistence operations on the same transaction executor; the original migration example is historical.
 
 ---
 

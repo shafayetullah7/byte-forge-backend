@@ -1,5 +1,7 @@
 # Refactor baseline (Phase 0)
 
+> **Historical archive — August 2026 structural migration.** This record is preserved for provenance, not current implementation or operational instructions. For active guidance, see [documentation index](./README.md), [architecture](./architecture.md), and [testing and validation](./testing-and-validation.md).
+
 > Recorded: **2026-08-11**  
 > Purpose: Verified starting point before modular monolith migration.  
 > Plan: [refactor-phases.md](./refactor-phases.md) Phase 0

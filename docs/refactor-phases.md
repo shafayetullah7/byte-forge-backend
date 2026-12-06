@@ -1,5 +1,7 @@
 # Modular Monolith Refactor — Phased Plan
 
+> **Historical archive — August 2026 structural migration.** This record is preserved for provenance, not current implementation or operational instructions. For active guidance, see [documentation index](./README.md), [architecture](./architecture.md), and [testing and validation](./testing-and-validation.md).
+
 > **Scope:** `byte-forge-auth` only.  
 > **Companion docs:** [architecture.md](./architecture.md) · [refactor-playbook.md](./refactor-playbook.md) · [cross-module-transactions.md](./cross-module-transactions.md)
 

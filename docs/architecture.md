@@ -1,15 +1,13 @@
 # Byte Forge Backend — Modular Monolith Architecture
 
-> **Refactor status:** Structural migration complete (2026-08-12). See [REFACTOR_COMPLETE.md](./REFACTOR_COMPLETE.md).
+> **Status:** Active architecture guidance. Structural migration completed on 2026-08-12; subsequent modernization and cleanup have refined the boundaries. See [documentation index](./README.md) and [backend cleanup evidence](./backend-cleanup-plan.md) for verified status and remaining debt.
 
 > **Scope:** `byte-forge-backend` only.  
 > **Goal:** One deployable NestJS app with strict domain boundaries, clear layers, and a path to microservice extraction later — **without changing existing API routes or reducing transactional correctness.**
 
 Related docs:
-- [Refactor Complete](./REFACTOR_COMPLETE.md) — sign-off, smoke checklist, deferred debt
-- [Refactor Phases](./refactor-phases.md) — master phased plan (57 phases, exit criteria)
-- [Refactor Baseline](./refactor-baseline.md) — Phase 0 verification record
-- [Refactor Playbook](./refactor-playbook.md) — per-domain migration how-to
+- [Documentation index](./README.md) — active guides and archived migration records
+- [Backend cleanup evidence](./backend-cleanup-plan.md) — subsequent ownership verification and remaining debt
 - [Cross-Module Transactions](./cross-module-transactions.md) — ACID patterns, optional `tx`
 - [Backend Playbook](./backend-playbook.md) — day-to-day endpoint workflow
 - [API Contract Conventions](./api-contract-conventions.md) — DTOs, responses, errors
@@ -132,7 +130,7 @@ Each layer answers one question:
 | **Controller** | What HTTP request came in? | Parse DTOs, apply guards, call application service, return response | Business rules, DB queries, transactions |
 | **Application** (commands/queries) | What should the use case do? | Orchestrate, enforce permissions, start transactions, compose DTOs | Raw SQL/Drizzle, HTTP details |
 | **Domain** | What are the business rules? | Entities, status enums, invariants (`order.cancel()`) | HTTP, Drizzle, other modules' tables |
-| **Repository** | How do I persist? | Drizzle queries, row ↔ entity mapping, accept optional `tx` | Business rules, cross-domain joins |
+| **Repository** | How do I persist? | Drizzle queries, persistence mapping, accept caller `tx`, justified set-based read models | Business rules, unauthorized foreign-domain writes |
 
 ### Request flow
 
@@ -168,9 +166,7 @@ Drizzle schema rows are **not** domain entities. Keep them separate.
 | `OrderRow` from `$inferSelect` | `Order` class with `cancel()`, `canBeShipped()` |
 | No business logic | State transitions and invariants |
 
-**Required full entities (target):** Order, Inventory, Shop, Payment.
-
-Introduce pragmatically during refactor — behavior must match current production logic before deleting legacy code.
+Introduce behavioral domain objects only where they clarify actual invariants. Do not create entities, facades or duplicate mapping layers merely to satisfy a folder structure. Preserve existing behavior and transactional correctness.
 
 Repository maps: `row → entity` on read, `entity → row` on save.
 
@@ -183,8 +179,8 @@ The root `schema/index.ts` re-exports all domains for `drizzle.config.ts`.
 
 ### Rules
 
-1. **Only the owning module's repository** may import that domain's schema files.
-2. **Never** import another module's schema from application services, controllers, or foreign repositories.
+1. Prefer the owning module's repository for schema access; controllers and application services must not introduce raw persistence dependencies.
+2. Use exported owner APIs for foreign writes and locks. A repository may use a documented set-based cross-domain read model when it preserves correctness and avoids unnecessary round trips or N+1 queries. Existing exceptions are debt to assess, not a blanket exemption.
 3. Reorganizing schema **files** (move + re-export, no column changes) does **not** require a migration.
 4. Migration generation/execution remains **user-owned** — agents update schema source only.
 5. **ESLint** independently rejects legacy path imports and warns on schema imports outside `**/repositories/**` and `src/_db/**`. CI verifies both effective rule configurations. Existing warnings remain explicit architectural debt.
@@ -245,10 +241,7 @@ OrderModule
   └── ListAdminOrdersQuery     (uses UserQueryService, CatalogQueryService)
 ```
 
-**Never:**
-- Import another module's repository
-- Import another module's schema
-- Import another module's domain entity
+**Default boundary:** Do not import another module's private repository or domain entity. Use narrow owner APIs for writes and locking. Document any justified cross-domain read-model schema references; do not conceal coupling through type aliases.
 
 ### Public API pattern
 
@@ -382,9 +375,9 @@ Controllers/application services reference keys — no hardcoded user-facing str
 
 ## 16. Testing during refactor
 
-- **Existing e2e tests must pass** after each domain migration.
-- No new unit tests required for now.
-- Run: `npx tsc --noEmit`, `pnpm lint`, `pnpm test:e2e` before marking a domain done.
+- Add focused regression tests for changed behavior, ownership boundaries and failure paths.
+- Run the pinned compiler checks, lint, unit tests and HTTP contract checks; use full CI for database, integration and production-container verification.
+- Follow [testing and validation](./testing-and-validation.md) for current commands and scope.
 
 ---
 
@@ -396,7 +389,7 @@ Controllers/application services reference keys — no hardcoded user-facing str
 | Service calling `DrizzleService.client` | Bypasses repository; blocks extraction |
 | Cross-module schema import | Breaks ownership |
 | Cross-module repository injection | Couples persistence internals |
-| Giant cross-module SQL join | Impossible after service split |
+| Unjustified cross-module SQL join | Hidden coupling or unnecessary complexity; keep efficient read models where justified |
 | Repository with business rules | Rules belong in domain/application |
 | Separate module per audience (`AdminOrderModule`) | Duplicates domain rules |
 
@@ -419,7 +412,8 @@ Good boundaries today = cheap extraction tomorrow.
 ```bash
 pnpm start:dev
 pnpm build
-npx tsc --noEmit --incremental false
+pnpm typecheck
+pnpm exec tsc6 --noEmit
 pnpm lint
 pnpm test
 pnpm test:e2e
@@ -429,4 +423,4 @@ pnpm test:e2e
 
 ## 20. The one-sentence rule
 
-**Every table has one owning module; only that module's repositories touch its schema; application services orchestrate through exported query/command APIs; controllers stay HTTP-thin; transactions stay ACID at the command layer.**
+**Keep domain writes owned, controllers thin, application orchestration explicit and coupled writes in one ACID transaction. Prefer owner APIs; retain justified efficient read models without hiding dependency debt.**

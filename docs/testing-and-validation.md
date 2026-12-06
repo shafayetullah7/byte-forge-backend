@@ -8,7 +8,7 @@
 - TypeScript 6 compatibility API: `pnpm exec tsc6 --noEmit`
 - Build: `pnpm build`
 - Architecture: `node scripts/verify-module-graph.mjs` and `node scripts/verify-lint-boundaries.mjs`
-- Contract comparator tests: `node --test scripts/compare-openapi-contract.test.mjs`
+- Contract comparator and Compose helper tests: `node --test scripts/compare-openapi-contract.test.mjs scripts/compose-command.test.mjs`
 - Coverage: `pnpm test:cov`
 
 ## What to Run by Change Type

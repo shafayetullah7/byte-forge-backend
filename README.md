@@ -54,6 +54,8 @@ The production container runs as the image's non-root node user, has no host sou
 
 ## Documentation
 
+Start with the [documentation index](docs/README.md) for current guidance, historical records and release evidence.
+
 - [Architecture](docs/architecture.md)
 - [API conventions](docs/api-contract-conventions.md)
 - [Modernization baseline (historical)](docs/modernization-baseline.md)

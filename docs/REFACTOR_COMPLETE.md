@@ -1,5 +1,7 @@
 # Modular monolith refactor — complete
 
+> **Historical archive — August 2026 structural migration.** This record is preserved for provenance, not current implementation or operational instructions. For active guidance, see [documentation index](./README.md), [architecture](./architecture.md), and [testing and validation](./testing-and-validation.md).
+
 **Signed off:** 2026-08-12 (Phases 0–56)
 
 The structural migration from legacy `src/api/`, `src/_repositories/`, and `src/common/` to `src/modules/` + `src/libs/` is **complete**. HTTP routes were preserved throughout; behavior changes were out of scope unless fixing regressions.
