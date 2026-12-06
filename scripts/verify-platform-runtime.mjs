@@ -13,7 +13,15 @@ export async function verifyPlatformRuntime(db, schema, require) {
   const { ContentQueryService } = require('../dist/modules/content/application/queries/content.query');
   const { ArticleRepository } = require('../dist/modules/content/repositories/article.repository');
   const { CampaignRepository } = require('../dist/modules/content/repositories/campaign.repository');
+  const { OrderRepository } = require('../dist/modules/order/repositories/order.repository');
+  const { UserAddressRepository } = require('../dist/modules/user/repositories/user-address.repository');
+  const { GetAddressesQuery } = require('../dist/modules/user/application/queries/get-addresses.query');
+  const { GetAddressByIdQuery } = require('../dist/modules/user/application/queries/get-address-by-id.query');
   const executor = { client: db, getExecutor: tx => tx ?? db };
+  const orders = new OrderRepository(executor);
+  const addresses = new UserAddressRepository(executor);
+  const listAddresses = new GetAddressesQuery(addresses);
+  const getAddress = new GetAddressByIdQuery(addresses);
   const languages = new LanguageRepository(executor);
   const createLanguage = new CreateLanguageCommand(languages);
   const updateLanguage = new UpdateLanguageCommand(languages);
@@ -24,6 +32,9 @@ export async function verifyPlatformRuntime(db, schema, require) {
   const shops = [randomUUID(), randomUUID()];
   const products = [randomUUID(), randomUUID()];
   const variants = [randomUUID(), randomUUID()];
+  const groups = [randomUUID(), randomUUID(), randomUUID()];
+  const districtId = randomUUID(), divisionId = randomUUID();
+  const addressIds = Array.from({ length: 4 }, () => randomUUID());
   const tag = 'platform-' + randomUUID().slice(0, 12);
   const until = new Date();
   const day = 86400000;
@@ -56,7 +67,21 @@ export async function verifyPlatformRuntime(db, schema, require) {
       await tx.insert(schema.productVariantsTable).values(variants.map((id,i) => ({ id, productId: products[i], price: '1.00', isBase: true })));
       await tx.insert(schema.productTranslationsTable).values({ productId: products[0], locale: 'en', name: 'Current product name' });
       await tx.insert(schema.shopFollowsTable).values({ shopId: shops[0], userId: owners[1] });
+      await tx.insert(schema.orderGroupsTable).values(groups.map((id,i) => ({
+        id, userId: owners[1], totalAmount: ['130.40', '30.00', '0.00'][i],
+      })));
+      for (const i of [0, 1, 2, 4]) orderRows[i].order.groupId = groups[0];
+      orderRows[3].order.groupId = groups[1];
       await tx.insert(schema.ordersTable).values(orderRows.map(row => row.order));
+      await tx.insert(schema.divisionsTable).values({ id: divisionId, code: code });
+      await tx.insert(schema.districtsTable).values({ id: districtId, divisionId, code: code });
+      await tx.insert(schema.divisionTranslationsTable).values({ divisionId, locale: 'en', name: 'Fixture division' });
+      await tx.insert(schema.districtTranslationsTable).values({ districtId, locale: 'en', name: 'Fixture district' });
+      await tx.insert(schema.userAddressesTable).values(addressIds.map((id,i) => ({
+        id, userId: i === 3 ? owners[0] : owners[1], type: i === 2 ? 'billing' : 'shipping',
+        label: 'Fixture ' + i, recipientName: 'Fixture', phone: '123456789', addressLine1: 'Fixture',
+        districtId, divisionId, createdAt: new Date(until.getTime() + i * 1000),
+      })));
       await tx.insert(schema.orderItemsTable).values(orderRows.map(row => ({ ...row.item, orderId: row.order.id })));
     });
     assert.deepEqual(await analytics.getOrdersLast30Days(shops[0], since, until), { count: 3, revenue: '10.15' });
@@ -76,11 +101,30 @@ export async function verifyPlatformRuntime(db, schema, require) {
     assert.equal(result.publishedArticlesCount, 0);
     assert.deepEqual(await analytics.getOrdersLast30Days(randomUUID(), since, until), { count: 0, revenue: '0.00' });
     assert.deepEqual(await analytics.getTopProducts(randomUUID(), since, until), []);
+    const expected = { total: 6, pending: 0, processing: 1, shipped: 0, delivered: 4, cancelled: 1, revenue: '1110.15' };
+    assert.deepEqual(await orders.getSellerOrderStats(shops[0]), expected);
+    assert.deepEqual(await orders.getAdminOrderStats({ shopId: shops[0], userId: owners[1] }), expected);
+    assert.deepEqual(await orders.getAdminOrderStats({ userId: owners[1] }), { ...expected, total: 7, delivered: 5, revenue: '1810.15' });
+    assert.deepEqual(await orders.getBuyerOrderStats(owners[1]), { total: 3, active: 2, delivered: 1, cancelled: 1, totalSpent: '130' });
+    assert.deepEqual(await orders.getBuyerOrderStats(owners[0]), { total: 0, active: 0, delivered: 0, cancelled: 0, totalSpent: '0' });
+    assert.deepEqual(await orders.getSellerOrderStats(randomUUID()), { total: 0, pending: 0, processing: 0, shipped: 0, delivered: 0, cancelled: 0, revenue: '0.00' });
+    const pagination = { page: 2, limit: 1, sortBy: 'createdAt', sortOrder: 'desc', type: 'shipping' };
+    const page = await listAddresses.execute(owners[1], 'bn', pagination);
+    assert.equal(page.total, 2);
+    assert.deepEqual(page.addresses.map(row => row.id), [addressIds[1]]);
+    assert.equal(page.addresses[0].city, 'Fixture district');
+    assert.equal((await listAddresses.execute(owners[1], 'en', { ...pagination, page: 3 })).addresses.length, 0);
+    assert.equal((await listAddresses.execute(owners[1], 'en', { ...pagination, page: 1, type: 'both' })).total, 3);
+    assert.equal((await getAddress.execute(addressIds[0], owners[1])).id, addressIds[0]);
+    await assert.rejects(getAddress.execute(addressIds[3], owners[1]), e => e.getStatus() === 404);
+    console.log('Domain quality regression: SQL order statistics, grouped spending, address pagination and ownership verified.');
     console.log('Platform database regression: atomic language creation, empty updates, analytics window, status policy, renamed product aggregation, decimal revenue and shop isolation verified.');
   } finally {
     await db.delete(schema.ordersTable).where(inArray(schema.ordersTable.id, orderRows.map(row => row.order.id)));
     await db.delete(schema.shopTable).where(inArray(schema.shopTable.id, shops));
     await db.delete(schema.userTable).where(inArray(schema.userTable.id, owners));
+    await db.delete(schema.districtsTable).where(eq(schema.districtsTable.id, districtId));
+    await db.delete(schema.divisionsTable).where(eq(schema.divisionsTable.id, divisionId));
     await db.delete(schema.languagesTable).where(eq(schema.languagesTable.code, code));
   }
 }
