@@ -60,7 +60,7 @@ export function buildSellerActionDescriptors(params: {
   status: TOrderStatus;
   paymentMethod: string | null;
   paymentStatus?: string;
-  shipment: { shippingMethod: string } | null;
+  shipment: { shippingMethod: string | null } | null;
   shopStatus: TShopStatus;
   subscriptionFulfillmentAllowed?: boolean;
 }): SellerOrderActionDescriptor[] {

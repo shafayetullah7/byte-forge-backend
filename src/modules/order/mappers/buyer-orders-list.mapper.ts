@@ -22,7 +22,10 @@ export function mapBuyerOrderGroupsList(
     totalAmount: group.totalAmount,
     createdAt: group.createdAt,
     orders: group.orders.map((order) => {
-      const shopTranslation = resolveTranslation(order.shop?.translations, lang);
+      const shopTranslation = resolveTranslation(
+        order.shop?.translations,
+        lang,
+      );
       const shopName = shopTranslation?.name ?? 'Unknown Shop';
       const shopLogo = order.shop?.logo?.url ?? null;
       return {
