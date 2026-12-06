@@ -13,13 +13,6 @@ import { CreatePlantDto } from '../../controllers/dto/create-plant.dto';
 import { ProductStatusEnum, TProductStatus } from '@/_db/drizzle/enum';
 import { InventoryCommandService } from '@/modules/inventory/application/commands/inventory.command';
 import {
-  TLightRequirement,
-  TWateringFrequency,
-  THumidityLevel,
-  TCareDifficulty,
-  TGrowthRate,
-} from '@/_db/drizzle/enum/plant-care.enum';
-import {
   productsTable,
   productTranslationsTable,
   plantDetailsTable,
@@ -32,11 +25,6 @@ import {
   productMediaTable,
   productVariantTranslationsTable,
   TNewProduct,
-  TNewProductTranslation,
-  TNewPlantDetails,
-  TNewPlantDetailsTranslation,
-  TNewPlantCareInstructions,
-  TNewPlantCareTranslation,
   TNewProductVariant,
   TNewPlantVariantAttributes,
   TNewProductMedia,
@@ -54,6 +42,16 @@ import {
   validatePlantMediaOwnership,
   validatePlantTags,
 } from '../utils/plant-input-validation';
+import {
+  mapCareInstructions,
+  mapPlantDetails,
+  mapPlantDetailsTranslation,
+  mapProductTranslations,
+  mapThumbnailMedia,
+  mapVariantAttributes,
+  mapVariantMedia,
+  mapVariantTranslations,
+} from '../utils/plant-write-payloads';
 import { orderInsertedVariants } from './order-inserted-variants';
 
 @Injectable()
@@ -411,13 +409,7 @@ export class CreatePlantCommand {
     translations: CreatePlantDto['translations'],
     tx: DrizzleTx,
   ) {
-    const payloads: TNewProductTranslation[] = translations.map((t) => ({
-      productId,
-      locale: t.locale,
-      name: t.name,
-      description: t.description,
-      shortDescription: t.shortDescription || null,
-    }));
+    const payloads = mapProductTranslations(productId, translations);
 
     await tx.insert(productTranslationsTable).values(payloads);
   }
@@ -427,23 +419,7 @@ export class CreatePlantCommand {
     details: CreatePlantDto['plantDetails'],
     tx: DrizzleTx,
   ) {
-    const payload: TNewPlantDetails = {
-      productId,
-      categoryId: details.categoryId,
-      scientificName: details.scientificName || null,
-      commonNames: details.translations.en.commonNames || null,
-      origin: details.translations.en.origin || null,
-      lightRequirement: details.lightRequirement as TLightRequirement,
-      wateringFrequency: details.wateringFrequency as TWateringFrequency,
-      humidityLevel: details.humidityLevel as THumidityLevel,
-      temperatureRange: details.temperatureRange || null,
-      soilType: details.translations.en.soilType || null,
-      careDifficulty: details.careDifficulty as TCareDifficulty,
-      growthRate: details.growthRate as TGrowthRate,
-      matureHeight: details.matureHeight || null,
-      matureSpread: details.matureSpread || null,
-      toxicityInfo: details.translations.en.toxicityInfo || null,
-    };
+    const payload = { productId, ...mapPlantDetails(details) };
 
     const [plantDetails] = await tx
       .insert(plantDetailsTable)
@@ -457,14 +433,7 @@ export class CreatePlantCommand {
     bnDetails: CreatePlantDto['plantDetails']['translations']['bn'],
     tx: DrizzleTx,
   ) {
-    const payload: TNewPlantDetailsTranslation = {
-      plantId: plantDetailsId,
-      locale: 'bn',
-      commonNames: bnDetails.commonNames || null,
-      origin: bnDetails.origin || null,
-      soilType: bnDetails.soilType || null,
-      toxicityInfo: bnDetails.toxicityInfo || null,
-    };
+    const payload = mapPlantDetailsTranslation(plantDetailsId, bnDetails);
 
     await tx.insert(plantDetailsTranslationsTable).values(payload);
   }
@@ -474,17 +443,7 @@ export class CreatePlantCommand {
     instructions: NonNullable<CreatePlantDto['careGuide']>['en'],
     tx: DrizzleTx,
   ) {
-    const payload: TNewPlantCareInstructions = {
-      productId,
-      lightInstructions: instructions?.lightInstructions || null,
-      wateringInstructions: instructions?.wateringInstructions || null,
-      humidityInstructions: instructions?.humidityInstructions || null,
-      fertilizerSchedule: instructions?.fertilizerSchedule || null,
-      repottingFrequency: instructions?.repottingFrequency || null,
-      pruningNotes: instructions?.pruningNotes || null,
-      commonProblems: instructions?.commonProblems || null,
-      seasonalCare: instructions?.seasonalCare || null,
-    };
+    const payload = { productId, ...mapCareInstructions(instructions) };
 
     const [care] = await tx
       .insert(plantCareInstructionsTable)
@@ -498,17 +457,10 @@ export class CreatePlantCommand {
     bnCare: NonNullable<CreatePlantDto['careGuide']>['bn'],
     tx: DrizzleTx,
   ) {
-    const payload: TNewPlantCareTranslation = {
+    const payload = {
       careId,
-      locale: 'bn',
-      lightInstructions: bnCare?.lightInstructions || null,
-      wateringInstructions: bnCare?.wateringInstructions || null,
-      humidityInstructions: bnCare?.humidityInstructions || null,
-      fertilizerSchedule: bnCare?.fertilizerSchedule || null,
-      repottingFrequency: bnCare?.repottingFrequency || null,
-      pruningNotes: bnCare?.pruningNotes || null,
-      commonProblems: bnCare?.commonProblems || null,
-      seasonalCare: bnCare?.seasonalCare || null,
+      locale: 'bn' as const,
+      ...mapCareInstructions(bnCare),
     };
 
     await tx.insert(plantCareTranslationsTable).values(payload);
@@ -544,20 +496,9 @@ export class CreatePlantCommand {
       const createdVariant = createdVariants[i];
 
       if (variant.plantAttributes) {
-        attrPayloads.push({
-          variantId: createdVariant.id,
-          growthStage: variant.plantAttributes.growthStage || undefined,
-          plantForm: variant.plantAttributes.plantForm || undefined,
-          variegation: variant.plantAttributes.variegation || undefined,
-          leafDensity: variant.plantAttributes.leafDensity || undefined,
-          stemCount: variant.plantAttributes.stemCount ?? undefined,
-          currentHeight: variant.plantAttributes.currentHeight || null,
-          currentSpread: variant.plantAttributes.currentSpread || null,
-          propagationType: variant.plantAttributes.propagationType || undefined,
-          containerType: variant.plantAttributes.containerType || undefined,
-          containerSize: variant.plantAttributes.containerSize || null,
-          bundleType: variant.plantAttributes.bundleType || null,
-        });
+        attrPayloads.push(
+          mapVariantAttributes(createdVariant.id, variant.plantAttributes),
+        );
       }
     }
 
@@ -576,27 +517,13 @@ export class CreatePlantCommand {
   ) {
     const mediaPayloads: TNewProductMedia[] = [];
 
-    mediaPayloads.push({
-      productId,
-      variantId: null,
-      mediaId: dto.thumbnailId,
-      displayOrder: -1,
-      type: 'image',
-    });
+    mediaPayloads.push(mapThumbnailMedia(productId, dto.thumbnailId));
 
     variants.forEach((variant, variantIndex) => {
       const variantDto = dto.variants[variantIndex];
-      if (variantDto.mediaIds && variantDto.mediaIds.length > 0) {
-        variantDto.mediaIds.forEach((mediaId: string, mediaIndex: number) => {
-          mediaPayloads.push({
-            productId,
-            variantId: variant.id,
-            mediaId,
-            displayOrder: mediaIndex,
-            type: 'image',
-          });
-        });
-      }
+      mediaPayloads.push(
+        ...mapVariantMedia(productId, variant.id, variantDto.mediaIds),
+      );
     });
 
     if (mediaPayloads.length > 0) {
@@ -612,20 +539,10 @@ export class CreatePlantCommand {
     const payloads: TNewProductVariantTranslation[] = [];
 
     for (let i = 0; i < variants.length; i++) {
-      const enTitle = dto.variants[i].translations.en.title?.trim();
-      const bnTitle = dto.variants[i].translations.bn.title?.trim();
-      if (enTitle)
-        payloads.push({
-          variantId: variants[i].id,
-          locale: 'en',
-          title: enTitle,
-        });
-      if (bnTitle)
-        payloads.push({
-          variantId: variants[i].id,
-          locale: 'bn',
-          title: bnTitle,
-        });
+      payloads.push(
+        ...mapVariantTranslations(variants[i].id, dto.variants[i].translations),
+      );
+
     }
 
     if (payloads.length > 0) {

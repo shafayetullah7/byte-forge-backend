@@ -14,13 +14,6 @@ import { ErrorCode } from '@/libs/modules/response/dto/error.schema';
 import { UpdatePlantDto } from '../../controllers/dto/update-plant.dto';
 import { ProductStatusEnum, TProductStatus } from '@/_db/drizzle/enum';
 import {
-  TLightRequirement,
-  TWateringFrequency,
-  THumidityLevel,
-  TCareDifficulty,
-  TGrowthRate,
-} from '@/_db/drizzle/enum/plant-care.enum';
-import {
   productsTable,
   productTranslationsTable,
   plantDetailsTable,
@@ -33,13 +26,7 @@ import {
   productMediaTable,
   productVariantTranslationsTable,
   orderItemsTable,
-  TNewProductTranslation,
-  TNewPlantDetailsTranslation,
-  TNewPlantCareTranslation,
-  TNewProductMedia,
-  TNewProductVariantTranslation,
   TNewPlantDetailsTags,
-  TNewPlantVariantAttributes,
 } from '@/_db/drizzle/schema';
 import { PlantPublishValidator } from '../plant-publish.validator';
 import {
@@ -49,6 +36,16 @@ import {
   validatePlantMediaOwnership,
   validatePlantTags,
 } from '../utils/plant-input-validation';
+import {
+  mapCareInstructions,
+  mapPlantDetails,
+  mapPlantDetailsTranslation,
+  mapProductTranslations,
+  mapThumbnailMedia,
+  mapVariantAttributes,
+  mapVariantMedia,
+  mapVariantTranslations,
+} from '../utils/plant-write-payloads';
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -336,20 +333,7 @@ export class UpdatePlantCommand {
       where: eq(plantVariantAttributesTable.variantId, variantId),
     });
 
-    const attrPayload: TNewPlantVariantAttributes = {
-      variantId,
-      growthStage: attrs?.growthStage || undefined,
-      plantForm: attrs?.plantForm || undefined,
-      variegation: attrs?.variegation || undefined,
-      leafDensity: attrs?.leafDensity || undefined,
-      stemCount: attrs?.stemCount ?? undefined,
-      currentHeight: attrs?.currentHeight || null,
-      currentSpread: attrs?.currentSpread || null,
-      propagationType: attrs?.propagationType || undefined,
-      containerType: attrs?.containerType || undefined,
-      containerSize: attrs?.containerSize || null,
-      bundleType: attrs?.bundleType || null,
-    };
+    const attrPayload = mapVariantAttributes(variantId, attrs);
 
     if (existingAttrs) {
       await tx
@@ -364,15 +348,10 @@ export class UpdatePlantCommand {
       .delete(productVariantTranslationsTable)
       .where(eq(productVariantTranslationsTable.variantId, variantId));
 
-    const translationPayloads: TNewProductVariantTranslation[] = [];
-    const enTitle = variantDto.translations.en.title?.trim();
-    const bnTitle = variantDto.translations.bn.title?.trim();
-    if (enTitle) {
-      translationPayloads.push({ variantId, locale: 'en', title: enTitle });
-    }
-    if (bnTitle) {
-      translationPayloads.push({ variantId, locale: 'bn', title: bnTitle });
-    }
+    const translationPayloads = mapVariantTranslations(
+      variantId,
+      variantDto.translations,
+    );
     if (translationPayloads.length > 0) {
       await tx
         .insert(productVariantTranslationsTable)
@@ -389,14 +368,10 @@ export class UpdatePlantCommand {
       );
 
     if (variantDto.mediaIds && variantDto.mediaIds.length > 0) {
-      const mediaPayloads: TNewProductMedia[] = variantDto.mediaIds.map(
-        (mediaId, mediaIndex) => ({
-          productId,
-          variantId,
-          mediaId,
-          displayOrder: mediaIndex,
-          type: 'image' as const,
-        }),
+      const mediaPayloads = mapVariantMedia(
+        productId,
+        variantId,
+        variantDto.mediaIds,
       );
       await tx.insert(productMediaTable).values(mediaPayloads);
     }
@@ -423,40 +398,15 @@ export class UpdatePlantCommand {
       .returning();
 
     if (variantDto.plantAttributes) {
-      await tx.insert(plantVariantAttributesTable).values({
-        variantId: created.id,
-        growthStage: variantDto.plantAttributes.growthStage || undefined,
-        plantForm: variantDto.plantAttributes.plantForm || undefined,
-        variegation: variantDto.plantAttributes.variegation || undefined,
-        leafDensity: variantDto.plantAttributes.leafDensity || undefined,
-        stemCount: variantDto.plantAttributes.stemCount ?? undefined,
-        currentHeight: variantDto.plantAttributes.currentHeight || null,
-        currentSpread: variantDto.plantAttributes.currentSpread || null,
-        propagationType:
-          variantDto.plantAttributes.propagationType || undefined,
-        containerType: variantDto.plantAttributes.containerType || undefined,
-        containerSize: variantDto.plantAttributes.containerSize || null,
-        bundleType: variantDto.plantAttributes.bundleType || null,
-      });
+      await tx
+        .insert(plantVariantAttributesTable)
+        .values(mapVariantAttributes(created.id, variantDto.plantAttributes));
     }
 
-    const translationPayloads: TNewProductVariantTranslation[] = [];
-    const enTitle = variantDto.translations.en.title?.trim();
-    const bnTitle = variantDto.translations.bn.title?.trim();
-    if (enTitle) {
-      translationPayloads.push({
-        variantId: created.id,
-        locale: 'en',
-        title: enTitle,
-      });
-    }
-    if (bnTitle) {
-      translationPayloads.push({
-        variantId: created.id,
-        locale: 'bn',
-        title: bnTitle,
-      });
-    }
+    const translationPayloads = mapVariantTranslations(
+      created.id,
+      variantDto.translations,
+    );
     if (translationPayloads.length > 0) {
       await tx
         .insert(productVariantTranslationsTable)
@@ -465,13 +415,7 @@ export class UpdatePlantCommand {
 
     if (variantDto.mediaIds && variantDto.mediaIds.length > 0) {
       await tx.insert(productMediaTable).values(
-        variantDto.mediaIds.map((mediaId, mediaIndex) => ({
-          productId,
-          variantId: created.id,
-          mediaId,
-          displayOrder: mediaIndex,
-          type: 'image' as const,
-        })),
+        mapVariantMedia(productId, created.id, variantDto.mediaIds),
       );
     }
 
@@ -510,13 +454,9 @@ export class UpdatePlantCommand {
         .where(eq(productMediaTable.id, existingThumb.id));
     }
 
-    await tx.insert(productMediaTable).values({
-      productId,
-      variantId: null,
-      mediaId: thumbnailId,
-      displayOrder: -1,
-      type: 'image',
-    });
+    await tx
+      .insert(productMediaTable)
+      .values(mapThumbnailMedia(productId, thumbnailId));
   }
 
   private async getProductMediaIds(
@@ -557,13 +497,7 @@ export class UpdatePlantCommand {
       .delete(productTranslationsTable)
       .where(eq(productTranslationsTable.productId, productId));
 
-    const payloads: TNewProductTranslation[] = translations.map((t) => ({
-      productId,
-      locale: t.locale,
-      name: t.name,
-      description: t.description,
-      shortDescription: t.shortDescription || null,
-    }));
+    const payloads = mapProductTranslations(productId, translations);
 
     await tx.insert(productTranslationsTable).values(payloads);
   }
@@ -574,22 +508,7 @@ export class UpdatePlantCommand {
     details: UpdatePlantDto['plantDetails'],
     tx: DrizzleTx,
   ): Promise<string> {
-    const payload = {
-      categoryId: details.categoryId,
-      scientificName: details.scientificName || null,
-      commonNames: details.translations.en.commonNames || null,
-      origin: details.translations.en.origin || null,
-      lightRequirement: details.lightRequirement as TLightRequirement,
-      wateringFrequency: details.wateringFrequency as TWateringFrequency,
-      humidityLevel: details.humidityLevel as THumidityLevel,
-      temperatureRange: details.temperatureRange || null,
-      soilType: details.translations.en.soilType || null,
-      careDifficulty: details.careDifficulty as TCareDifficulty,
-      growthRate: details.growthRate as TGrowthRate,
-      matureHeight: details.matureHeight || null,
-      matureSpread: details.matureSpread || null,
-      toxicityInfo: details.translations.en.toxicityInfo || null,
-    };
+    const payload = mapPlantDetails(details);
 
     let resolvedId = plantDetailsId;
     if (plantDetailsId) {
@@ -614,14 +533,10 @@ export class UpdatePlantCommand {
         ),
       );
 
-    const bnPayload: TNewPlantDetailsTranslation = {
-      plantId: resolvedId!,
-      locale: 'bn',
-      commonNames: details.translations.bn.commonNames || null,
-      origin: details.translations.bn.origin || null,
-      soilType: details.translations.bn.soilType || null,
-      toxicityInfo: details.translations.bn.toxicityInfo || null,
-    };
+    const bnPayload = mapPlantDetailsTranslation(
+      resolvedId!,
+      details.translations.bn,
+    );
     await tx.insert(plantDetailsTranslationsTable).values(bnPayload);
 
     return resolvedId!;
@@ -640,16 +555,7 @@ export class UpdatePlantCommand {
 
     const en = careGuide.en;
     if (en) {
-      const carePayload = {
-        lightInstructions: en.lightInstructions || null,
-        wateringInstructions: en.wateringInstructions || null,
-        humidityInstructions: en.humidityInstructions || null,
-        fertilizerSchedule: en.fertilizerSchedule || null,
-        repottingFrequency: en.repottingFrequency || null,
-        pruningNotes: en.pruningNotes || null,
-        commonProblems: en.commonProblems || null,
-        seasonalCare: en.seasonalCare || null,
-      };
+      const carePayload = mapCareInstructions(en);
 
       if (care) {
         await tx
@@ -678,17 +584,10 @@ export class UpdatePlantCommand {
           ),
         );
 
-      const bnPayload: TNewPlantCareTranslation = {
+      const bnPayload = {
         careId: care.id,
-        locale: 'bn',
-        lightInstructions: bn.lightInstructions || null,
-        wateringInstructions: bn.wateringInstructions || null,
-        humidityInstructions: bn.humidityInstructions || null,
-        fertilizerSchedule: bn.fertilizerSchedule || null,
-        repottingFrequency: bn.repottingFrequency || null,
-        pruningNotes: bn.pruningNotes || null,
-        commonProblems: bn.commonProblems || null,
-        seasonalCare: bn.seasonalCare || null,
+        locale: 'bn' as const,
+        ...mapCareInstructions(bn),
       };
       await tx.insert(plantCareTranslationsTable).values(bnPayload);
     }

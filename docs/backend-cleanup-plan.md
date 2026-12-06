@@ -94,3 +94,7 @@ Use bearer or bfAccessToken cookie alternatives for OIDC-protected operations. D
 ## Phase 4.1 — Shared plant input validation
 
 Extract category/tag validation, media ID collection, duplicate detection and media existence/ownership checks from create/update commands into one catalog-local helper. Retain current repository dependencies, lock flags (category false; tags true), transaction objects, check ordering and concurrent category/tag calls. Creation includes field-level validation details for missing tags/media and duplicate media; update retains its previous omission of those details. Keep persistence, media usage counters, slug/SKU handling and publish logic in their respective commands. No database, guard or API contract changes. Correct the preceding checkout documentation syntax and import formatting in separate commit 3c4e885. Combined CI required.
+
+### Phase 4.2 — Shared catalog write payloads
+
+Extract identical pure mappings for product translations, English plant details, Bengali detail translations, care instructions, variant attributes/titles, thumbnail and ordered variant media. Keep actual SQL inserts, deletes, updates, ordering, inventory initialization and transaction boundaries in the existing commands. Preserve null vs undefined and trimmed title semantics, translation locale ordering and media display order. Add regression coverage separately; full combined CI required.
