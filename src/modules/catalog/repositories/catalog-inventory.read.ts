@@ -14,10 +14,7 @@ export async function findOwnedInventoryProduct(
     })
     .from(productsTable)
     .where(
-      and(
-        eq(productsTable.shopId, shopId),
-        eq(productsTable.id, productId),
-      ),
+      and(eq(productsTable.shopId, shopId), eq(productsTable.id, productId)),
     )
     .limit(1)
     .execute();

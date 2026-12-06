@@ -1,6 +1,5 @@
 import { formatMoney, lineTotalMinor } from './money.util';
 import { MAX_CART_ITEM_QUANTITY } from './quantity.util';
-import type { TInventory } from '@/_db/drizzle/schema';
 import {
   StockStatusEnum,
   type TStockStatus,
@@ -8,10 +7,18 @@ import {
 
 export type StockStatus = TStockStatus;
 
+/** Only the stock fields required for availability and projection calculations. */
+export type InventoryStockSnapshot = {
+  quantity: number;
+  reservedQuantity: number;
+  lowStockThreshold: number;
+  trackInventory: boolean;
+};
+
 /** Matches cart max when inventory tracking is disabled. */
 export const UNTRACKED_AVAILABLE_QUANTITY = MAX_CART_ITEM_QUANTITY;
 
-export function computeStockStatus(inventory: TInventory | null | undefined): {
+export function computeStockStatus(inventory: InventoryStockSnapshot | null | undefined): {
   stockStatus: StockStatus;
   availableQuantity: number | null;
   maxQuantity: number;
@@ -38,7 +45,7 @@ export function computeStockStatus(inventory: TInventory | null | undefined): {
 }
 
 /** Maps inventory truth to variant read projection columns. */
-export function toVariantStockProjection(inventory: TInventory): {
+export function toVariantStockProjection(inventory: InventoryStockSnapshot): {
   availableQuantity: number;
   stockStatus: StockStatus;
 } {

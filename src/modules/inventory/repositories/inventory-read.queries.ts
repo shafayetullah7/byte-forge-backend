@@ -37,9 +37,7 @@ export async function readProductInventoryRecords(
       and(
         eq(productVariantsTable.productId, productId),
         eq(inventoryTable.shopId, shopId),
-        variantId
-          ? eq(productVariantsTable.id, filters.variantId)
-          : undefined,
+        variantId ? eq(productVariantsTable.id, variantId) : undefined,
       ),
     )
     .execute();
@@ -54,9 +52,7 @@ export async function readInventoryMovementPage(
   limit: number,
 ) {
   // Build where conditions
-  const conditions = [
-    inArray(inventoryMovementsTable.inventoryId, inventoryIds),
-  ];
+  const conditions = [inArray(inventoryMovementsTable.inventoryId, inventoryIds)];
 
   if (filters.movementType) {
     conditions.push(
