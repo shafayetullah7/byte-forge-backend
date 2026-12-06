@@ -151,3 +151,30 @@ describe('CookieService OIDC set/clear parity', () => {
     expect(identitySlice(clearOpts)).toEqual(identitySlice(setOpts));
   });
 });
+
+describe('admin cookies', () => {
+  it.each(['development', 'production'])(
+    'maintains set/clear parity in %s',
+    (nodeEnv) => {
+      const service = createService({ nodeEnv, cookieDomain: 'example.com' });
+      const { res, cookieCalls, clearCalls } = createMockRes();
+      service.setAdminAccessToken(res, 'access');
+      service.setAdminRefreshToken(res, 'refresh');
+      service.setXsrfToken(res, 'csrf');
+      service.clearAdminTokens(res);
+      for (const name of [
+        'adminAccessToken',
+        'adminRefreshToken',
+        'xsrf-token',
+      ]) {
+        const set = findCookie(cookieCalls, name)!;
+        expect(set.secure).toBe(nodeEnv === 'production');
+        expect(set.sameSite).toBe(nodeEnv === 'production' ? 'none' : 'lax');
+        expect(set.httpOnly).toBe(name !== 'xsrf-token');
+        expect(identitySlice(findClear(clearCalls, name)!)).toEqual(
+          identitySlice(set),
+        );
+      }
+    },
+  );
+});

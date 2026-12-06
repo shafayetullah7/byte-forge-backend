@@ -25,6 +25,13 @@ describe('parseAllowedOrigins', () => {
     ).toEqual(['http://localhost:3000']);
   });
 
+  it.each(['file:///tmp', 'data:text/plain,test', 'https://a:b@example.com'])(
+    'rejects non-web or credential-bearing origins: %s',
+    (origin) => {
+      expect(() => parseAllowedOrigins(origin)).toThrow();
+    },
+  );
+
   it('throws on invalid entries', () => {
     expect(() => parseAllowedOrigins('not-a-url')).toThrow(
       /Invalid ALLOWED_ORIGINS entry/,

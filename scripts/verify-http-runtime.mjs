@@ -23,6 +23,31 @@ assert.equal(health?.status, 200, 'full application must start and serve health'
 assert.deepEqual(await health.json(), { status: 'ok' });
 assert.equal(health.headers.get('access-control-allow-origin'), origin);
 assert.equal(health.headers.get('access-control-allow-credentials'), 'true');
+assert.equal(health.headers.get('x-content-type-options'), 'nosniff');
+assert.equal(health.headers.get('x-frame-options'), 'DENY');
+assert.equal(health.headers.get('referrer-policy'), 'no-referrer');
+assert.equal(health.headers.get('x-powered-by'), null);
+const disallowed = await request('/health', { headers: { origin: 'https://other.example.com' } });
+assert.equal(disallowed.headers.get('access-control-allow-origin'), null);
+const invalidOriginLogin = await request('/api/v1/admin/auth/login', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json', origin: 'https://other.example.com' },
+  body: '{}',
+});
+assert.equal(invalidOriginLogin.status, 403);
+assert.equal(invalidOriginLogin.headers.get('cache-control'), 'no-store');
+const unprotectedRefresh = await request('/api/v1/admin/auth/refresh', {
+  method: 'POST',
+  headers: { origin },
+});
+assert.equal(unprotectedRefresh.status, 403);
+const cookieMutation = await request('/api/v1/user/buyer/addresses', {
+  method: 'POST',
+  headers: { origin, cookie: 'bfAccessToken=not-a-real-token', 'content-type': 'application/json' },
+  body: '{}',
+});
+assert.equal(cookieMutation.status, 403);
+assert.equal(cookieMutation.headers.get('cache-control'), 'no-store');
 
 const missing = await request('/api/v1/health');
 assert.equal(missing.status, 404);
