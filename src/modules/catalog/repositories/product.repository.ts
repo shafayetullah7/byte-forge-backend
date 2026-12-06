@@ -11,6 +11,7 @@ import {
   or,
 } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
+import type { DrizzleTx } from '@/libs/db/types';
 import {
   mediaTable,
   productTranslationsTable,
@@ -239,10 +240,11 @@ export class ProductRepository {
   async findSummariesByIds(
     ids: string[],
     lang: string = 'en',
+    tx?: DrizzleTx,
   ): Promise<CatalogProductSummary[]> {
     if (ids.length === 0) return [];
 
-    const rows = await this.db.client
+    const rows = await (tx ?? this.db.client)
       .select({
         id: productsTable.id,
         slug: productsTable.slug,

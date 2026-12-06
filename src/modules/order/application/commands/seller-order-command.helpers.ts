@@ -25,11 +25,13 @@ export async function mapSellerOrderResponse(
   lang: string,
   catalogQueryService: CatalogQueryService,
   checkSellerSubscription?: CheckSellerSubscriptionQuery,
+  tx?: DrizzleTx,
 ) {
   const productSummaries = await loadProductSummaries(
     catalogQueryService,
     order.items.map((item) => item.productId),
     lang,
+    tx,
   );
 
   const context = buildMapSellerOrderContext(shop, lang);
@@ -38,6 +40,7 @@ export async function mapSellerOrderResponse(
       await isSellerSubscriptionFulfillmentAllowed(
         checkSellerSubscription,
         shop.id,
+        tx,
       );
   }
 
@@ -47,8 +50,11 @@ export async function mapSellerOrderResponse(
 export async function isSellerSubscriptionFulfillmentAllowed(
   checkSellerSubscription: CheckSellerSubscriptionQuery,
   shopId: string,
+  tx?: DrizzleTx,
 ): Promise<boolean> {
-  const entitlement = await checkSellerSubscription.execute(shopId);
+  const entitlement = tx
+    ? await checkSellerSubscription.execute(shopId, new Date(), tx)
+    : await checkSellerSubscription.execute(shopId);
   return entitlement.active;
 }
 

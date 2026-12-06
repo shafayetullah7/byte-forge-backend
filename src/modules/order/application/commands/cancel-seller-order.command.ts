@@ -60,6 +60,8 @@ export class CancelSellerOrderCommand {
             shop,
             lang,
             this.catalogQueryService,
+            undefined,
+            tx,
           ),
           emitPayload: null,
         };
@@ -99,6 +101,8 @@ export class CancelSellerOrderCommand {
           shop,
           lang,
           this.catalogQueryService,
+          undefined,
+          tx,
         ),
         emitPayload: {
           orderId,

@@ -155,6 +155,7 @@ export class ShipSellerOrderCommand {
           lang,
           this.catalogQueryService,
           this.checkSellerSubscription,
+          tx,
         ),
         emitPayload: {
           orderId,

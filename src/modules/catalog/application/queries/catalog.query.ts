@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { DrizzleTx } from '@/libs/db/types';
 import { ProductRepository } from '../../repositories/product.repository';
 
 export type CatalogProductSummary = {
@@ -19,7 +20,10 @@ export class CatalogQueryService {
   getProductSummaries(
     ids: string[],
     lang: string = 'en',
+    tx?: DrizzleTx,
   ): Promise<CatalogProductSummary[]> {
-    return this.productRepository.findSummariesByIds(ids, lang);
+    return tx
+      ? this.productRepository.findSummariesByIds(ids, lang, tx)
+      : this.productRepository.findSummariesByIds(ids, lang);
   }
 }

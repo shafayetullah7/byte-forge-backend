@@ -135,6 +135,7 @@ export class UpdateSellerOrderStatusCommand {
           lang,
           this.catalogQueryService,
           this.checkSellerSubscription,
+          tx,
         ),
         emitPayload: {
           orderId,

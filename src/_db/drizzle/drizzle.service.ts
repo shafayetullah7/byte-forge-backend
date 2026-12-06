@@ -14,15 +14,8 @@ export class DrizzleService {
   }
 
   async transaction<T>(callback: (tx: DrizzleTx) => Promise<T>): Promise<T> {
-    return await this.db.transaction(async (tx) => {
-      try {
-        const result = await callback(tx);
-        return result;
-      } catch (error) {
-        console.error('Transaction failed:', error);
-        throw error; // rollback is automatic on throw
-      }
-    });
+    // Drizzle rolls back on rejection; the exception filter owns diagnostics.
+    return this.db.transaction(callback);
   }
 
   getExecutor(tx?: DrizzleTx) {

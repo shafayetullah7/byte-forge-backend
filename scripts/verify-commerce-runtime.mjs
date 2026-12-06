@@ -475,7 +475,13 @@ export async function verifyCommerceRuntime(db, schema, require) {
     });
     const quote = await preview.executeByCartId(cartId, addressId, [selectedId]);
     assert.equal(quote.total, '3.23');
-    const placed = await checkout.execute(params);
+    const simultaneous = await Promise.all(Array.from({ length: 4 }, () => checkout.execute(params)));
+    const placed = simultaneous[0];
+    for (const result of simultaneous) {
+      assert.equal(result.orderGroupId, placed.orderGroupId);
+      assert.deepEqual(result.orderNumbers, placed.orderNumbers);
+      assert.equal(result.totalAmount, placed.totalAmount);
+    }
     assert.equal(placed.orderGroupId, group);
     assert.equal(placed.totalAmount, quote.total);
     assert.equal(placed.orders.length, 1);
@@ -494,13 +500,32 @@ export async function verifyCommerceRuntime(db, schema, require) {
     assert.equal((await inventory.findByVariantId(secondVariantId)).reservedQuantity, 1);
     assert.equal(emitted.length, 1);
     await assert.rejects(cancel.execute(foreignUserId, placedId), error => error.getStatus() === 404);
-    await cancel.execute(userId, placedId, 'Fixture cancellation');
+    await Promise.all(Array.from({ length: 4 }, () => cancel.execute(userId, placedId, 'Fixture cancellation')));
     assert.equal((await orders.getOrderById(placedId)).status, 'CANCELLED');
     assert.equal((await paymentRepository.findByOrderId(placedId)).status, 'FAILED');
     assert.equal((await inventory.findByVariantId(secondVariantId)).reservedQuantity, 0);
     assert.equal((await inventory.findByVariantId(secondVariantId)).quantity, 2);
     await cancel.execute(userId, placedId, 'Repeated cancellation');
     assert.equal(emitted.length, 2);
+    const { CatalogQueryService } = require('../dist/modules/catalog/application/queries/catalog.query');
+    const { ProductRepository } = require('../dist/modules/catalog/repositories/product.repository');
+    const { mapSellerOrderResponse } = require('../dist/modules/order/application/commands/seller-order-command.helpers');
+    // Refuse access to the pool outside the active transaction. This models
+    // a saturated pool without introducing a timing-dependent deadlock test.
+    await db.transaction(async tx => {
+      const scoped = {
+        get client() { throw new Error('Unexpected independent pool acquisition'); },
+        getExecutor: supplied => { assert.equal(supplied, tx); return tx; },
+      };
+      const catalog = new CatalogQueryService(new ProductRepository(scoped));
+      const subscription = new CheckSellerSubscriptionQuery(new ShopSubscriptionRepository(scoped), scoped);
+      const detail = await orders.getSellerOrderDetail(placedId, shopId, tx);
+      const mapped = await mapSellerOrderResponse(detail, { id: shopId, status: 'ACTIVE', ownerId: userId, translations: [] }, 'en', catalog, subscription, tx);
+      assert.equal(mapped.id, placedId);
+      assert.equal(mapped.items.length, 1);
+      assert.equal(mapped.status, 'CANCELLED');
+    });
+    console.log('Concurrency regression: parallel checkout and cancellation converge; seller response reads reuse mutation transaction.');
     await db.update(schema.shopSubscriptionsTable).set({ currentPeriodEnd: new Date(Date.now() - 1000) })
       .where(eq(schema.shopSubscriptionsTable.shopId, shopId));
     assert.equal((await entitlement.execute(shopId)).active, false);
