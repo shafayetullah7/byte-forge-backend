@@ -4,7 +4,7 @@ import { Injectable, HttpStatus } from '@nestjs/common';
 import { eq, sql } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { DrizzleTx } from '@/libs/db/types';
-import { MediaRepository } from '@/modules/media/repositories/media.repository';
+import { MediaReferenceService } from '@/modules/media/application/media-reference.service';
 import { CategoryRepository } from '@/modules/catalog/repositories';
 import { TagRepository } from '@/modules/catalog/repositories';
 import { InventoryCommandService } from '@/modules/inventory/application/commands/inventory.command';
@@ -53,7 +53,7 @@ const UUID_REGEX =
 export class UpdatePlantCommand {
   constructor(
     private readonly db: DrizzleService,
-    private readonly mediaRepository: MediaRepository,
+    private readonly mediaReferences: MediaReferenceService,
     private readonly categoryRepository: CategoryRepository,
     private readonly tagRepository: TagRepository,
     private readonly inventoryCommands: InventoryCommandService,
@@ -103,7 +103,7 @@ export class UpdatePlantCommand {
       );
       const allMediaIds = collectPlantMediaIds(dto);
       await validatePlantMediaOwnership(
-        this.mediaRepository,
+        this.mediaReferences,
         this.i18n,
         allMediaIds,
         userId,
@@ -320,10 +320,10 @@ export class UpdatePlantCommand {
     const toIncrement = [...nextSet].filter((id) => !prevSet.has(id));
 
     if (toDecrement.length > 0) {
-      await this.mediaRepository.decrementMediaUsage(toDecrement, tx);
+      await this.mediaReferences.decrementMediaUsage(toDecrement, tx);
     }
     if (toIncrement.length > 0) {
-      await this.mediaRepository.incrementMediaUsage(toIncrement, tx);
+      await this.mediaReferences.incrementMediaUsage(toIncrement, tx);
     }
   }
 

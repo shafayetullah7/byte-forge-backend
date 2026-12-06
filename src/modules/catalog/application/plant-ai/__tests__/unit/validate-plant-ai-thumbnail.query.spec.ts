@@ -2,11 +2,11 @@ import { HttpStatus } from '@nestjs/common';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import { AppConfigService } from '@/libs/modules/app-config/app-config.service';
 import { ValidatePlantAiThumbnailQuery } from '../../validate-plant-ai-thumbnail.query';
-import { MediaRepository } from '@/modules/media/repositories/media.repository';
+import { MediaReferenceService } from '@/modules/media/application/media-reference.service';
 
 describe('ValidatePlantAiThumbnailQuery', () => {
-  const mediaRepository = {
-    findMediaDetailsById: jest.fn(),
+  const mediaReferences = {
+    findUserMediaReference: jest.fn(),
   };
 
   const appConfig = {
@@ -22,20 +22,18 @@ describe('ValidatePlantAiThumbnailQuery', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     query = new ValidatePlantAiThumbnailQuery(
-      mediaRepository as unknown as MediaRepository,
+      mediaReferences as unknown as MediaReferenceService,
       appConfig as unknown as AppConfigService,
       i18n as never,
     );
   });
 
   it('returns image URL for valid owned image', async () => {
-    mediaRepository.findMediaDetailsById.mockResolvedValue({
-      media: {
-        url: 'https://cdn.example/plant.jpg',
-        mimeType: 'image/jpeg',
-        size: 1024,
-      },
-      userUploadMedia: { userId: 'user-1' },
+    mediaReferences.findUserMediaReference.mockResolvedValue({
+      url: 'https://cdn.example/plant.jpg',
+      mimeType: 'image/jpeg',
+      size: 1024,
+      userId: 'user-1',
     });
 
     const result = await query.execute('media-1', 'user-1', 'en');
@@ -43,13 +41,11 @@ describe('ValidatePlantAiThumbnailQuery', () => {
   });
 
   it('rejects unsupported image format', async () => {
-    mediaRepository.findMediaDetailsById.mockResolvedValue({
-      media: {
-        url: 'https://cdn.example/plant.tiff',
-        mimeType: 'image/tiff',
-        size: 1024,
-      },
-      userUploadMedia: { userId: 'user-1' },
+    mediaReferences.findUserMediaReference.mockResolvedValue({
+      url: 'https://cdn.example/plant.tiff',
+      mimeType: 'image/tiff',
+      size: 1024,
+      userId: 'user-1',
     });
 
     await expect(
@@ -60,13 +56,11 @@ describe('ValidatePlantAiThumbnailQuery', () => {
   });
 
   it('rejects oversized image before Gemini call', async () => {
-    mediaRepository.findMediaDetailsById.mockResolvedValue({
-      media: {
-        url: 'https://cdn.example/plant.jpg',
-        mimeType: 'image/jpeg',
-        size: 6 * 1024 * 1024,
-      },
-      userUploadMedia: { userId: 'user-1' },
+    mediaReferences.findUserMediaReference.mockResolvedValue({
+      url: 'https://cdn.example/plant.jpg',
+      mimeType: 'image/jpeg',
+      size: 6 * 1024 * 1024,
+      userId: 'user-1',
     });
 
     await expect(

@@ -3,7 +3,7 @@ import { assertPlantPublishEntitlement } from '../utils/assert-plant-publish-ent
 import { Injectable, HttpStatus } from '@nestjs/common';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { DrizzleTx } from '@/libs/db/types';
-import { MediaRepository } from '@/modules/media/repositories/media.repository';
+import { MediaReferenceService } from '@/modules/media/application/media-reference.service';
 import { CategoryRepository } from '@/modules/catalog/repositories';
 import { TagRepository } from '@/modules/catalog/repositories';
 import { I18nService } from 'nestjs-i18n';
@@ -44,7 +44,7 @@ import {
 export class CreatePlantCommand {
   constructor(
     private readonly db: DrizzleService,
-    private readonly mediaRepository: MediaRepository,
+    private readonly mediaReferences: MediaReferenceService,
     private readonly categoryRepository: CategoryRepository,
     private readonly tagRepository: TagRepository,
     private readonly inventoryCommands: InventoryCommandService,
@@ -105,7 +105,7 @@ export class CreatePlantCommand {
       // === 3. Collect and validate ALL media IDs ===
       const allMediaIds = collectPlantMediaIds(dto);
       await validatePlantMediaOwnership(
-        this.mediaRepository,
+        this.mediaReferences,
         this.i18n,
         allMediaIds,
         userId,
@@ -218,7 +218,7 @@ export class CreatePlantCommand {
       }
 
       // === 15. Increment media usage counts (BATCH - single update) ===
-      await this.mediaRepository.incrementMediaUsage(allMediaIds, tx);
+      await this.mediaReferences.incrementMediaUsage(allMediaIds, tx);
 
       // === 16. Increment category usage count ===
       await this.categoryRepository.incrementUsageCount(

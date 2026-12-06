@@ -2,7 +2,7 @@ import { HttpStatus } from '@nestjs/common';
 import type { DrizzleTx } from '@/libs/db/types';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import { ErrorCode } from '@/libs/modules/response/dto/error.schema';
-import type { MediaRepository } from '@/modules/media/repositories/media.repository';
+import type { MediaReferenceService } from '@/modules/media/application/media-reference.service';
 import type {
   CategoryRepository,
   TagRepository,
@@ -116,7 +116,7 @@ export async function validatePlantTags(
 }
 
 export async function validatePlantMediaOwnership(
-  mediaRepository: MediaRepository,
+  mediaReferences: MediaReferenceService,
   i18n: I18nService,
   mediaIds: string[],
   userId: string,
@@ -126,7 +126,7 @@ export async function validatePlantMediaOwnership(
 ): Promise<void> {
   if (mediaIds.length === 0) return;
 
-  const existenceCheck = await mediaRepository.checkMediaExistence(
+  const existenceCheck = await mediaReferences.checkMediaExistence(
     mediaIds,
     tx,
   );
@@ -146,7 +146,7 @@ export async function validatePlantMediaOwnership(
     });
   }
 
-  const isOwner = await mediaRepository.verifyMediaOwnership(
+  const isOwner = await mediaReferences.verifyMediaOwnership(
     mediaIds,
     userId,
     tx,
