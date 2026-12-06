@@ -32,12 +32,9 @@ export type PublicPlantListItem = {
   updatedAt: Date;
 };
 
-type PublicPlantRow = Awaited<
-  ReturnType<typeof readPublicPlantPage>
->['rows'][number];
-type PublicPlantDetail = Awaited<
-  ReturnType<typeof readPublicPlantDetails>
->[number];
+type PublicPlantRow =
+  Awaited<ReturnType<typeof readPublicPlantPage>>['rows'][number];
+type PublicPlantDetail = Awaited<ReturnType<typeof readPublicPlantDetails>>[number];
 
 export function mapPublicPlantList(
   rows: PublicPlantRow[],
@@ -64,10 +61,7 @@ export function mapPublicPlantList(
         };
       }) ?? [];
 
-    const stock = mapVariantStockToApi(
-      row.availableQuantity,
-      row.stockStatus,
-    );
+    const stock = mapVariantStockToApi(row.availableQuantity, row.stockStatus);
 
     return {
       id: row.productId,

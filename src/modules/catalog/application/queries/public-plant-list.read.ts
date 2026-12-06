@@ -385,26 +385,26 @@ export async function readPublicPlantDetails(
   productIds: string[],
 ) {
   return await db.client.query.plantDetailsTable.findMany({
-      where: inArray(plantDetailsTable.productId, productIds),
-      with: {
-        category: {
-          columns: { id: true, slug: true },
-          with: {
-            translations: { columns: { locale: true, name: true } },
-          },
+    where: inArray(plantDetailsTable.productId, productIds),
+    with: {
+      category: {
+        columns: { id: true, slug: true },
+        with: {
+          translations: { columns: { locale: true, name: true } },
         },
-        tags: {
-          with: {
-            tag: {
-              columns: { id: true, slug: true },
-              with: {
-                translations: {
-                  columns: { locale: true, name: true },
-                },
+      },
+      tags: {
+        with: {
+          tag: {
+            columns: { id: true, slug: true },
+            with: {
+              translations: {
+                columns: { locale: true, name: true },
               },
             },
           },
         },
       },
-    });
+    },
+  });
 }
