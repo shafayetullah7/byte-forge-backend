@@ -23,13 +23,13 @@ describe('SellerShopProfileService', () => {
     const result = { id: 'shop' };
     const { service, status, details, verification, update, i18n } =
       setup(result);
-    const dto = {} as never;
+    const dto = {};
     await expect(service.getStatus('user')).resolves.toBe(result);
     await expect(service.getDetails('user', 'bn')).resolves.toBe(result);
     await expect(service.getVerification('user')).resolves.toBe(result);
-    await expect(
-      service.updateVerification('shop', dto, 'bn'),
-    ).resolves.toBe(result);
+    await expect(service.updateVerification('shop', dto, 'bn')).resolves.toBe(
+      result,
+    );
     expect(status.execute).toHaveBeenCalledWith('user');
     expect(details.execute).toHaveBeenCalledWith('user', 'bn');
     expect(verification.execute).toHaveBeenCalledWith('user');
@@ -52,7 +52,7 @@ describe('SellerShopProfileService', () => {
       expected,
     );
     await expect(
-      service.updateVerification('shop', {} as never, 'bn'),
+      service.updateVerification('shop', {}, 'bn'),
     ).rejects.toMatchObject(expected);
     expect(i18n.t.mock.calls).toEqual([
       ['message.error.shopNotFound', { lang: 'en' }],
@@ -67,7 +67,7 @@ describe('SellerShopProfileService', () => {
     const error = new Error('Verification update failed');
     update.execute.mockRejectedValueOnce(error);
     await expect(
-      service.updateVerification('shop', {} as never, 'bn'),
+      service.updateVerification('shop', {}, 'bn'),
     ).rejects.toBe(error);
     expect(i18n.t).not.toHaveBeenCalled();
   });
