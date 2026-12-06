@@ -15,9 +15,13 @@ export class PlantAiRateLimiterService {
 
   async assertWithinLimit(shopId: string, lang: string): Promise<void> {
     const limit = this.appConfig.plantAiRateLimitPerDay;
-    const requestCount = await this.usageRepository.reserveDailySlot(shopId);
+    const requestCount = await this.usageRepository.reserveDailySlot(
+      shopId,
+      undefined,
+      limit,
+    );
 
-    if (requestCount > limit) {
+    if (requestCount === null || requestCount > limit) {
       throw new CustomException({
         message: this.i18n.t('message.error.plantAiRateLimited', { lang }),
         statusCode: HttpStatus.TOO_MANY_REQUESTS,

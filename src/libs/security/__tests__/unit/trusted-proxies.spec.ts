@@ -7,9 +7,10 @@ describe('trusted proxy configuration', () => {
   });
 
   it('accepts explicit addresses and CIDRs', () => {
-    expect(
-      parseTrustedProxies('192.0.2.1, 2001:db8::/64, 192.0.2.1'),
-    ).toEqual(['192.0.2.1', '2001:db8::/64']);
+    expect(parseTrustedProxies('192.0.2.1, 2001:db8::/64, 192.0.2.1')).toEqual([
+      '192.0.2.1',
+      '2001:db8::/64',
+    ]);
   });
 
   it.each(['true', '1', '*', '0.0.0.0/0', '::/0', '192.0.2.1/33'])(

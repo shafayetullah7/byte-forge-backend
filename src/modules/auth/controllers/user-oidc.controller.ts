@@ -1,3 +1,4 @@
+import { RateLimit } from '@/libs/security/request-rate-limit.guard';
 import {
   Controller,
   Get,
@@ -57,6 +58,12 @@ export class UserOidcController {
   @ApiOperation({ summary: 'Refresh OIDC access token using refresh cookie' })
   @ApiResponse({ status: 200, description: 'OIDC tokens refreshed' })
   @UseGuards(UserCsrfGuard)
+  @RateLimit({
+    name: 'oidc-refresh',
+    perIp: 60,
+    global: 300,
+    windowMs: 60_000,
+  })
   @Post('refresh')
   async refresh(
     @Req() req: Request,

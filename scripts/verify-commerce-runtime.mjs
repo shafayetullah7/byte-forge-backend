@@ -394,6 +394,16 @@ export async function verifyCommerceRuntime(db, schema, require) {
     assert.ok(allMovements.meta.total > selectedMovements.meta.total);
     assert.deepEqual(await movements.execute(randomUUID(), productId, {}, 1, 20), { movements: [], meta: { total: 0, page: 1, limit: 20, pages: 0 } });
     assert.deepEqual(await movements.execute(shopId, productId, { variantId: randomUUID() }, 1, 20), { movements: [], meta: { total: 0, page: 1, limit: 20, pages: 0 } });
+    const { PlantAiUsageRepository } = require('../dist/modules/catalog/repositories/plant-ai-usage.repository');
+    const aiUsage = new PlantAiUsageRepository(executor);
+    const usageDate = '2026-01-01';
+    const slots = await Promise.all(Array.from({ length: 8 }, () => aiUsage.reserveDailySlot(shopId, usageDate, 3)));
+    assert.deepEqual(slots.filter(value => value !== null).sort(), [1, 2, 3]);
+    assert.equal(await aiUsage.reserveDailySlot(shopId, usageDate, 3), null);
+    const [usage] = await db.select().from(schema.plantAiUsageTable).where(eq(schema.plantAiUsageTable.shopId, shopId));
+    assert.equal(usage.requestCount, 3);
+    await db.delete(schema.plantAiUsageTable).where(eq(schema.plantAiUsageTable.shopId, shopId));
+    console.log('AI quota regression: concurrent reservations stop at the configured cap.');
     console.log('Inventory access regression: shop and variant scoping, filtered totals verified.');
     console.log('Commerce database regression: checkout rollback, competing reservations, stock projection, cancellation, COD settlement, order numbering and guest-cart counts verified.');
   } finally {

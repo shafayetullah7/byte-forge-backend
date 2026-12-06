@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { eq, sql, sum } from 'drizzle-orm';
+import { eq, lt, sql, sum } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { plantAiUsageTable } from '@/_db/drizzle/schema/products/plant-ai-usage.schema';
 
@@ -23,12 +23,13 @@ export class PlantAiUsageRepository {
 
   /**
    * Atomically reserves one daily generation slot for the shop.
-   * @returns The new request count after increment.
+   * @returns The new request count, or null when the quota is exhausted.
    */
   async reserveDailySlot(
     shopId: string,
     usageDate = utcPlantAiUsageDate(),
-  ): Promise<number> {
+    limit = 2_147_483_647,
+  ): Promise<number | null> {
     const [row] = await this.db.client
       .insert(plantAiUsageTable)
       .values({
@@ -38,6 +39,7 @@ export class PlantAiUsageRepository {
       })
       .onConflictDoUpdate({
         target: [plantAiUsageTable.shopId, plantAiUsageTable.usageDate],
+        setWhere: lt(plantAiUsageTable.requestCount, limit),
         set: {
           requestCount: sql`${plantAiUsageTable.requestCount} + 1`,
           updatedAt: new Date(),
@@ -45,7 +47,7 @@ export class PlantAiUsageRepository {
       })
       .returning({ requestCount: plantAiUsageTable.requestCount });
 
-    return row?.requestCount ?? 1;
+    return row?.requestCount ?? null;
   }
 
   async recordOutcome(

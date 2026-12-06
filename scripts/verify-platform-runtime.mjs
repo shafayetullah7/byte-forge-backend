@@ -160,6 +160,21 @@ export async function verifyPlatformRuntime(db, schema, require) {
     });
     const remaining = await addresses.findMany({ userId: owners[1], type: 'shipping' });
     assert.deepEqual(remaining.filter(row => row.isDefault).map(row => row.id), [fresh.id]);
+    const { AdminRegistrationRateLimitRepository } = require('../dist/modules/auth/repositories/admin-registration-rate-limit.repository');
+    const { AdminRegistrationRateLimiterService } = require('../dist/modules/auth/application/admin-registration-rate-limiter.service');
+    const otpLimiter = new AdminRegistrationRateLimiterService(new AdminRegistrationRateLimitRepository(executor), { t: key => key });
+    await db.delete(schema.adminRegistrationRateLimitTable).where(eq(schema.adminRegistrationRateLimitTable.id, 'global'));
+    try {
+      const attempts = await Promise.allSettled(Array.from({ length: 4 }, () => db.transaction(async tx => {
+        await otpLimiter.assertCanSendOtp(tx, 'en');
+        await otpLimiter.recordOtpSent(tx);
+      })));
+      assert.equal(attempts.filter(result => result.status === 'fulfilled').length, 1);
+      assert.ok(attempts.filter(result => result.status === 'rejected').every(result => result.reason.statusCode === 429));
+    } finally {
+      await db.delete(schema.adminRegistrationRateLimitTable).where(eq(schema.adminRegistrationRateLimitTable.id, 'global'));
+    }
+    console.log('OTP cooldown regression: first-use requests serialize on singleton row.');
     console.log('Address mutation regression: owner lock compatibility, concurrent defaults and deletes, owner isolation and default replacement verified.');
     console.log('Domain quality regression: SQL order statistics, grouped spending, address pagination and ownership verified.');
     console.log('Platform database regression: atomic language creation, empty updates, analytics window, status policy, renamed product aggregation, decimal revenue and shop isolation verified.');

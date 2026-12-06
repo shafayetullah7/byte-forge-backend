@@ -1,3 +1,4 @@
+import { RateLimit } from '@/libs/security/request-rate-limit.guard';
 import { ListPlantsQueryDtoSchema } from '@/modules/catalog/controllers/dto/list-plants-query.dto';
 import { PlantAiDraftRequestDtoSchema } from '@/modules/catalog/controllers/dto/plant-ai-draft-request.dto';
 import { GetPlantByIdParamsDtoSchema } from '@/modules/catalog/controllers/dto/get-plant-by-id-params.dto';
@@ -196,6 +197,12 @@ export class SellerPlantsController {
   @ApiErrorResponse(502, 'AI generation failed', 'SERVICE_UNAVAILABLE')
   @ApiErrorResponse(503, 'Plant AI disabled', 'SERVICE_UNAVAILABLE')
   @ApiErrorResponse(429, 'Rate limit exceeded', 'TOO_MANY_REQUESTS')
+  @RateLimit({
+    name: 'plant-ai',
+    perIp: 10,
+    global: 30,
+    windowMs: 60_000,
+  })
   @Post('ai-draft')
   @UseGuards(VerifiedUserAuthGuard)
   async generatePlantAiDraft(

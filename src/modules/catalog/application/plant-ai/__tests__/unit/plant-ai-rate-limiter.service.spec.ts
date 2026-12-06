@@ -39,10 +39,15 @@ describe('PlantAiRateLimiterService', () => {
     await expect(
       limiter.assertWithinLimit('shop-1', 'en'),
     ).resolves.toBeUndefined();
+    expect(usageRepository.reserveDailySlot).toHaveBeenCalledWith(
+      'shop-1',
+      undefined,
+      2,
+    );
   });
 
   it('throws when the daily limit is exceeded', async () => {
-    usageRepository.reserveDailySlot.mockResolvedValue(3);
+    usageRepository.reserveDailySlot.mockResolvedValue(null);
 
     await expect(limiter.assertWithinLimit('shop-1', 'en')).rejects.toThrow(
       CustomException,
