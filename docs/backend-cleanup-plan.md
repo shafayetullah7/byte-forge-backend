@@ -126,3 +126,5 @@ Phase 5.1 follow-up: add repository-facing read regression tests for transaction
 ### Phase 5.2 — Review repository read-model separation
 
 Extract review list/detail queries and rating aggregates into ReviewReadQueries, with the original query bodies preserved verbatim. The existing ReviewRepository remains the sole injected provider and retains its public signatures, verified-purchase creation, buyer eligibility, ownership lookups, moderation, report locking and writes. Public product review filtering remains in the repository wrapper and preserves approved/non-removed overrides. No schema, lock, visibility, rating distribution or pagination changes. Fix Phase 5.1 lint findings from run 47620534804 (12/13 jobs passed, two lint errors). Combined CI required.
+
+Review read regression tests cover pagination metadata, relation loading, enforced public visibility and missing admin details. Existing rating summary tests continue to exercise the repository interface. No additional provider registration or database migration is required.
