@@ -35,6 +35,9 @@ describe('AdminMediaService upload compensation', () => {
         allowedMimeTypes: [AllowedMimeType.MP4],
       }),
     ).rejects.toThrow('Failed to save file record in database');
-    expect(cloudinary.deleteFile).toHaveBeenCalledWith('fixture-video', 'video');
+    expect(cloudinary.deleteFile).toHaveBeenCalledWith(
+      'fixture-video',
+      'video',
+    );
   });
 });

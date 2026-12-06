@@ -67,6 +67,16 @@ export class UpdatePlantCommand {
     lang: string,
   ): Promise<void> {
     await this.db.transaction(async (tx) => {
+      await tx
+        .select({ id: productsTable.id })
+        .from(productsTable)
+        .where(
+          and(
+            eq(productsTable.id, plantId),
+            eq(productsTable.shopId, shopId),
+          ),
+        )
+        .for('update');
       const product = await tx.query.productsTable.findFirst({
         where: and(
           eq(productsTable.id, plantId),
@@ -178,7 +188,8 @@ export class UpdatePlantCommand {
       if (resolvedThumbnailId) {
         await this.syncThumbnailMedia(plantId, resolvedThumbnailId, tx);
       }
-      await this.syncMediaUsage(previousMediaIds, allMediaIds, tx);
+      const nextMediaIds = await this.getProductMediaIds(plantId, tx);
+      await this.syncMediaUsage(previousMediaIds, nextMediaIds, tx);
 
       if (
         nextStatus === ProductStatusEnum.ACTIVE &&
@@ -496,8 +507,8 @@ export class UpdatePlantCommand {
   ) {
     const prevSet = new Set(previousIds);
     const nextSet = new Set(nextIds);
-    const toDecrement = previousIds.filter((id) => !nextSet.has(id));
-    const toIncrement = nextIds.filter((id) => !prevSet.has(id));
+    const toDecrement = [...prevSet].filter((id) => !nextSet.has(id));
+    const toIncrement = [...nextSet].filter((id) => !prevSet.has(id));
 
     if (toDecrement.length > 0) {
       await this.mediaRepository.decrementMediaUsage(toDecrement, tx);

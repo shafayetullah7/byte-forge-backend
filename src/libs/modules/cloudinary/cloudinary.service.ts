@@ -57,11 +57,17 @@ export class CloudinaryService {
     resourceType: CloudinaryResourceType = 'image',
   ): Promise<void> {
     try {
-      const response = await this.cloudinaryProvider.client.uploader.destroy(
-        publicId,
-        { resource_type: resourceType, invalidate: true },
-      );
-      if (response.result !== 'ok' && response.result !== 'not found') {
+      const response: unknown =
+        await this.cloudinaryProvider.client.uploader.destroy(
+          publicId,
+          { resource_type: resourceType, invalidate: true },
+        );
+      if (
+        !response ||
+        typeof response !== 'object' ||
+        !('result' in response) ||
+        (response.result !== 'ok' && response.result !== 'not found')
+      ) {
         throw new Error('Cloudinary did not confirm deletion');
       }
     } catch (error: unknown) {
