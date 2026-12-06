@@ -2,7 +2,6 @@ import { ListCampaignsFeedQueryDtoSchema } from '@/modules/content/controllers/d
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { I18nLang } from 'nestjs-i18n';
-import { ApiAuth } from '@/libs/decorators/swagger.decorators';
 import { ResponseService } from '@/libs/modules/response/response.service';
 import { ListPublicCampaignsFeedQuery } from '../application/queries';
 import { ListCampaignsFeedQueryDto } from './dto/list-campaigns-feed-query.dto';
@@ -15,7 +14,6 @@ export class PublicCampaignsFeedController {
     private readonly responseService: ResponseService,
   ) {}
 
-  @ApiAuth()
   @ApiOperation({
     summary: 'Cross-shop campaign feed',
     description:

@@ -1,6 +1,5 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ApiAuth } from '@/libs/decorators/swagger.decorators';
 import { ResponseService } from '@/libs/modules/response/response.service';
 import { ListActivePaymentMethodsQuery } from '../application/queries';
 
@@ -12,7 +11,6 @@ export class PublicPaymentMethodsController {
     private readonly responseService: ResponseService,
   ) {}
 
-  @ApiAuth()
   @ApiOperation({
     summary: 'List active payment methods',
     description:

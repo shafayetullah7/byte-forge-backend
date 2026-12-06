@@ -3,7 +3,6 @@ import { PublicShopSlugDtoSchema } from '@/modules/content/controllers/dto/publi
 import { Controller, Get, Param } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { I18nLang } from 'nestjs-i18n';
-import { ApiAuth } from '@/libs/decorators/swagger.decorators';
 import { ApiNotFoundResponse } from '@/libs/decorators/api-error.decorator';
 import { ResponseService } from '@/libs/modules/response/response.service';
 import {
@@ -21,7 +20,6 @@ export class PublicShopArticlesController {
     private readonly responseService: ResponseService,
   ) {}
 
-  @ApiAuth()
   @ApiOperation({ summary: 'Get shop article detail' })
   @ApiNotFoundResponse('Shop')
   @Get(':slug/articles/:articleSlug')
@@ -41,7 +39,6 @@ export class PublicShopArticlesController {
     });
   }
 
-  @ApiAuth()
   @ApiOperation({ summary: 'List shop articles' })
   @ApiResponse({ status: 200, description: 'Articles retrieved' })
   @ApiNotFoundResponse('Shop')

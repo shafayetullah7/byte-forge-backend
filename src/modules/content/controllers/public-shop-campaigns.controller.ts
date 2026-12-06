@@ -3,7 +3,6 @@ import { PublicShopCampaignSlugDtoSchema } from '@/modules/content/controllers/d
 import { Controller, Get, Param } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { I18nLang } from 'nestjs-i18n';
-import { ApiAuth } from '@/libs/decorators/swagger.decorators';
 import { ApiNotFoundResponse } from '@/libs/decorators/api-error.decorator';
 import { ResponseService } from '@/libs/modules/response/response.service';
 import {
@@ -23,7 +22,6 @@ export class PublicShopCampaignsController {
     private readonly responseService: ResponseService,
   ) {}
 
-  @ApiAuth()
   @ApiOperation({ summary: 'Get shop campaign highlights' })
   @ApiNotFoundResponse('Shop')
   @Get(':slug/campaigns/highlights')
@@ -39,7 +37,6 @@ export class PublicShopCampaignsController {
     });
   }
 
-  @ApiAuth()
   @ApiOperation({ summary: 'Get shop campaign detail' })
   @ApiNotFoundResponse('Shop')
   @Get(':slug/campaigns/:campaignSlug')
@@ -59,7 +56,6 @@ export class PublicShopCampaignsController {
     });
   }
 
-  @ApiAuth()
   @ApiOperation({ summary: 'List shop campaigns' })
   @ApiNotFoundResponse('Shop')
   @Get(':slug/campaigns')

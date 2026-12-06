@@ -3,7 +3,6 @@ import { ListPublicShopReviewsQueryDtoSchema } from '@/modules/review/controller
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { I18nLang, I18nService } from 'nestjs-i18n';
-import { ApiAuth } from '@/libs/decorators/swagger.decorators';
 import { ApiNotFoundResponse } from '@/libs/decorators/api-error.decorator';
 import { ResponseService } from '@/libs/modules/response/response.service';
 import { GetPublicShopReviewsQuery } from '../application/queries/get-public-shop-reviews.query';
@@ -19,7 +18,6 @@ export class PublicShopReviewsController {
     private readonly i18n: I18nService,
   ) {}
 
-  @ApiAuth()
   @ApiOperation({ summary: 'Get shop reviews by slug' })
   @ApiResponse({ status: 200, description: 'Shop reviews retrieved' })
   @ApiNotFoundResponse('Shop')

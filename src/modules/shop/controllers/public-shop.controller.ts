@@ -5,7 +5,6 @@ import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { I18nLang, I18nService } from 'nestjs-i18n';
 import { ResponseService } from '@/libs/modules/response/response.service';
-import { ApiAuth } from '@/libs/decorators/swagger.decorators';
 import { ApiNotFoundResponse } from '@/libs/decorators/api-error.decorator';
 import {
   GetPublicShopBySlugQuery,
@@ -27,7 +26,6 @@ export class PublicShopController {
     private readonly i18n: I18nService,
   ) {}
 
-  @ApiAuth()
   @ApiOperation({ summary: 'List verified public shops' })
   @ApiResponse({ status: 200, description: 'Shops retrieved' })
   @Get()
@@ -47,7 +45,6 @@ export class PublicShopController {
     });
   }
 
-  @ApiAuth()
   @ApiOperation({ summary: 'Get shop products by slug' })
   @ApiResponse({ status: 200, description: 'Shop products retrieved' })
   @ApiNotFoundResponse('Shop')
@@ -73,7 +70,6 @@ export class PublicShopController {
     });
   }
 
-  @ApiAuth()
   @ApiOperation({
     summary: 'Get public shop by slug',
     description: 'Retrieves public shop information without authentication.',

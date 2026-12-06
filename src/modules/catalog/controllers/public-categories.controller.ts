@@ -8,7 +8,6 @@ import {
   ApiQuery,
 } from '@nestjs/swagger';
 import { I18nLang } from 'nestjs-i18n';
-import { ApiAuth } from '@/libs/decorators/swagger.decorators';
 import { ApiNotFoundResponse } from '@/libs/decorators/api-error.decorator';
 import {
   GetPublicCategoryByIdQuery,
@@ -26,7 +25,6 @@ export class PublicCategoriesController {
     private readonly getPublicCategoryByIdQuery: GetPublicCategoryByIdQuery,
   ) {}
 
-  @ApiAuth()
   @ApiOperation({
     summary: 'Get all active categories',
     description: 'Returns a list of all active categories with translations',
@@ -48,7 +46,6 @@ export class PublicCategoriesController {
     return { success: true, message: 'Categories retrieved', data };
   }
 
-  @ApiAuth()
   @ApiOperation({
     summary: 'Get category tree',
     description: 'Returns a hierarchical tree of all active categories',
@@ -70,7 +67,6 @@ export class PublicCategoriesController {
     return { success: true, message: 'Category tree retrieved', data };
   }
 
-  @ApiAuth()
   @ApiOperation({
     summary: 'Get category by ID',
     description: 'Returns a single category with translations',

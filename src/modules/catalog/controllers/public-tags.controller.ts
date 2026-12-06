@@ -8,7 +8,6 @@ import {
   ApiQuery,
 } from '@nestjs/swagger';
 import { I18nLang } from 'nestjs-i18n';
-import { ApiAuth } from '@/libs/decorators/swagger.decorators';
 import { ApiNotFoundResponse } from '@/libs/decorators/api-error.decorator';
 import {
   GetPublicTagByIdQuery,
@@ -24,7 +23,6 @@ export class PublicTagsController {
     private readonly getPublicTagByIdQuery: GetPublicTagByIdQuery,
   ) {}
 
-  @ApiAuth()
   @ApiOperation({
     summary: 'Get all active tags grouped by group',
     description: 'Returns all active tags organized by their tag groups',
@@ -43,7 +41,6 @@ export class PublicTagsController {
     return { success: true, message: 'Tags retrieved', data };
   }
 
-  @ApiAuth()
   @ApiOperation({
     summary: 'Get tag by ID',
     description: 'Returns a single tag with translations',

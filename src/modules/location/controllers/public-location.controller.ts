@@ -9,7 +9,6 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { I18nLang } from 'nestjs-i18n';
-import { ApiAuth } from '@/libs/decorators/swagger.decorators';
 import { ApiNotFoundResponse } from '@/libs/decorators/api-error.decorator';
 import {
   GetDistrictQuery,
@@ -30,7 +29,6 @@ export class PublicLocationController {
     private readonly getDistrictQuery: GetDistrictQuery,
   ) {}
 
-  @ApiAuth()
   @ApiOperation({
     summary: 'Get all divisions with districts',
     description:
@@ -50,7 +48,6 @@ export class PublicLocationController {
     return { success: true, message: 'Divisions retrieved', data };
   }
 
-  @ApiAuth()
   @ApiOperation({
     summary: 'Get division by ID',
     description:
@@ -72,7 +69,6 @@ export class PublicLocationController {
     return { success: true, message: 'Division retrieved', data };
   }
 
-  @ApiAuth()
   @ApiOperation({
     summary: 'Get all districts',
     description: 'Returns all Bangladesh districts with translations',
@@ -91,7 +87,6 @@ export class PublicLocationController {
     return { success: true, message: 'Districts retrieved', data };
   }
 
-  @ApiAuth()
   @ApiOperation({
     summary: 'Get district by ID',
     description: 'Returns a single district with translations',
