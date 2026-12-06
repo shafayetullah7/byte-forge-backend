@@ -19,7 +19,10 @@ export class SetArticleEditorsPickCommand {
   async execute(articleId: string, adminId: string, isEditorsPick: boolean) {
     return this.db.transaction(async (tx) => {
       await this.articleRepository.lockArticle(articleId, tx);
-      const article = await this.articleRepository.findByIdForAdmin(articleId, tx);
+      const article = await this.articleRepository.findByIdForAdmin(
+        articleId,
+        tx,
+      );
       if (!article) {
         throw new NotFoundException('Article not found');
       }

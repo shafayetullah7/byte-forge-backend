@@ -187,6 +187,41 @@ export async function verifyCommerceRuntime(db, schema, require) {
     assert.equal((await reviews.listPublicProductReviews(productId)).data.length, 0);
     assert.ok(!(await reviews.listFeaturedPublicReviews(100)).some(row => row.id === review.id));
     console.log('Review database regression: buyer ownership, concurrent review/report submissions and public visibility verified.');
+    const { ArticleRepository } = require('../dist/modules/content/repositories/article.repository');
+    const { CreateArticleCommand } = require('../dist/modules/content/application/commands/create-article.command');
+    const { UpdateArticleCommand } = require('../dist/modules/content/application/commands/update-article.command');
+    const { SubmitArticleCommand } = require('../dist/modules/content/application/commands/submit-article.command');
+    const { ContentMediaService } = require('../dist/modules/content/application/services/content-media.service');
+    const { MediaRepository } = require('../dist/modules/media/repositories/media.repository');
+    const articles = new ArticleRepository(executor);
+    const contentMedia = new ContentMediaService(new MediaRepository(executor));
+    const createArticle = new CreateArticleCommand(articles, executor, contentMedia);
+    const updateArticle = new UpdateArticleCommand(articles, executor, contentMedia);
+    const submitArticle = new SubmitArticleCommand(articles, executor);
+    const articleInput = {
+      translations: {
+        en: { title: 'Fixture title', excerpt: 'Excerpt', body: 'Body' },
+        bn: { title: 'Bengali fixture', excerpt: 'Excerpt', body: 'Body' },
+      },
+    };
+    const articleAttempts = await Promise.allSettled(Array.from({ length: 3 }, () =>
+      createArticle.execute(shopId, articleInput),
+    ));
+    const createdArticles = articleAttempts.map(result => {
+      if (result.status === 'rejected') throw result.reason;
+      return result.value;
+    });
+    assert.equal(new Set(createdArticles.map(row => row.slug)).size, 3);
+    const article = createdArticles[0];
+    const editedArticle = await updateArticle.execute(shopId, article.id, {
+      translations: { en: { title: 'Updated title', excerpt: 'Excerpt', body: 'Body' } },
+    });
+    assert.equal(editedArticle.translations.en.title, 'Updated title');
+    assert.deepEqual(editedArticle.translations.bn, article.translations.bn);
+    const submittedArticle = await submitArticle.execute(shopId, article.id, 'ACTIVE');
+    assert.equal(submittedArticle.moderationStatus, 'PENDING');
+    await assert.rejects(updateArticle.execute(shopId, article.id, { category: 'Changed' }), /cannot be edited/);
+    console.log('Article database regression: unique concurrent slugs, partial language updates and moderation state guards verified.');
     console.log('Commerce database regression: checkout rollback, competing reservations, stock projection, cancellation, COD settlement, order numbering and guest-cart counts verified.');
   } finally {
     // Orders reference variants restrictively; delete them before the shop.

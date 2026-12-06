@@ -31,7 +31,12 @@ export class CreateArticleCommand {
         ));
 
       if (dto.slug) {
-        const taken = await this.articleRepository.slugExists(shopId, dto.slug, undefined, tx);
+        const taken = await this.articleRepository.slugExists(
+          shopId,
+          dto.slug,
+          undefined,
+          tx,
+        );
         if (taken) throw new ConflictException('Slug already exists');
       }
 

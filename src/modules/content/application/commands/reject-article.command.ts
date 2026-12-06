@@ -20,7 +20,10 @@ export class RejectArticleCommand {
   async execute(articleId: string, adminId: string, dto: RejectArticleDto) {
     return this.db.transaction(async (tx) => {
       await this.articleRepository.lockArticle(articleId, tx);
-      const article = await this.articleRepository.findByIdForAdmin(articleId, tx);
+      const article = await this.articleRepository.findByIdForAdmin(
+        articleId,
+        tx,
+      );
       if (!article) {
         throw new NotFoundException('Article not found');
       }

@@ -31,7 +31,12 @@ export class DeleteArticleCommand {
         throw new BadRequestException('Approved articles cannot be deleted');
       }
 
-      await this.contentMedia.replace(shop.ownerId, existing.coverImageId, null, tx);
+      await this.contentMedia.replace(
+        shop.ownerId,
+        existing.coverImageId,
+        null,
+        tx,
+      );
       await this.articleRepository.deleteArticle(shopId, articleId, tx);
       return { id: articleId };
     });
