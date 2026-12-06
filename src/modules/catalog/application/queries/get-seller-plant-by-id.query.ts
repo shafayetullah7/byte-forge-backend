@@ -1,8 +1,7 @@
+import { findSellerPlantDetail } from '../../repositories/plant-detail.read';
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import type { DrizzleTx } from '@/libs/db/types';
-import { productsTable } from '@/_db/drizzle/schema';
 import { I18nService } from 'nestjs-i18n';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import { ErrorCode } from '@/libs/modules/response/dto/error.schema';
@@ -114,7 +113,7 @@ export type PlantDetailResult = {
 };
 
 type DrizzleProduct = NonNullable<
-  Awaited<ReturnType<GetSellerPlantByIdQuery['queryProduct']>>
+  Awaited<ReturnType<typeof findSellerPlantDetail>>
 >;
 
 @Injectable()
@@ -124,104 +123,6 @@ export class GetSellerPlantByIdQuery {
     private readonly shopQueryService: ShopQueryService,
     private readonly i18n: I18nService,
   ) {}
-
-  private queryProduct(shopId: string, plantId: string, tx?: DrizzleTx) {
-    return this.db.getExecutor(tx).query.productsTable.findFirst({
-      where: and(
-        eq(productsTable.id, plantId),
-        eq(productsTable.shopId, shopId),
-      ),
-      with: {
-        thumbnail: {
-          columns: { id: true, url: true },
-        },
-        translations: {
-          columns: {
-            locale: true,
-            name: true,
-            description: true,
-            shortDescription: true,
-          },
-        },
-        plantDetails: {
-          with: {
-            category: {
-              columns: { id: true, slug: true },
-              with: {
-                translations: {
-                  columns: { locale: true, name: true },
-                },
-              },
-            },
-            tags: {
-              with: {
-                tag: {
-                  columns: { id: true, slug: true },
-                  with: {
-                    translations: {
-                      columns: { locale: true, name: true },
-                    },
-                  },
-                },
-              },
-            },
-            translations: {
-              columns: {
-                locale: true,
-                commonNames: true,
-                origin: true,
-                soilType: true,
-                toxicityInfo: true,
-              },
-            },
-          },
-        },
-        careInstructions: {
-          columns: {
-            id: true,
-            lightInstructions: true,
-            wateringInstructions: true,
-            humidityInstructions: true,
-            fertilizerSchedule: true,
-            repottingFrequency: true,
-            pruningNotes: true,
-            commonProblems: true,
-            seasonalCare: true,
-          },
-          with: {
-            translations: {
-              columns: {
-                locale: true,
-                lightInstructions: true,
-                wateringInstructions: true,
-                humidityInstructions: true,
-                fertilizerSchedule: true,
-                repottingFrequency: true,
-                pruningNotes: true,
-                commonProblems: true,
-                seasonalCare: true,
-              },
-            },
-          },
-        },
-        variants: {
-          with: {
-            plantAttributes: true,
-            translations: {
-              columns: { locale: true, title: true },
-            },
-            media: {
-              with: {
-                media: {
-                  columns: { id: true, url: true },
-                },
-              },
-            },
-          },
-        },
-      },
-    });
-  }
 
   async execute(userId: string, plantId: string, lang: string) {
     const shop = await this.resolveShop(userId, lang);
@@ -241,7 +142,7 @@ export class GetSellerPlantByIdQuery {
     plantId: string,
     tx?: DrizzleTx,
   ): Promise<PlantDetailResult | null> {
-    const product = await this.queryProduct(shopId, plantId, tx);
+    const product = await findSellerPlantDetail(this.db, shopId, plantId, tx);
     if (!product) return null;
     const inventorySettings = await loadVariantInventorySettings(
       this.db,

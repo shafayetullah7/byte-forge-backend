@@ -1,3 +1,5 @@
+import { readSellerPlantPage } from '../../repositories/seller-plant-list.read';
+import { readPublicPlantDetails } from '../../repositories/public-plant-list.read';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { I18nService } from 'nestjs-i18n';
 import { CustomException } from '@/libs/exceptions/custom.exception';
@@ -6,26 +8,7 @@ import { paginate } from '@/libs/utils/pagination.util';
 import { mapVariantStockToApi } from '../../mappers/variant-stock.mapper';
 import { ShopQueryService } from '@/modules/shop/application/queries';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import {
-  plantDetailsTagsTable,
-  plantDetailsTable,
-  productTranslationsTable,
-  productVariantsTable,
-  productsTable,
-  mediaTable,
-} from '@/_db/drizzle/schema';
 import { ListPlantsQueryDto } from '../../controllers/dto/list-plants-query.dto';
-import {
-  and,
-  count,
-  eq,
-  exists,
-  ilike,
-  inArray,
-  or,
-  asc,
-  desc,
-} from 'drizzle-orm';
 
 export type PlantListItem = {
   id: string;
@@ -64,170 +47,22 @@ export class ListSellerPlantsQuery {
     query: ListPlantsQueryDto,
     lang: string = 'en',
   ) {
-    const {
-      page,
-      limit,
-      search,
-      status,
-      categoryId,
-      tagIds,
-      sortBy,
-      sortOrder,
-    } = query;
-    const offset = (page - 1) * limit;
-    const isAsc = sortOrder === 'asc';
-
-    const baseWhere = and(
-      eq(productsTable.shopId, shopId),
-      eq(productsTable.productType, 'plant'),
-      status ? eq(productsTable.status, status) : undefined,
-      categoryId
-        ? exists(
-            this.db.client
-              .select({ id: plantDetailsTable.id })
-              .from(plantDetailsTable)
-              .where(
-                and(
-                  eq(plantDetailsTable.productId, productsTable.id),
-                  eq(plantDetailsTable.categoryId, categoryId),
-                ),
-              ),
-          )
-        : undefined,
-      search
-        ? or(
-            ilike(productsTable.slug, `%${search}%`),
-            exists(
-              this.db.client
-                .select({ id: productTranslationsTable.id })
-                .from(productTranslationsTable)
-                .where(
-                  and(
-                    eq(productTranslationsTable.productId, productsTable.id),
-                    ilike(productTranslationsTable.name, `%${search}%`),
-                  ),
-                ),
-            ),
-          )
-        : undefined,
+    const { page, limit } = query;
+    const { total, rows } = await readSellerPlantPage(
+      this.db,
+      shopId,
+      query,
+      lang,
     );
-
-    const tagWhere =
-      tagIds && tagIds.length > 0
-        ? exists(
-            this.db.client
-              .select({ id: plantDetailsTagsTable.tagId })
-              .from(plantDetailsTagsTable)
-              .innerJoin(
-                plantDetailsTable,
-                eq(plantDetailsTagsTable.plantId, plantDetailsTable.id),
-              )
-              .where(
-                and(
-                  eq(plantDetailsTable.productId, productsTable.id),
-                  inArray(plantDetailsTagsTable.tagId, tagIds),
-                ),
-              ),
-          )
-        : undefined;
-
-    const fullWhere = tagWhere ? and(baseWhere, tagWhere) : baseWhere;
-
-    const [{ total }] = await this.db.client
-      .select({ total: count() })
-      .from(productsTable)
-      .where(fullWhere)
-      .execute();
-
-    const rows = await this.db.client
-      .select({
-        productId: productsTable.id,
-        slug: productsTable.slug,
-        status: productsTable.status,
-        thumbnailId: productsTable.thumbnailId,
-        thumbnailUrl: mediaTable.url,
-        name: productTranslationsTable.name,
-        shortDescription: productTranslationsTable.shortDescription,
-        price: productVariantsTable.price,
-        availableQuantity: productVariantsTable.availableQuantity,
-        stockStatus: productVariantsTable.stockStatus,
-        createdAt: productsTable.createdAt,
-        updatedAt: productsTable.updatedAt,
-      })
-      .from(productsTable)
-      .leftJoin(mediaTable, eq(mediaTable.id, productsTable.thumbnailId))
-      .leftJoin(
-        productTranslationsTable,
-        and(
-          eq(productTranslationsTable.productId, productsTable.id),
-          eq(productTranslationsTable.locale, lang),
-        ),
-      )
-      .leftJoin(
-        productVariantsTable,
-        and(
-          eq(productVariantsTable.productId, productsTable.id),
-          eq(productVariantsTable.isBase, true),
-        ),
-      )
-      .where(fullWhere)
-      .orderBy(() => {
-        switch (sortBy) {
-          case 'name':
-            return isAsc
-              ? asc(productTranslationsTable.name)
-              : desc(productTranslationsTable.name);
-          case 'price':
-            return isAsc
-              ? asc(productVariantsTable.price)
-              : desc(productVariantsTable.price);
-          case 'inventory':
-            return isAsc
-              ? asc(productVariantsTable.availableQuantity)
-              : desc(productVariantsTable.availableQuantity);
-          case 'updatedAt':
-            return isAsc
-              ? asc(productsTable.updatedAt)
-              : desc(productsTable.updatedAt);
-          case 'createdAt':
-          default:
-            return isAsc
-              ? asc(productsTable.createdAt)
-              : desc(productsTable.createdAt);
-        }
-      })
-      .limit(limit)
-      .offset(offset);
 
     if (rows.length === 0) {
       return paginate<PlantListItem>([], Number(total), page, limit);
     }
 
-    const productIds = rows.map((r) => r.productId);
-
-    const plantDetails = await this.db.client.query.plantDetailsTable.findMany({
-      where: inArray(plantDetailsTable.productId, productIds),
-      with: {
-        category: {
-          columns: { id: true, slug: true },
-          with: {
-            translations: { columns: { locale: true, name: true } },
-          },
-        },
-        tags: {
-          with: {
-            tag: {
-              columns: { id: true, slug: true },
-              with: {
-                translations: {
-                  columns: { locale: true, name: true },
-                },
-              },
-            },
-          },
-        },
-      },
-    });
+    const plantDetails = await readPublicPlantDetails(
+      this.db,
+      rows.map((row) => row.productId),
+    );
 
     const plantDetailMap = new Map(plantDetails.map((d) => [d.productId, d]));
 
