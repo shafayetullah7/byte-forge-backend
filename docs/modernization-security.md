@@ -45,3 +45,18 @@ OIDC requests reject redirects, including token exchange and revocation. Revocat
 Admin login and refresh now return only `data.admin`; access and refresh tokens remain in HttpOnly cookies. This intentionally removes the former `data.tokens` JSON field; admin clients consuming that field must migrate to cookie-based authentication. Console email mode logs only a suppression notice, never an OTP, recipient or body, and does not deliver mail. Configure a real SMTP provider for registration. Database and unexpected error logs omit raw messages and stacks; provider diagnostics use fixed messages or allowlisted codes/status. Logging drops arbitrary object metadata, limits line length, and suppresses debug logs in production. Development response details are unchanged where possible. Production signing keys must differ, and invalid environment diagnostics list keys rather than values. Startup OIDC configuration logging is development-only.
 
 This is not a comprehensive free-text redaction system, secret-history scan or proof of absence of sensitive data. Operators should review existing logs, rotate any previously exposed credentials, restrict log access and configure retention. CI uses fixtures only; no live credentials were accessed.
+
+## 10.8 Final security verification
+
+The full application smoke now replays migrations in disposable PostgreSQL and exercises actual admin authentication, cookie-only token delivery, access/refresh purpose separation, CSRF, session revocation and request throttling; it also checks anonymous access rejection across representative buyer, seller and admin endpoints. Existing unit and database tests cover ownership predicates, concurrent quota/cooldown claims, transaction rollback, input validation and integration failure behavior. The production dependency audit runs in CI with a high/critical advisory gate using the pinned pnpm and frozen lockfile. Registry or audit failures must be investigated, not treated as clean results.
+
+### OWASP-oriented review and residual risks
+
+- Access control and authentication: targeted guard, owner and session checks are implemented; complete authenticated buyer/seller endpoint matrix and live identity-provider interoperability still require testing.
+- Injection and insecure design: typed database queries, validated inputs, bounded downloads and selected request budgets; frontend rendering/XSS, historical data and exhaustive SQL construction review are not certified.
+- Cryptography and configuration: production distinct signing keys, secure cookies, explicit proxy trust and HTTPS origins; secret rotation, TLS termination, database transport and storage encryption require deployment verification.
+- Supply chain: frozen dependency installation, compatibility and production advisory checks; source provenance, dev dependency advisories, image OS packages and historical Git secrets remain unverified.
+- Integrity and failure handling: idempotent event claims and transaction regressions; live event ordering and remote reconciliation still require provider tests.
+- Logging and monitoring: reduced sensitive diagnostics; centralized alerting, log retention and incident response remain operational responsibilities.
+
+This is an implementation and regression milestone, not a penetration-test report or assurance of OWASP compliance. The admin response compatibility change and CSRF requirements must be tested with the actual frontend before release. No dependencies or schema migrations were added by Phase 10.

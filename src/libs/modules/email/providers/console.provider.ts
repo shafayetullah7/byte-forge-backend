@@ -12,6 +12,7 @@ export class ConsoleProvider implements IEmailProvider {
     text?: string;
     html?: string;
   }): Promise<void> {
+    void _options;
     this.logger.log('Email suppressed by console provider (no delivery)');
   }
 }
