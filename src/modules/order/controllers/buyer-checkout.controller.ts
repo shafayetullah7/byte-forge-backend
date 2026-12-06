@@ -48,7 +48,7 @@ export class BuyerCheckoutController {
   @ApiOperation({
     summary: 'Calculate price breakdown',
     description:
-      'Calculates the complete price breakdown for selected cart items using the signed-in buyer's shipping address district. Guest checkout is not supported.',
+      'Calculates the complete price breakdown for selected cart items using the shipping address district of the signed-in buyer. Guest checkout is not supported.',
   })
   @ApiOkResponseTyped(
     PriceBreakdownResponseDto,

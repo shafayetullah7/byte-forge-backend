@@ -9,10 +9,7 @@ import { OidcAccessToken } from '@/libs/decorators/oidc-access-token.decorator';
 import { OidcAccessTokenContext } from '@/libs/types/oidc-access-token.type';
 import { OidcIdentityProvisionerService } from '../application/oidc-identity-provisioner.service';
 import { OidcAuthService } from '../application/oidc-auth.service';
-import {
-  ApiAuth,
-  ApiCartCsrf,
-} from '@/libs/decorators/swagger.decorators';
+import { ApiAuth, ApiCartCsrf } from '@/libs/decorators/swagger.decorators';
 import { ApiUnauthorizedResponse } from '@/libs/decorators/api-error.decorator';
 
 @ApiTags('👤 User Auth')
