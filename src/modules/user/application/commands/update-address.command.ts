@@ -53,7 +53,7 @@ export class UpdateAddressCommand {
         if (dto.isDefault || movesDefault) {
           await this.addressRepository.update(
             { isDefault: false },
-            { userId, type: effectiveType },
+            { userId, type: effectiveType, isDefault: true },
             tx,
           );
         }

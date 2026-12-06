@@ -17,19 +17,14 @@ export class CreateAddressCommand {
 
   async execute(userId: string, dto: CreateAddressDto): Promise<TUserAddress> {
     try {
-      await validateAddressLocation(
-        this.db.client,
-        dto.districtId,
-        dto.divisionId,
-      );
-
       return await this.db.transaction(async (tx) => {
+        await validateAddressLocation(tx, dto.districtId, dto.divisionId);
         await this.addressRepository.lockOwner(userId, tx);
 
         if (dto.isDefault) {
           await this.addressRepository.update(
             { isDefault: false },
-            { userId, type: dto.type },
+            { userId, type: dto.type, isDefault: true },
             tx,
           );
         }

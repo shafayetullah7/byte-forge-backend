@@ -54,7 +54,7 @@ describe('UpdateAddressCommand default address changes', () => {
     expect(update).toHaveBeenNthCalledWith(
       1,
       { isDefault: false },
-      { userId: 'owner', type: AddressTypeEnum.BILLING },
+      { userId: 'owner', type: AddressTypeEnum.BILLING, isDefault: true },
       tx,
     );
     expect(update).toHaveBeenNthCalledWith(

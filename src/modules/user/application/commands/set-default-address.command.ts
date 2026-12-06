@@ -32,7 +32,7 @@ export class SetDefaultAddressCommand {
 
         await this.addressRepository.update(
           { isDefault: false },
-          { userId, type: address.type },
+          { userId, type: address.type, isDefault: true },
           tx,
         );
 

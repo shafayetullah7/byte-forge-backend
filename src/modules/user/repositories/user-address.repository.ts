@@ -20,13 +20,14 @@ export interface UserAddressQuery {
 export class UserAddressRepository {
   constructor(private readonly db: DrizzleService) {}
 
-  // Serialize address mutations even when the user has no addresses yet.
+  // Serialize address mutations without blocking foreign-key KEY SHARE locks.
+  // Checkout can hold an address lock while inserting rows referencing its user.
   async lockOwner(userId: string, tx: DrizzleTx): Promise<void> {
     await tx
       .select({ id: userTable.id })
       .from(userTable)
       .where(eq(userTable.id, userId))
-      .for('update')
+      .for('no key update')
       .execute();
   }
 
@@ -179,7 +180,7 @@ export class UserAddressRepository {
     const deleted = await executor
       .delete(userAddressesTable)
       .where(where)
-      .returning()
+      .returning({ id: userAddressesTable.id })
       .execute();
     return deleted.length > 0;
   }
