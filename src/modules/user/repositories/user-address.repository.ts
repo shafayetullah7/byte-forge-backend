@@ -83,6 +83,56 @@ export class UserAddressRepository {
       .execute();
   }
 
+  findOwnedAddressWithLocation(addressId: string, userId: string) {
+    return this.db.client.query.userAddressesTable.findFirst({
+      where: and(
+        eq(userAddressesTable.id, addressId),
+        eq(userAddressesTable.userId, userId),
+      ),
+      with: {
+        district: { with: { translations: true } },
+        division: { with: { translations: true } },
+      },
+    });
+  }
+
+  async listOwnedAddressesWithLocation(
+    userId: string,
+    type?: UserAddressQuery['type'],
+    pagination?: { page: number; limit: number },
+  ) {
+    const where = and(
+      eq(userAddressesTable.userId, userId),
+      type ? eq(userAddressesTable.type, type) : undefined,
+    );
+    const rows = this.db.client.query.userAddressesTable.findMany({
+      where,
+      orderBy: (table, { asc }) => [asc(table.createdAt), asc(table.id)],
+      with: {
+        district: { with: { translations: true } },
+        division: { with: { translations: true } },
+      },
+      ...(pagination
+        ? {
+            limit: pagination.limit,
+            offset: (pagination.page - 1) * pagination.limit,
+          }
+        : {}),
+    });
+    if (!pagination) {
+      const addresses = await rows;
+      return { addresses, total: addresses.length };
+    }
+    const [addresses, [total]] = await Promise.all([
+      rows,
+      this.db.client
+        .select({ count: count() })
+        .from(userAddressesTable)
+        .where(where),
+    ]);
+    return { addresses, total: total?.count ?? 0 };
+  }
+
   async findDefault(
     userId: string,
     type: 'shipping' | 'billing' | 'both',
