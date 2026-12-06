@@ -12,25 +12,7 @@ import { ErrorCode } from '@/libs/modules/response/dto/error.schema';
 import { CreatePlantDto } from '../../controllers/dto/create-plant.dto';
 import { ProductStatusEnum, TProductStatus } from '@/_db/drizzle/enum';
 import { InventoryCommandService } from '@/modules/inventory/application/commands/inventory.command';
-import {
-  productsTable,
-  productTranslationsTable,
-  plantDetailsTable,
-  plantDetailsTranslationsTable,
-  plantDetailsTagsTable,
-  plantCareInstructionsTable,
-  plantCareTranslationsTable,
-  productVariantsTable,
-  plantVariantAttributesTable,
-  productMediaTable,
-  productVariantTranslationsTable,
-  TNewProduct,
-  TNewProductVariant,
-  TNewPlantVariantAttributes,
-  TNewProductMedia,
-  TNewPlantDetailsTags,
-  TNewProductVariantTranslation,
-} from '@/_db/drizzle/schema';
+import { productsTable } from '@/_db/drizzle/schema';
 import { and, count, eq, like } from 'drizzle-orm';
 import { ShopQueryService } from '@/modules/shop/application/queries';
 import { PRE_VERIFICATION_DRAFT_CAP } from '../../catalog.constants';
@@ -43,16 +25,17 @@ import {
   validatePlantTags,
 } from '../utils/plant-input-validation';
 import {
-  mapCareInstructions,
-  mapPlantDetails,
-  mapPlantDetailsTranslation,
-  mapProductTranslations,
-  mapThumbnailMedia,
-  mapVariantAttributes,
-  mapVariantMedia,
-  mapVariantTranslations,
-} from '../utils/plant-write-payloads';
-import { orderInsertedVariants } from './order-inserted-variants';
+  createProductRecord,
+  createProductTranslations,
+  createPlantDetails,
+  createPlantDetailsTranslations,
+  createCareInstructions,
+  createCareTranslation,
+  createVariants,
+  createProductMedia,
+  createVariantTranslations,
+  createPlantDetailTags,
+} from './plant-create.persistence';
 
 @Injectable()
 export class CreatePlantCommand {
@@ -161,7 +144,7 @@ export class CreatePlantCommand {
           );
 
       // === 7. Create product ===
-      const product = await this.createProductRecord(
+      const product = await createProductRecord(
         {
           shopId,
           productType: 'plant',
@@ -174,18 +157,18 @@ export class CreatePlantCommand {
 
       // === 8. Create product translations (BATCH) ===
       if (dto.translations && dto.translations.length > 0) {
-        await this.createProductTranslations(product.id, dto.translations, tx);
+        await createProductTranslations(product.id, dto.translations, tx);
       }
 
       // === 9. Create plant details (EN + Shared) ===
-      const plantDetails = await this.createPlantDetails(
+      const plantDetails = await createPlantDetails(
         product.id,
         dto.plantDetails,
         tx,
       );
 
       // === 10. Create plant details translations ===
-      await this.createPlantDetailsTranslations(
+      await createPlantDetailsTranslations(
         plantDetails.id,
         dto.plantDetails.translations.bn,
         tx,
@@ -193,19 +176,19 @@ export class CreatePlantCommand {
 
       // === 11. Create care instructions ===
       if (dto.careGuide?.en || dto.careGuide?.bn) {
-        const care = await this.createCareInstructions(
+        const care = await createCareInstructions(
           product.id,
           dto.careGuide.en ?? {},
           tx,
         );
 
         if (dto.careGuide.bn) {
-          await this.createCareTranslation(care.id, dto.careGuide.bn, tx);
+          await createCareTranslation(care.id, dto.careGuide.bn, tx);
         }
       }
 
       // === 12. Create variants (BATCH) ===
-      const variants = await this.createVariants(product.id, dto.variants, tx);
+      const variants = await createVariants(product.id, dto.variants, tx);
 
       // === 12.25. Seed inventory records for variants ===
       await this.seedInitialInventory(
@@ -217,14 +200,14 @@ export class CreatePlantCommand {
       );
 
       // === 12.5. Create variant translations (BATCH) ===
-      await this.createVariantTranslations(variants, dto, tx);
+      await createVariantTranslations(variants, dto, tx);
 
       // === 13. Create product media (BATCH - single insert) ===
-      await this.createProductMedia(product.id, variants, dto, tx);
+      await createProductMedia(product.id, variants, dto, tx);
 
       // === 14. Create plant detail tags (BATCH) ===
       if (dto.plantDetails.tagIds && dto.plantDetails.tagIds.length > 0) {
-        await this.createPlantDetailTags(
+        await createPlantDetailTags(
           plantDetails.id,
           dto.plantDetails.tagIds,
           tx,
@@ -369,7 +352,7 @@ export class CreatePlantCommand {
   private async seedInitialInventory(
     shopId: string,
     userId: string,
-    createdVariants: Awaited<ReturnType<typeof this.createVariants>>,
+    createdVariants: Awaited<ReturnType<typeof createVariants>>,
     variantDtos: CreatePlantDto['variants'],
     tx: DrizzleTx,
   ) {
@@ -392,174 +375,6 @@ export class CreatePlantCommand {
         tx,
       );
     }
-  }
-
-  // === Creation Methods (BATCH Operations) ===
-
-  private async createProductRecord(payload: TNewProduct, tx: DrizzleTx) {
-    const [product] = await tx
-      .insert(productsTable)
-      .values(payload)
-      .returning();
-    return product;
-  }
-
-  private async createProductTranslations(
-    productId: string,
-    translations: CreatePlantDto['translations'],
-    tx: DrizzleTx,
-  ) {
-    const payloads = mapProductTranslations(productId, translations);
-
-    await tx.insert(productTranslationsTable).values(payloads);
-  }
-
-  private async createPlantDetails(
-    productId: string,
-    details: CreatePlantDto['plantDetails'],
-    tx: DrizzleTx,
-  ) {
-    const payload = { productId, ...mapPlantDetails(details) };
-
-    const [plantDetails] = await tx
-      .insert(plantDetailsTable)
-      .values(payload)
-      .returning();
-    return plantDetails;
-  }
-
-  private async createPlantDetailsTranslations(
-    plantDetailsId: string,
-    bnDetails: CreatePlantDto['plantDetails']['translations']['bn'],
-    tx: DrizzleTx,
-  ) {
-    const payload = mapPlantDetailsTranslation(plantDetailsId, bnDetails);
-
-    await tx.insert(plantDetailsTranslationsTable).values(payload);
-  }
-
-  private async createCareInstructions(
-    productId: string,
-    instructions: NonNullable<CreatePlantDto['careGuide']>['en'],
-    tx: DrizzleTx,
-  ) {
-    const payload = { productId, ...mapCareInstructions(instructions) };
-
-    const [care] = await tx
-      .insert(plantCareInstructionsTable)
-      .values(payload)
-      .returning();
-    return care;
-  }
-
-  private async createCareTranslation(
-    careId: string,
-    bnCare: NonNullable<CreatePlantDto['careGuide']>['bn'],
-    tx: DrizzleTx,
-  ) {
-    const payload = {
-      careId,
-      locale: 'bn' as const,
-      ...mapCareInstructions(bnCare),
-    };
-
-    await tx.insert(plantCareTranslationsTable).values(payload);
-  }
-
-  private async createVariants(
-    productId: string,
-    variants: CreatePlantDto['variants'],
-    tx: DrizzleTx,
-  ) {
-    const variantPayloads: TNewProductVariant[] = variants.map((v, index) => ({
-      productId,
-      sku: v.sku || null,
-      price: v.price.toString(),
-      displayOrder: index,
-      isBase: v.isBase ?? false,
-      isActive: v.isActive ?? true,
-    }));
-
-    const insertedVariants = await tx
-      .insert(productVariantsTable)
-      .values(variantPayloads)
-      .returning();
-    const createdVariants = orderInsertedVariants(
-      insertedVariants,
-      variants.length,
-    );
-
-    const attrPayloads: TNewPlantVariantAttributes[] = [];
-
-    for (let i = 0; i < variants.length; i++) {
-      const variant = variants[i];
-      const createdVariant = createdVariants[i];
-
-      if (variant.plantAttributes) {
-        attrPayloads.push(
-          mapVariantAttributes(createdVariant.id, variant.plantAttributes),
-        );
-      }
-    }
-
-    if (attrPayloads.length > 0) {
-      await tx.insert(plantVariantAttributesTable).values(attrPayloads);
-    }
-
-    return createdVariants;
-  }
-
-  private async createProductMedia(
-    productId: string,
-    variants: Awaited<ReturnType<typeof this.createVariants>>,
-    dto: CreatePlantDto,
-    tx: DrizzleTx,
-  ) {
-    const mediaPayloads: TNewProductMedia[] = [];
-
-    mediaPayloads.push(mapThumbnailMedia(productId, dto.thumbnailId));
-
-    variants.forEach((variant, variantIndex) => {
-      const variantDto = dto.variants[variantIndex];
-      mediaPayloads.push(
-        ...mapVariantMedia(productId, variant.id, variantDto.mediaIds),
-      );
-    });
-
-    if (mediaPayloads.length > 0) {
-      await tx.insert(productMediaTable).values(mediaPayloads);
-    }
-  }
-
-  private async createVariantTranslations(
-    variants: Awaited<ReturnType<typeof this.createVariants>>,
-    dto: CreatePlantDto,
-    tx: DrizzleTx,
-  ) {
-    const payloads: TNewProductVariantTranslation[] = [];
-
-    for (let i = 0; i < variants.length; i++) {
-      payloads.push(
-        ...mapVariantTranslations(variants[i].id, dto.variants[i].translations),
-      );
-    }
-
-    if (payloads.length > 0) {
-      await tx.insert(productVariantTranslationsTable).values(payloads);
-    }
-  }
-
-  private async createPlantDetailTags(
-    plantDetailsId: string,
-    tagIds: string[],
-    tx: DrizzleTx,
-  ) {
-    const payloads: TNewPlantDetailsTags[] = tagIds.map((tagId) => ({
-      plantId: plantDetailsId,
-      tagId,
-    }));
-
-    await tx.insert(plantDetailsTagsTable).values(payloads);
   }
 
   private generateSlug(name: string): string {

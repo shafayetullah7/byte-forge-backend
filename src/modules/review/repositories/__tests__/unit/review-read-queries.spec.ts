@@ -18,7 +18,7 @@ describe('ReviewRepository read-model delegation', () => {
       data,
       meta: { page: 2, limit: 5, total: 11, pages: 3 },
     });
-    const options = findMany.mock.calls[0][0] as object;
+    const options = (findMany.mock.calls as unknown[][])[0][0];
     expect(options).toMatchObject({
       limit: 5,
       offset: 5,
@@ -53,7 +53,7 @@ describe('ReviewRepository read-model delegation', () => {
     } as never);
 
     await expect(repository.getReviewById('missing')).resolves.toBeNull();
-    const options = findFirst.mock.calls[0][0] as object;
+    const options = (findFirst.mock.calls as unknown[][])[0][0];
     expect(options).toMatchObject({
       with: {
         reports: {

@@ -1,7 +1,7 @@
 import { CheckSellerSubscriptionQuery } from '@/modules/subscription/application/queries/check-seller-subscription.query';
 import { assertPlantPublishEntitlement } from '../utils/assert-plant-publish-entitlement';
 import { Injectable, HttpStatus } from '@nestjs/common';
-import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { DrizzleTx } from '@/libs/db/types';
 import { MediaRepository } from '@/modules/media/repositories/media.repository';
@@ -15,12 +15,8 @@ import { UpdatePlantDto } from '../../controllers/dto/update-plant.dto';
 import { ProductStatusEnum, TProductStatus } from '@/_db/drizzle/enum';
 import {
   productsTable,
-  productTranslationsTable,
   plantDetailsTable,
-  plantDetailsTranslationsTable,
   plantDetailsTagsTable,
-  plantCareInstructionsTable,
-  plantCareTranslationsTable,
   productVariantsTable,
   plantVariantAttributesTable,
   productMediaTable,
@@ -37,15 +33,18 @@ import {
   validatePlantTags,
 } from '../utils/plant-input-validation';
 import {
-  mapCareInstructions,
-  mapPlantDetails,
-  mapPlantDetailsTranslation,
-  mapProductTranslations,
-  mapThumbnailMedia,
   mapVariantAttributes,
   mapVariantMedia,
   mapVariantTranslations,
 } from '../utils/plant-write-payloads';
+import {
+  updateExistingVariant,
+  syncThumbnailMedia,
+  getProductMediaIds,
+  replaceProductTranslations,
+  updatePlantDetails,
+  upsertCareGuide,
+} from './plant-update.persistence';
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -152,7 +151,7 @@ export class UpdatePlantCommand {
       this.validateVariantSkusInPayload(dto.variants, lang);
       await this.validateSkusGlobally(dto.variants, tx, lang);
 
-      const previousMediaIds = await this.getProductMediaIds(plantId, tx);
+      const previousMediaIds = await getProductMediaIds(plantId, tx);
       const plantDetailsRow = await tx.query.plantDetailsTable.findFirst({
         where: eq(plantDetailsTable.productId, plantId),
       });
@@ -174,14 +173,14 @@ export class UpdatePlantCommand {
         })
         .where(eq(productsTable.id, plantId));
 
-      await this.replaceProductTranslations(plantId, dto.translations, tx);
-      const detailsId = await this.updatePlantDetails(
+      await replaceProductTranslations(plantId, dto.translations, tx);
+      const detailsId = await updatePlantDetails(
         plantId,
         plantDetailsRow?.id,
         dto.plantDetails,
         tx,
       );
-      await this.upsertCareGuide(plantId, dto.careGuide, tx);
+      await upsertCareGuide(plantId, dto.careGuide, tx);
       await this.syncTags(
         detailsId,
         previousTagIds,
@@ -213,9 +212,9 @@ export class UpdatePlantCommand {
 
       await this.syncVariants(shopId, plantId, dto, userId, tx, lang);
       if (resolvedThumbnailId) {
-        await this.syncThumbnailMedia(plantId, resolvedThumbnailId, tx);
+        await syncThumbnailMedia(plantId, resolvedThumbnailId, tx);
       }
-      const nextMediaIds = await this.getProductMediaIds(plantId, tx);
+      const nextMediaIds = await getProductMediaIds(plantId, tx);
       await this.syncMediaUsage(previousMediaIds, nextMediaIds, tx);
 
       if (
@@ -265,7 +264,7 @@ export class UpdatePlantCommand {
             errorCode: ErrorCode.VALIDATION_ERROR,
           });
         }
-        await this.updateExistingVariant(
+        await updateExistingVariant(
           productId,
           variantDto.id,
           variantDto,
@@ -302,78 +301,6 @@ export class UpdatePlantCommand {
           .delete(productVariantsTable)
           .where(eq(productVariantsTable.id, existing.id));
       }
-    }
-  }
-
-  private async updateExistingVariant(
-    productId: string,
-    variantId: string,
-    variantDto: UpdatePlantDto['variants'][number],
-    displayOrder: number,
-    tx: DrizzleTx,
-  ) {
-    await tx
-      .update(productVariantsTable)
-      .set({
-        sku: variantDto.sku || null,
-        price: variantDto.price.toString(),
-        displayOrder,
-        isBase: variantDto.isBase ?? false,
-        isActive: variantDto.isActive ?? true,
-      })
-      .where(
-        and(
-          eq(productVariantsTable.id, variantId),
-          eq(productVariantsTable.productId, productId),
-        ),
-      );
-
-    const attrs = variantDto.plantAttributes;
-    const existingAttrs = await tx.query.plantVariantAttributesTable.findFirst({
-      where: eq(plantVariantAttributesTable.variantId, variantId),
-    });
-
-    const attrPayload = mapVariantAttributes(variantId, attrs);
-
-    if (existingAttrs) {
-      await tx
-        .update(plantVariantAttributesTable)
-        .set(attrPayload)
-        .where(eq(plantVariantAttributesTable.variantId, variantId));
-    } else if (attrs) {
-      await tx.insert(plantVariantAttributesTable).values(attrPayload);
-    }
-
-    await tx
-      .delete(productVariantTranslationsTable)
-      .where(eq(productVariantTranslationsTable.variantId, variantId));
-
-    const translationPayloads = mapVariantTranslations(
-      variantId,
-      variantDto.translations,
-    );
-    if (translationPayloads.length > 0) {
-      await tx
-        .insert(productVariantTranslationsTable)
-        .values(translationPayloads);
-    }
-
-    await tx
-      .delete(productMediaTable)
-      .where(
-        and(
-          eq(productMediaTable.productId, productId),
-          eq(productMediaTable.variantId, variantId),
-        ),
-      );
-
-    if (variantDto.mediaIds && variantDto.mediaIds.length > 0) {
-      const mediaPayloads = mapVariantMedia(
-        productId,
-        variantId,
-        variantDto.mediaIds,
-      );
-      await tx.insert(productMediaTable).values(mediaPayloads);
     }
   }
 
@@ -433,43 +360,6 @@ export class UpdatePlantCommand {
     );
   }
 
-  private async syncThumbnailMedia(
-    productId: string,
-    thumbnailId: string,
-    tx: DrizzleTx,
-  ) {
-    const existingThumb = await tx.query.productMediaTable.findFirst({
-      where: and(
-        eq(productMediaTable.productId, productId),
-        isNull(productMediaTable.variantId),
-        eq(productMediaTable.displayOrder, -1),
-      ),
-    });
-
-    if (existingThumb?.mediaId === thumbnailId) return;
-
-    if (existingThumb) {
-      await tx
-        .delete(productMediaTable)
-        .where(eq(productMediaTable.id, existingThumb.id));
-    }
-
-    await tx
-      .insert(productMediaTable)
-      .values(mapThumbnailMedia(productId, thumbnailId));
-  }
-
-  private async getProductMediaIds(
-    productId: string,
-    tx: DrizzleTx,
-  ): Promise<string[]> {
-    const rows = await tx.query.productMediaTable.findMany({
-      where: eq(productMediaTable.productId, productId),
-      columns: { mediaId: true },
-    });
-    return rows.map((r) => r.mediaId);
-  }
-
   private async syncMediaUsage(
     previousIds: string[],
     nextIds: string[],
@@ -485,111 +375,6 @@ export class UpdatePlantCommand {
     }
     if (toIncrement.length > 0) {
       await this.mediaRepository.incrementMediaUsage(toIncrement, tx);
-    }
-  }
-
-  private async replaceProductTranslations(
-    productId: string,
-    translations: UpdatePlantDto['translations'],
-    tx: DrizzleTx,
-  ) {
-    await tx
-      .delete(productTranslationsTable)
-      .where(eq(productTranslationsTable.productId, productId));
-
-    const payloads = mapProductTranslations(productId, translations);
-
-    await tx.insert(productTranslationsTable).values(payloads);
-  }
-
-  private async updatePlantDetails(
-    productId: string,
-    plantDetailsId: string | undefined,
-    details: UpdatePlantDto['plantDetails'],
-    tx: DrizzleTx,
-  ): Promise<string> {
-    const payload = mapPlantDetails(details);
-
-    let resolvedId = plantDetailsId;
-    if (plantDetailsId) {
-      await tx
-        .update(plantDetailsTable)
-        .set(payload)
-        .where(eq(plantDetailsTable.id, plantDetailsId));
-    } else {
-      const [created] = await tx
-        .insert(plantDetailsTable)
-        .values({ productId, ...payload })
-        .returning({ id: plantDetailsTable.id });
-      resolvedId = created.id;
-    }
-
-    await tx
-      .delete(plantDetailsTranslationsTable)
-      .where(
-        and(
-          eq(plantDetailsTranslationsTable.plantId, resolvedId!),
-          eq(plantDetailsTranslationsTable.locale, 'bn'),
-        ),
-      );
-
-    const bnPayload = mapPlantDetailsTranslation(
-      resolvedId!,
-      details.translations.bn,
-    );
-    await tx.insert(plantDetailsTranslationsTable).values(bnPayload);
-
-    return resolvedId!;
-  }
-
-  private async upsertCareGuide(
-    productId: string,
-    careGuide: UpdatePlantDto['careGuide'],
-    tx: DrizzleTx,
-  ) {
-    if (!careGuide) return;
-
-    let care = await tx.query.plantCareInstructionsTable.findFirst({
-      where: eq(plantCareInstructionsTable.productId, productId),
-    });
-
-    const en = careGuide.en;
-    if (en) {
-      const carePayload = mapCareInstructions(en);
-
-      if (care) {
-        await tx
-          .update(plantCareInstructionsTable)
-          .set(carePayload)
-          .where(eq(plantCareInstructionsTable.id, care.id));
-      } else {
-        const [created] = await tx
-          .insert(plantCareInstructionsTable)
-          .values({ productId, ...carePayload })
-          .returning();
-        care = created;
-      }
-    }
-
-    if (!care) return;
-
-    const bn = careGuide.bn;
-    if (bn) {
-      await tx
-        .delete(plantCareTranslationsTable)
-        .where(
-          and(
-            eq(plantCareTranslationsTable.careId, care.id),
-            eq(plantCareTranslationsTable.locale, 'bn'),
-          ),
-        );
-
-      const bnPayload = {
-        careId: care.id,
-        locale: 'bn' as const,
-        ...mapCareInstructions(bn),
-      };
-      await tx.insert(plantCareTranslationsTable).values(bnPayload);
     }
   }
 

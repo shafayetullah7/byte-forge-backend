@@ -14,7 +14,7 @@ describe('OrderRepository read-model delegation', () => {
       repository.getSellerOrderDetail('order', 'shop', tx as never),
     ).resolves.toBe(order);
     expect(getExecutor).toHaveBeenCalledWith(tx);
-    const options = findMany.mock.calls[0][0] as object;
+    const options = (findMany.mock.calls as unknown[][])[0][0];
     expect(options).toMatchObject({
       limit: 1,
       with: { items: true, address: true, shipment: true },
