@@ -1,4 +1,4 @@
-import { forwardRef, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { DrizzleModule } from '@/_db/drizzle/drizzle.module';
 import { OrderIntegrationsModule } from '@/libs/integrations/order';
 import { InventoryModule } from '@/modules/inventory/inventory.module';
@@ -37,12 +37,12 @@ import { OrderRepository } from './repositories/order.repository';
 @Module({
   imports: [
     DrizzleModule,
-    forwardRef(() => OrderIntegrationsModule),
+    OrderIntegrationsModule,
     PaymentModule,
     InventoryModule,
     CatalogModule,
     SubscriptionModule,
-    forwardRef(() => UserModule),
+    UserModule,
   ],
   controllers: [
     BuyerOrdersController,

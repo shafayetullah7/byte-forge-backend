@@ -1,4 +1,4 @@
-import { Module, forwardRef } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { DrizzleModule } from '@/_db/drizzle/drizzle.module';
 import { MediaModule } from '@/modules/media/media.module';
 import { InventoryModule } from '@/modules/inventory/inventory.module';
@@ -15,7 +15,6 @@ import {
   ValidatePlantAiThumbnailQuery,
 } from './application/plant-ai';
 import {
-  CatalogStockProjectionCommand,
   CreateCategoryCommand,
   BulkImportCategoriesCommand,
   CreatePlantCommand,
@@ -101,7 +100,7 @@ import {
     ShopModule,
     SubscriptionModule,
     MediaModule,
-    forwardRef(() => InventoryModule),
+    InventoryModule,
   ],
   controllers: [
     AdminCategoriesController,
@@ -162,7 +161,6 @@ import {
     GetPlantAiUsageStatsQuery,
     PlantAiRateLimiterService,
     ValidatePlantAiThumbnailQuery,
-    CatalogStockProjectionCommand,
     CreatePlantCommand,
     UpdatePlantCommand,
     UpdatePlantStatusCommand,
@@ -187,6 +185,6 @@ import {
     UpsertTagGroupTranslationCommand,
     DeleteTagGroupTranslationCommand,
   ],
-  exports: [CatalogQueryService, CatalogStockProjectionCommand],
+  exports: [CatalogQueryService],
 })
 export class CatalogModule {}

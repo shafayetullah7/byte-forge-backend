@@ -1,6 +1,5 @@
-import { forwardRef, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { DrizzleModule } from '@/_db/drizzle/drizzle.module';
-import { OrderModule } from '@/modules/order/order.module';
 import {
   CreateAddressCommand,
   CreateUserCommand,
@@ -11,24 +10,21 @@ import {
 import {
   GetAddressByIdQuery,
   GetAddressesQuery,
-  GetAdminUserQuery,
   GetProfileQuery,
   ListAdminUsersQuery,
   UserQueryService,
 } from './application/queries';
 import {
-  AdminUsersController,
   BuyerAddressesController,
   UserProfileController,
 } from './controllers';
 import { UserAddressRepository, UserRepository } from './repositories';
 
 @Module({
-  imports: [DrizzleModule, forwardRef(() => OrderModule)],
+  imports: [DrizzleModule],
   controllers: [
     UserProfileController,
     BuyerAddressesController,
-    AdminUsersController,
   ],
   providers: [
     UserRepository,
@@ -43,8 +39,7 @@ import { UserAddressRepository, UserRepository } from './repositories';
     DeleteAddressCommand,
     SetDefaultAddressCommand,
     ListAdminUsersQuery,
-    GetAdminUserQuery,
   ],
-  exports: [UserQueryService, CreateUserCommand],
+  exports: [UserQueryService, CreateUserCommand, ListAdminUsersQuery],
 })
 export class UserModule {}

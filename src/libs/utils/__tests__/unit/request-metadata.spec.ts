@@ -11,12 +11,10 @@ describe('request metadata', () => {
     ({
       headers: { 'x-forwarded-for': forwarded },
       socket: { remoteAddress },
-    }) as Request;
+    }) as unknown as Request;
 
   it('retains the first forwarded address for valid proxy headers', () => {
-    expect(getClientIp(request('203.0.113.4, 192.0.2.1'))).toBe(
-      '203.0.113.4',
-    );
+    expect(getClientIp(request('203.0.113.4, 192.0.2.1'))).toBe('203.0.113.4');
     expect(getClientIp(request(['2001:db8::1, 192.0.2.1']))).toBe(
       '2001:db8::1',
     );

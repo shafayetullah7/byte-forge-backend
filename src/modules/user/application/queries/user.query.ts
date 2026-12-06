@@ -15,6 +15,10 @@ export class UserQueryService {
     private readonly userAddressRepository: UserAddressRepository,
   ) {}
 
+  findAdminProfile(userId: string) {
+    return this.userRepository.findAdminProfile(userId);
+  }
+
   getUserSummaries(ids: string[]): Promise<UserSummary[]> {
     return this.userRepository.findSummariesByIds(ids);
   }

@@ -1,4 +1,4 @@
-import { Module, forwardRef } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { DrizzleModule } from '@/_db/drizzle/drizzle.module';
 import { UserModule } from '@/modules/user/user.module';
@@ -37,7 +37,7 @@ import {
   imports: [
     DrizzleModule,
     HashingModule,
-    forwardRef(() => UserModule),
+    UserModule,
     CookieModule,
     OtpModule,
     EventsModule,

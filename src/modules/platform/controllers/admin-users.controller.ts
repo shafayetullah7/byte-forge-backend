@@ -6,11 +6,12 @@ import { I18nLang } from 'nestjs-i18n';
 import { AdminAuthGuard } from '@/libs/guards/admin-auth-guard/admin-auth.guard';
 import { ResponseService } from '@/libs/modules/response/response.service';
 import { ListAdminOrdersQuery } from '@/modules/order/application/queries';
-import { GetAdminUserQuery, ListAdminUsersQuery } from '../application/queries';
+import { ListAdminUsersQuery } from '@/modules/user/application/queries';
+import { GetAdminUserQuery } from '../application/queries/get-admin-user.query';
 import {
   AdminUserIdParamDto,
   AdminUsersQueryDto,
-} from './dto/admin-users-query.dto';
+} from '@/modules/user/controllers/dto/admin-users-query.dto';
 
 @ApiTags('👤 Admin Users')
 @Controller({ path: 'admin/users', version: '1' })

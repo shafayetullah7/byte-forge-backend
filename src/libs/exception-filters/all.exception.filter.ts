@@ -114,7 +114,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
         code: exception.errorCode,
         message: exception.message, // TODO: Consider if CustomExceptions should store i18n keys
         details:
-          this.isProduction() && exception.statusCode >= 500
+          this.isProduction() &&
+          exception.statusCode >= HttpStatus.INTERNAL_SERVER_ERROR
             ? this.i18n.t('message.error.internal', { lang })
             : exception.details || exception.message || 'Unknown error',
         validationErrors: exception.validationErrors,

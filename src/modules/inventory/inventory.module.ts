@@ -1,7 +1,7 @@
-import { Module, forwardRef } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { DrizzleModule } from '@/_db/drizzle/drizzle.module';
 import { ShopModule } from '@/modules/shop/shop.module';
-import { CatalogModule } from '@/modules/catalog/catalog.module';
+import { CatalogStockProjectionModule } from '@/modules/catalog/catalog-stock-projection.module';
 import { InventoryCommandService } from './application/commands/inventory.command';
 import { SellerInventoryService } from './application/seller-inventory.service';
 import { AdjustStockService } from './application/services/adjust-stock.service';
@@ -14,7 +14,7 @@ import { SellerInventoryController } from './controllers/seller-inventory.contro
 import { InventoryRepository } from './repositories/inventory.repository';
 
 @Module({
-  imports: [DrizzleModule, ShopModule, forwardRef(() => CatalogModule)],
+  imports: [DrizzleModule, ShopModule, CatalogStockProjectionModule],
   controllers: [SellerInventoryController],
   providers: [
     InventoryRepository,

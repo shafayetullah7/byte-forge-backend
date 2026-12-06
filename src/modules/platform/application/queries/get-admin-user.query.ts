@@ -1,16 +1,16 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { GetAdminOrderStatsQuery } from '@/modules/order/application/queries';
-import { UserRepository } from '../../repositories/user.repository';
+import { UserQueryService } from '@/modules/user/application/queries/user.query';
 
 @Injectable()
 export class GetAdminUserQuery {
   constructor(
-    private readonly userRepository: UserRepository,
+    private readonly userQueryService: UserQueryService,
     private readonly getAdminOrderStatsQuery: GetAdminOrderStatsQuery,
   ) {}
 
   async execute(userId: string) {
-    const user = await this.userRepository.findAdminProfile(userId);
+    const user = await this.userQueryService.findAdminProfile(userId);
 
     if (!user) {
       throw new NotFoundException('User not found');
