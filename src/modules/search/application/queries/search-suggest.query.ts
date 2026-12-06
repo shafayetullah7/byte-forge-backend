@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, eq, exists, ilike, inArray, or } from 'drizzle-orm';
+import { and, asc, eq, exists, ilike, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import {
   mediaTable,
@@ -7,18 +8,24 @@ import {
   productsTable,
   productTranslationsTable,
 } from '@/_db/drizzle/schema';
-import { shopTable, shopTranslationsTable } from '@/_db/drizzle/schema/shop';
+import {
+  shopAddressTable,
+  shopAddressTranslationsTable,
+  shopTable,
+  shopTranslationsTable,
+} from '@/_db/drizzle/schema/shop';
 import { ShopStatusEnum } from '@/_db/drizzle/enum';
-import { resolveTranslation } from '@/libs/utils/resolve-translation.util';
 import { CheckSellerSubscriptionQuery } from '@/modules/subscription/application/queries/check-seller-subscription.query';
 import type { SearchSuggestQueryDto } from '../../controllers/dto/search-suggest-query.dto';
 import {
-  rankSearchSuggestItems,
+  escapeSearchPattern,
+  searchMatchRank,
   type SearchSuggestCandidate,
 } from './search-suggest.ranking';
 
-/** Per-leg fetch cap before merge (see BL-11). */
-const INTERNAL_LEG_LIMIT = 15;
+const englishProduct = alias(productTranslationsTable, 'english_product');
+const englishShop = alias(shopTranslationsTable, 'english_shop');
+const englishAddress = alias(shopAddressTranslationsTable, 'english_address');
 
 export type SearchSuggestItem = SearchSuggestCandidate;
 
@@ -38,91 +45,42 @@ export class SearchSuggestQuery {
     lang: string = 'en',
   ): Promise<SearchSuggestResult> {
     const search = dto.q.trim();
-    const limit = dto.limit ?? 20;
-
-    const [plants, shops] = await Promise.all([
-      this.fetchPlantCandidates(search, lang),
-      this.fetchShopCandidates(search, lang),
-    ]);
-
-    const items = rankSearchSuggestItems(search, [...plants, ...shops], limit);
-
-    return { items };
-  }
-
-  /**
-   * Keep text + visibility filters aligned with ListPublicPlantsQuery (catalog).
-   */
-  private async fetchPlantCandidates(
-    search: string,
-    lang: string,
-  ): Promise<SearchSuggestCandidate[]> {
-    const searchFilter = this.buildPlantTextSearchCondition(search);
-
-    const baseWhere = and(
-      eq(productsTable.productType, 'plant'),
-      eq(productsTable.status, 'ACTIVE'),
-      exists(
-        this.db.client
-          .select({ id: shopTable.id })
-          .from(shopTable)
-          .where(
-            and(
-              eq(shopTable.id, productsTable.shopId),
-              eq(shopTable.status, 'ACTIVE'),
-            ),
-          ),
-      ),
-      searchFilter,
-      this.checkSellerSubscription.shopHasActiveEntitlement(
-        productsTable.shopId,
-      ),
-    );
+    const pattern = `%${escapeSearchPattern(search)}%`;
+    const now = new Date();
+    const candidates = this.plantCandidates(pattern, lang, now)
+      .unionAll(this.shopCandidates(pattern, lang, now))
+      .as('search_candidates');
 
     const rows = await this.db.client
-      .select({
-        slug: productsTable.slug,
-        name: productTranslationsTable.name,
-        thumbnailId: productsTable.thumbnailId,
-        thumbnailUrl: mediaTable.url,
-        shopName: shopTranslationsTable.name,
-      })
-      .from(productsTable)
-      .leftJoin(mediaTable, eq(mediaTable.id, productsTable.thumbnailId))
-      .leftJoin(
-        productTranslationsTable,
-        and(
-          eq(productTranslationsTable.productId, productsTable.id),
-          eq(productTranslationsTable.locale, lang),
-        ),
+      .select()
+      .from(candidates)
+      .orderBy(
+        asc(searchMatchRank(search, candidates.name, candidates.slug)),
+        asc(sql`lower(${candidates.name})`),
+        asc(candidates.name),
+        asc(candidates.type),
+        asc(candidates.slug),
       )
-      .leftJoin(shopTable, eq(shopTable.id, productsTable.shopId))
-      .leftJoin(
-        shopTranslationsTable,
-        and(
-          eq(shopTranslationsTable.shopId, shopTable.id),
-          eq(shopTranslationsTable.locale, lang),
-        ),
-      )
-      .where(baseWhere)
-      .orderBy(asc(productTranslationsTable.name))
-      .limit(INTERNAL_LEG_LIMIT);
+      .limit(dto.limit ?? 20);
 
-    return rows.map((row) => ({
-      type: 'plant' as const,
-      slug: row.slug,
-      name: row.name ?? row.slug,
-      subtitle: row.shopName ?? undefined,
-      image:
-        row.thumbnailId && row.thumbnailUrl
-          ? { id: row.thumbnailId, url: row.thumbnailUrl }
-          : null,
-    }));
+    return {
+      items: rows.map((row) => ({
+        type: row.type,
+        slug: row.slug,
+        name: row.name,
+        subtitle: row.subtitle ?? undefined,
+        image:
+          row.imageId && row.imageUrl
+            ? { id: row.imageId, url: row.imageUrl }
+            : null,
+      })),
+    };
   }
 
-  private buildPlantTextSearchCondition(search: string) {
-    return or(
-      ilike(productsTable.slug, `%${search}%`),
+  /** Match the public catalog's active, entitled plant visibility policy. */
+  private plantCandidates(pattern: string, lang: string, now: Date) {
+    const searchFilter = or(
+      ilike(productsTable.slug, pattern),
       exists(
         this.db.client
           .select({ id: productTranslationsTable.id })
@@ -130,7 +88,10 @@ export class SearchSuggestQuery {
           .where(
             and(
               eq(productTranslationsTable.productId, productsTable.id),
-              ilike(productTranslationsTable.name, `%${search}%`),
+              or(
+                ilike(productTranslationsTable.name, pattern),
+                ilike(productTranslationsTable.shortDescription, pattern),
+              ),
             ),
           ),
       ),
@@ -142,37 +103,73 @@ export class SearchSuggestQuery {
             and(
               eq(plantDetailsTable.productId, productsTable.id),
               or(
-                ilike(plantDetailsTable.scientificName, `%${search}%`),
-                ilike(plantDetailsTable.commonNames, `%${search}%`),
+                ilike(plantDetailsTable.scientificName, pattern),
+                ilike(plantDetailsTable.commonNames, pattern),
               ),
             ),
           ),
       ),
-      exists(
-        this.db.client
-          .select({ id: productTranslationsTable.id })
-          .from(productTranslationsTable)
-          .where(
-            and(
-              eq(productTranslationsTable.productId, productsTable.id),
-              ilike(productTranslationsTable.shortDescription, `%${search}%`),
-            ),
-          ),
-      ),
     );
+
+    return this.db.client
+      .select({
+        type: sql<'plant' | 'shop'>`'plant'::text`.as('type'),
+        slug: productsTable.slug,
+        name: sql<string>`coalesce(${productTranslationsTable.name}, ${englishProduct.name}, ${productsTable.slug})`.as(
+          'name',
+        ),
+        subtitle: sql<string | null>`coalesce(${shopTranslationsTable.name}, ${englishShop.name})`.as(
+          'subtitle',
+        ),
+        imageId: mediaTable.id,
+        imageUrl: mediaTable.url,
+      })
+      .from(productsTable)
+      .innerJoin(shopTable, eq(shopTable.id, productsTable.shopId))
+      .leftJoin(mediaTable, eq(mediaTable.id, productsTable.thumbnailId))
+      .leftJoin(
+        productTranslationsTable,
+        and(
+          eq(productTranslationsTable.productId, productsTable.id),
+          eq(productTranslationsTable.locale, lang),
+        ),
+      )
+      .leftJoin(
+        englishProduct,
+        and(
+          eq(englishProduct.productId, productsTable.id),
+          eq(englishProduct.locale, 'en'),
+        ),
+      )
+      .leftJoin(
+        shopTranslationsTable,
+        and(
+          eq(shopTranslationsTable.shopId, shopTable.id),
+          eq(shopTranslationsTable.locale, lang),
+        ),
+      )
+      .leftJoin(
+        englishShop,
+        and(eq(englishShop.shopId, shopTable.id), eq(englishShop.locale, 'en')),
+      )
+      .where(
+        and(
+          eq(productsTable.productType, 'plant'),
+          eq(productsTable.status, 'ACTIVE'),
+          eq(shopTable.status, ShopStatusEnum.ACTIVE),
+          searchFilter,
+          this.checkSellerSubscription.shopHasActiveEntitlement(
+            shopTable.id,
+            now,
+          ),
+        ),
+      );
   }
 
-  /**
-   * Keep filters aligned with ListPublicShopsQuery (shop module).
-   */
-  private async fetchShopCandidates(
-    search: string,
-    lang: string,
-  ): Promise<SearchSuggestCandidate[]> {
-    const visibility = eq(shopTable.status, ShopStatusEnum.ACTIVE);
-
+  /** Match the public shop listing's active, entitled shop visibility policy. */
+  private shopCandidates(pattern: string, lang: string, now: Date) {
     const searchFilter = or(
-      ilike(shopTable.slug, `%${search}%`),
+      ilike(shopTable.slug, pattern),
       exists(
         this.db.client
           .select({ id: shopTranslationsTable.id })
@@ -180,61 +177,62 @@ export class SearchSuggestQuery {
           .where(
             and(
               eq(shopTranslationsTable.shopId, shopTable.id),
-              ilike(shopTranslationsTable.name, `%${search}%`),
+              ilike(shopTranslationsTable.name, pattern),
             ),
           ),
       ),
     );
 
-    const where = and(
-      visibility,
-      searchFilter,
-      this.checkSellerSubscription.shopHasActiveEntitlement(shopTable.id),
-    );
-
-    // Relational findMany + correlated exists breaks SQL alias ("shops" vs shopTable).
-    const idRows = await this.db.client
-      .select({ id: shopTable.id })
+    return this.db.client
+      .select({
+        type: sql<'plant' | 'shop'>`'shop'::text`.as('type'),
+        slug: shopTable.slug,
+        name: sql<string>`coalesce(${shopTranslationsTable.name}, ${englishShop.name}, ${shopTable.slug})`.as(
+          'name',
+        ),
+        subtitle: sql<string | null>`coalesce(${shopAddressTranslationsTable.district}, ${englishAddress.district}, case when ${shopTranslationsTable.id} is not null then ${shopTranslationsTable.tagline} else ${englishShop.tagline} end)`.as(
+          'subtitle',
+        ),
+        imageId: mediaTable.id,
+        imageUrl: mediaTable.url,
+      })
       .from(shopTable)
-      .where(where)
-      .limit(INTERNAL_LEG_LIMIT);
-
-    const shopIds = idRows.map((row) => row.id);
-    if (shopIds.length === 0) {
-      return [];
-    }
-
-    const shopsRaw = await this.db.client.query.shopTable.findMany({
-      where: inArray(shopTable.id, shopIds),
-      with: {
-        translations: true,
-        logo: true,
-        shopAddressTable: {
-          with: { translations: true },
-        },
-      },
-    });
-
-    const shopById = new Map(shopsRaw.map((shop) => [shop.id, shop]));
-    const shops = shopIds
-      .map((id) => shopById.get(id))
-      .filter((shop): shop is NonNullable<typeof shop> => shop != null);
-
-    return shops.map((shop) => {
-      const translation = resolveTranslation(shop.translations, lang);
-      const addressTranslation = shop.shopAddressTable
-        ? resolveTranslation(shop.shopAddressTable.translations ?? [], lang)
-        : null;
-      const city = addressTranslation?.district ?? null;
-      const tagline = translation?.tagline ?? null;
-
-      return {
-        type: 'shop' as const,
-        slug: shop.slug,
-        name: translation?.name ?? shop.slug,
-        subtitle: city ?? tagline ?? undefined,
-        image: shop.logo ? { id: shop.logo.id, url: shop.logo.url } : null,
-      };
-    });
+      .leftJoin(mediaTable, eq(mediaTable.id, shopTable.logoId))
+      .leftJoin(
+        shopTranslationsTable,
+        and(
+          eq(shopTranslationsTable.shopId, shopTable.id),
+          eq(shopTranslationsTable.locale, lang),
+        ),
+      )
+      .leftJoin(
+        englishShop,
+        and(eq(englishShop.shopId, shopTable.id), eq(englishShop.locale, 'en')),
+      )
+      .leftJoin(shopAddressTable, eq(shopAddressTable.shopId, shopTable.id))
+      .leftJoin(
+        shopAddressTranslationsTable,
+        and(
+          eq(shopAddressTranslationsTable.addressId, shopAddressTable.id),
+          eq(shopAddressTranslationsTable.locale, lang),
+        ),
+      )
+      .leftJoin(
+        englishAddress,
+        and(
+          eq(englishAddress.addressId, shopAddressTable.id),
+          eq(englishAddress.locale, 'en'),
+        ),
+      )
+      .where(
+        and(
+          eq(shopTable.status, ShopStatusEnum.ACTIVE),
+          searchFilter,
+          this.checkSellerSubscription.shopHasActiveEntitlement(
+            shopTable.id,
+            now,
+          ),
+        ),
+      );
   }
 }

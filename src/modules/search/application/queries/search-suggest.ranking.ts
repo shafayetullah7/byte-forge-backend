@@ -1,3 +1,5 @@
+import { sql, type SQLWrapper } from 'drizzle-orm';
+
 export type SearchSuggestItemType = 'plant' | 'shop';
 
 export type SearchSuggestCandidate = {
@@ -8,35 +10,22 @@ export type SearchSuggestCandidate = {
   image?: { id: string; url: string } | null;
 };
 
-function normalizeForMatch(value: string): string {
-  return value.trim().toLowerCase();
+/** Escape PostgreSQL LIKE metacharacters; user queries are literal text. */
+export function escapeSearchPattern(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&');
 }
 
-/** Lower score = better match. */
-export function scoreSearchMatch(
+/** Rank the complete matching result set before applying the global limit. */
+export function searchMatchRank(
   query: string,
-  name: string,
-  slug: string,
-): number {
-  const q = normalizeForMatch(query);
-  const n = normalizeForMatch(name);
-  const s = normalizeForMatch(slug);
-  if (n.startsWith(q) || s.startsWith(q)) return 0;
-  if (n.includes(q) || s.includes(q)) return 1;
-  return 2;
-}
-
-export function rankSearchSuggestItems(
-  query: string,
-  candidates: SearchSuggestCandidate[],
-  limit: number,
-): SearchSuggestCandidate[] {
-  return [...candidates]
-    .sort((a, b) => {
-      const scoreA = scoreSearchMatch(query, a.name, a.slug);
-      const scoreB = scoreSearchMatch(query, b.name, b.slug);
-      if (scoreA !== scoreB) return scoreA - scoreB;
-      return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
-    })
-    .slice(0, limit);
+  name: SQLWrapper,
+  slug: SQLWrapper,
+) {
+  const escaped = escapeSearchPattern(query);
+  const prefix = `${escaped}%`;
+  const contains = `%${escaped}%`;
+  return sql<number>`case
+    when trim(${name}) ilike ${prefix} or trim(${slug}) ilike ${prefix} then 0
+    when trim(${name}) ilike ${contains} or trim(${slug}) ilike ${contains} then 1
+    else 2 end`;
 }
