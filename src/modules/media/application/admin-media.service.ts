@@ -1,5 +1,6 @@
+import { getCloudinaryResourceType } from '@/libs/modules/cloudinary/cloudinary-upload.options';
+import { validateMediaUpload } from './media-upload-validation.util';
 import {
-  BadRequestException,
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
@@ -31,11 +32,11 @@ export class AdminMediaService {
       allowedMimeTypes: TAllowedMimeType[];
     },
   ): Promise<TMedia> {
-    if (!options.allowedMimeTypes.includes(file.mimetype as TAllowedMimeType)) {
-      throw new BadRequestException(
-        `File type ${file.mimetype} is not allowed for this upload endpoint`,
-      );
-    }
+    validateMediaUpload(
+      file,
+      options.allowedMimeTypes,
+      10 * 1024 * 1024,
+    );
 
     let cloudinaryUpload: UploadApiResponse;
     try {
@@ -57,7 +58,7 @@ export class AdminMediaService {
         url: cloudinaryUpload.secure_url,
       };
 
-      return this.db.client.transaction(async (tx) =>
+      return await this.db.client.transaction(async (tx) =>
         this.mediaRepository.createAdminMedia(
           {
             media: mediaData,
@@ -73,7 +74,10 @@ export class AdminMediaService {
         e,
       );
       try {
-        await this.cloudinaryService.deleteFile(cloudinaryUpload.public_id);
+        await this.cloudinaryService.deleteFile(
+          cloudinaryUpload.public_id,
+          getCloudinaryResourceType(file.mimetype, cloudinaryUpload.secure_url),
+        );
       } catch (deleteError) {
         this.logger.error(
           `Rollback failed for admin media ${cloudinaryUpload.public_id}`,
@@ -112,6 +116,10 @@ export class AdminMediaService {
       if (mediaRecord.cloudinaryMedia?.publicKey) {
         await this.cloudinaryService.deleteFile(
           mediaRecord.cloudinaryMedia.publicKey,
+          getCloudinaryResourceType(
+            mediaRecord.media.mimeType,
+            mediaRecord.media.url,
+          ),
         );
       }
     });

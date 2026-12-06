@@ -1,10 +1,12 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { CloudinaryProvider } from './cloudinary.provider';
 import { UploadApiResponse } from 'cloudinary';
-import { Readable } from 'stream';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import { ErrorCode } from '@/libs/modules/response/dto/error.schema';
-import { buildCloudinaryUploadOptions } from './cloudinary-upload.options';
+import {
+  buildCloudinaryUploadOptions,
+  type CloudinaryResourceType,
+} from './cloudinary-upload.options';
 
 @Injectable()
 export class CloudinaryService {
@@ -50,9 +52,18 @@ export class CloudinaryService {
   /**
    * Delete a file by public_id
    */
-  async deleteFile(publicId: string): Promise<void> {
+  async deleteFile(
+    publicId: string,
+    resourceType: CloudinaryResourceType = 'image',
+  ): Promise<void> {
     try {
-      await this.cloudinaryProvider.client.uploader.destroy(publicId);
+      const response = await this.cloudinaryProvider.client.uploader.destroy(
+        publicId,
+        { resource_type: resourceType, invalidate: true },
+      );
+      if (response.result !== 'ok' && response.result !== 'not found') {
+        throw new Error('Cloudinary did not confirm deletion');
+      }
     } catch (error: unknown) {
       console.error('Cloudinary Delete Error:', error);
       const errorMessage =
@@ -88,14 +99,14 @@ export class CloudinaryService {
               ),
             );
           }
-          resolve(result as UploadApiResponse);
+          if (!result?.public_id || !result.secure_url) {
+            return reject(new Error('Incomplete Cloudinary upload response'));
+          }
+          resolve(result);
         },
       );
-      const readable = new Readable();
-      readable._read = () => {};
-      readable.push(buffer);
-      readable.push(null);
-      readable.pipe(uploadStream);
+      uploadStream.once('error', reject);
+      uploadStream.end(buffer);
     });
   }
 }

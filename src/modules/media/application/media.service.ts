@@ -1,3 +1,5 @@
+import { getCloudinaryResourceType } from '@/libs/modules/cloudinary/cloudinary-upload.options';
+import { validateMediaUpload } from './media-upload-validation.util';
 import { CloudinaryService } from '@/libs/modules/cloudinary/cloudinary.service';
 import { AppLoggerService } from '@/libs/modules/logger/app.logger.service';
 import { TAuthenticUser } from '@/libs/types';
@@ -15,18 +17,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { UploadApiResponse } from 'cloudinary';
-import {
-  and,
-  asc,
-  eq,
-  getTableColumns,
-  gt,
-  inArray,
-  SQL,
-} from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, gt, inArray, SQL } from 'drizzle-orm';
 import { PgTransaction } from 'drizzle-orm/pg-core';
 import { MediaRepository } from '../repositories/media.repository';
-import { TAllowedMimeType } from '@/_db/drizzle/enum/mime.type.enum';
+import {
+  AllowedMimeType,
+  TAllowedMimeType,
+} from '@/_db/drizzle/enum/mime.type.enum';
 import { DrizzleTx } from '@/_db/drizzle/types';
 import { resolveSellerUploadFolder } from './media-upload-folder.util';
 
@@ -55,6 +52,7 @@ export class MediaService {
     folder?: string;
   }) {
     const { file, authenticUser, folder } = payload;
+    validateMediaUpload(file, Object.values(AllowedMimeType), 3 * 1024 * 1024);
     const uploadFolder = resolveSellerUploadFolder(
       authenticUser.user.id,
       folder,
@@ -100,7 +98,10 @@ export class MediaService {
         e,
       );
       try {
-        await this.cloudinaryService.deleteFile(cloudinaryUpload.public_id);
+        await this.cloudinaryService.deleteFile(
+          cloudinaryUpload.public_id,
+          getCloudinaryResourceType(file.mimetype, cloudinaryUpload.secure_url),
+        );
         this.logger.warn(
           `Rolled back Cloudinary file: ${cloudinaryUpload.public_id}`,
         );
@@ -144,7 +145,10 @@ export class MediaService {
         await this.mediaRepository.deleteMedia(media.id, tx);
 
         if (cloudinaryMedia?.id) {
-          await this.cloudinaryService.deleteFile(cloudinaryMedia.publicKey);
+          await this.cloudinaryService.deleteFile(
+            cloudinaryMedia.publicKey,
+            getCloudinaryResourceType(media.mimeType, media.url),
+          );
         }
       });
     } catch (error) {
