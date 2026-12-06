@@ -42,7 +42,7 @@ describe('checkout orchestration regression', () => {
       removeOrderedItems: jest.fn().mockResolvedValue(undefined),
     };
     const address = {
-      findById: jest.fn().mockResolvedValue({
+      getAddressById: jest.fn().mockResolvedValue({
         userId: 'buyer',
         districtId: 'district',
       }),
@@ -201,7 +201,7 @@ describe('checkout orchestration regression', () => {
     expect(result.totalAmount).toBe('1.59');
     expect(result.orders[0].shopName).toBe('Shop a');
     expect(s.payment.resolveActivePaymentMethod).not.toHaveBeenCalled();
-    expect(s.address.findById).not.toHaveBeenCalled();
+    expect(s.address.getAddressById).not.toHaveBeenCalled();
     expect(s.repository.createOrderGroup).not.toHaveBeenCalled();
     expect(s.orderPayments.createPending).not.toHaveBeenCalled();
     expect(s.inventory.reserveForOrder).not.toHaveBeenCalled();
@@ -238,7 +238,7 @@ describe('checkout orchestration regression', () => {
 
   it('rejects another buyer’s saved address in preview', async () => {
     const s = setup();
-    s.address.findById.mockResolvedValueOnce({
+    s.address.getAddressById.mockResolvedValueOnce({
       userId: 'another-buyer',
       districtId: 'district',
     });
@@ -255,7 +255,7 @@ describe('checkout orchestration regression', () => {
   it('reads the shipping address under the order transaction lock', async () => {
     const s = setup();
     await s.command.execute(s.params);
-    expect(s.address.findById).toHaveBeenCalledWith(s.params.addressId, {
+    expect(s.address.getAddressById).toHaveBeenCalledWith(s.params.addressId, {
       tx: s.tx,
       lock: true,
     });

@@ -13,3 +13,7 @@ Audit remaining unbounded reads, duplicate domain rules, and transaction edge ca
 ## Shared domain rules
 
 Buyer and seller cancellation retain separate authorization, transition checks, idempotency, response mapping and event payloads. A single persistence helper handles payment synchronization, saving, inventory release and status history under the caller's existing transaction. Article and campaign edit/delete policies use the same canonical functions; their distinct submission content requirements and error messages remain separate. Compatibility exports remain for existing policy callers.
+
+## Pass-through integration cleanup
+
+Order now uses the already-exported UserQueryService and ReviewQueryService directly. Removed the two single-method adapters and their integration module. The cart adapter remains because it composes cart reads and writes. Transaction arguments, checkout ownership checks and review enrichment are unchanged. Existing checkout tests exercise the direct user service mock; full application smoke verifies dependency injection. The remaining architecture checks run in CI.

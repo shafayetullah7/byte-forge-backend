@@ -14,10 +14,8 @@ import {
   ProductStatusEnum,
   ShopStatusEnum,
 } from '@/_db/drizzle/enum';
-import {
-  OrderCartIntegration,
-  OrderUserAddressIntegration,
-} from '@/libs/integrations/order';
+import { OrderCartIntegration } from '@/libs/integrations/order';
+import { UserQueryService } from '@/modules/user/application/queries/user.query';
 import { getCartQuantityError } from '@/libs/cart/quantity.util';
 import { formatMoney, lineTotalMinor } from '@/libs/cart/money.util';
 import {
@@ -51,8 +49,7 @@ import type {
 } from './place-order.command.types';
 
 /**
- * Checkout orchestration. Cross-module cart/address/payment access goes through
- * `@/libs/integrations/order` until Cart/Address modules are fully decoupled.
+ * Checkout orchestration using exported Cart, User and Payment services.
  */
 @Injectable()
 export class PlaceOrderCommand {
@@ -60,7 +57,7 @@ export class PlaceOrderCommand {
 
   constructor(
     private readonly cartIntegration: OrderCartIntegration,
-    private readonly addressIntegration: OrderUserAddressIntegration,
+    private readonly userQueryService: UserQueryService,
     private readonly orderRepository: OrderRepository,
     private readonly db: DrizzleService,
     private readonly paymentQueryService: PaymentQueryService,
@@ -118,7 +115,7 @@ export class PlaceOrderCommand {
           tx,
         );
 
-      const address = await this.addressIntegration.findById(params.addressId, {
+      const address = await this.userQueryService.getAddressById(params.addressId, {
         tx,
         lock: true,
       });

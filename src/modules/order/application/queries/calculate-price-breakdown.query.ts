@@ -1,8 +1,6 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import {
-  OrderCartIntegration,
-  OrderUserAddressIntegration,
-} from '@/libs/integrations/order';
+import { OrderCartIntegration } from '@/libs/integrations/order';
+import { UserQueryService } from '@/modules/user/application/queries/user.query';
 import { formatMoney } from '@/libs/cart/money.util';
 import {
   assertOrderAmount,
@@ -55,7 +53,7 @@ export class CalculatePriceBreakdownQuery {
 
   constructor(
     private readonly cartIntegration: OrderCartIntegration,
-    private readonly addressIntegration: OrderUserAddressIntegration,
+    private readonly userQueryService: UserQueryService,
     private readonly orderRepository: OrderRepository,
   ) {}
 
@@ -71,7 +69,7 @@ export class CalculatePriceBreakdownQuery {
       if (!cart || !cart.userId) {
         throw new NotFoundException('Shipping address not found');
       }
-      const address = await this.addressIntegration.findById(addressId);
+      const address = await this.userQueryService.getAddressById(addressId);
       if (!address || address.userId !== cart.userId) {
         throw new NotFoundException('Shipping address not found');
       }

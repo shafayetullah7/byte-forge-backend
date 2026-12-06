@@ -18,9 +18,11 @@ describe('persistOrderCancellation', () => {
       notes: 'Cancellation reason',
     };
     const repository = {
-      getOrderItemsByOrderId: jest.fn().mockResolvedValue([
-        { variantId: 'variant', quantity: 2, productName: 'Plant' },
-      ]),
+      getOrderItemsByOrderId: jest
+        .fn()
+        .mockResolvedValue([
+          { variantId: 'variant', quantity: 2, productName: 'Plant' },
+        ]),
       save: jest.fn().mockResolvedValue(undefined),
       createOrderStatusHistory: jest.fn().mockResolvedValue(undefined),
     };

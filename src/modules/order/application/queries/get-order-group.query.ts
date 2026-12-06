@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { OrderReviewIntegration } from '@/libs/integrations/order';
+import { ReviewQueryService } from '@/modules/review/application/queries';
 import { CatalogQueryService } from '@/modules/catalog/application/queries';
 import { OrderRepository } from '../../repositories/order.repository';
 import { mapBuyerOrderGroupDetail } from '../../mappers/buyer-order-group.mapper';
@@ -12,7 +12,7 @@ import {
 export class GetOrderGroupQuery {
   constructor(
     private readonly orderRepository: OrderRepository,
-    private readonly reviewIntegration: OrderReviewIntegration,
+    private readonly reviewQueryService: ReviewQueryService,
     private readonly catalogQueryService: CatalogQueryService,
   ) {}
 
@@ -31,7 +31,7 @@ export class GetOrderGroupQuery {
       order.items.map((item) => item.id),
     );
     const reviewByOrderItem =
-      await this.reviewIntegration.getReviewStatusesForOrderItems(itemIds);
+      await this.reviewQueryService.getReviewStatusesForOrderItems(itemIds);
 
     const productSummaries = await loadProductSummaries(
       this.catalogQueryService,

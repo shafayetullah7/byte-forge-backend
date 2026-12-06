@@ -43,7 +43,7 @@ describe('PlaceOrderCommand checkout validation', () => {
     const command = new PlaceOrderCommand(
       integration as never,
       {
-        findById: jest.fn().mockResolvedValue({ userId: 'buyer' }),
+        getAddressById: jest.fn().mockResolvedValue({ userId: 'buyer' }),
       } as never,
       orderRepository as never,
       db as never,
