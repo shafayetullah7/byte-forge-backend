@@ -25,6 +25,7 @@ import {
   ApiUnauthorizedResponse,
 } from '@/libs/decorators/api-error.decorator';
 import { AdminAuthGuard } from '@/libs/guards/admin-auth-guard/admin-auth.guard';
+import { RateLimit } from '@/libs/security/request-rate-limit.guard';
 import {
   AdminCsrfGuard,
   AdminOriginGuard,
@@ -67,6 +68,13 @@ export class AdminAuthController {
   @ApiBadRequestResponse()
   @ApiConflictResponse('Email or username already exists', 'DUPLICATE_ENTRY')
   @ApiErrorResponse(429, 'Rate limit exceeded', 'TOO_MANY_REQUESTS')
+  @RateLimit({
+    name: 'admin-otp-request',
+    perIp: 5,
+    global: 30,
+    windowMs: 300_000,
+    perEmail: 3,
+  })
   @Post('register/request-otp')
   async requestRegistrationOtp(
     @Body({ schema: CreateLocalAdminDtoSchema }) payload: CreateLocalAdminDto,
@@ -93,6 +101,13 @@ export class AdminAuthController {
   @ApiResponse({ status: 201, description: 'Admin successfully registered' })
   @ApiBadRequestResponse('INVALID_OTP')
   @HttpCode(HttpStatus.CREATED)
+  @RateLimit({
+    name: 'admin-otp-complete',
+    perIp: 20,
+    global: 100,
+    windowMs: 300_000,
+    perEmail: 5,
+  })
   @Post('register')
   async completeRegistration(
     @Body({ schema: CompleteLocalAdminDtoSchema })
@@ -116,6 +131,13 @@ export class AdminAuthController {
   })
   @ApiResponse({ status: 200, description: 'Admin successfully logged in' })
   @ApiUnauthorizedResponse()
+  @RateLimit({
+    name: 'admin-login',
+    perIp: 20,
+    global: 100,
+    windowMs: 900_000,
+    perEmail: 5,
+  })
   @Post('login')
   async login(
     @Body({ schema: loginLocalAdminSchema }) payload: LoginLocalAdminInput,
@@ -171,6 +193,12 @@ export class AdminAuthController {
   @ApiResponse({ status: 200, description: 'Tokens refreshed successfully' })
   @ApiUnauthorizedResponse()
   @UseGuards(AdminCsrfGuard)
+  @RateLimit({
+    name: 'admin-refresh',
+    perIp: 60,
+    global: 300,
+    windowMs: 60_000,
+  })
   @Post('refresh')
   async refresh(
     @Req() req: Request,

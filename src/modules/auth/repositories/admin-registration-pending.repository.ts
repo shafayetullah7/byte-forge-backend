@@ -26,11 +26,12 @@ export class AdminRegistrationPendingRepository {
     tx?: DrizzleTx,
   ): Promise<TAdminRegistrationPending | null> {
     const executor = this.db.getExecutor(tx);
-    const [row] = await executor
+    const query = executor
       .select()
       .from(adminRegistrationPendingTable)
       .where(eq(adminRegistrationPendingTable.email, email))
       .limit(1);
+    const [row] = await (tx ? query.for('update') : query);
 
     return row ?? null;
   }

@@ -12,6 +12,13 @@ export class AdminRegistrationRateLimitRepository {
   constructor(private readonly db: DrizzleService) {}
 
   async getLastOtpSentAtForUpdate(tx: DrizzleTx): Promise<Date | null> {
+    await tx
+      .insert(adminRegistrationRateLimitTable)
+      .values({
+        id: ADMIN_REGISTRATION_RATE_LIMIT_GLOBAL_ID,
+        lastOtpSentAt: new Date(0),
+      })
+      .onConflictDoNothing();
     const [row] = await tx
       .select({
         lastOtpSentAt: adminRegistrationRateLimitTable.lastOtpSentAt,

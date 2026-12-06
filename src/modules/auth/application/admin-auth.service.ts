@@ -1,7 +1,5 @@
 import {
-  BadRequestException,
   Injectable,
-  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { DeviceInfo, TAdmin, TSession } from '@/_db/drizzle/schema';
@@ -59,7 +57,7 @@ export class AdminAuthService {
     const [admin] = await this.adminLocalAuthService.getLocalAdmin({ email });
 
     if (!admin) {
-      throw new NotFoundException('Admin not found');
+      throw new UnauthorizedException('Invalid credentials');
     }
 
     const passMatch = await this.hashingService.compare(
@@ -68,7 +66,7 @@ export class AdminAuthService {
     );
 
     if (!passMatch) {
-      throw new BadRequestException('Invalid password');
+      throw new UnauthorizedException('Invalid credentials');
     }
 
     const session = await this.adminSessionService.createAdminAuthSession({

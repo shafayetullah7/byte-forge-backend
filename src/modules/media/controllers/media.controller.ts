@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { RateLimit } from '@/libs/security/request-rate-limit.guard';
 import { MediaService } from '../application/media.service';
 import { TAuthenticUser } from '@/libs/types';
 import { UserAuthGuard } from '@/libs/guards/user-auth-guard/user-auth.guard';
@@ -56,11 +57,23 @@ export class MediaController {
   @ApiResponse({ status: 201, description: 'File uploaded successfully' })
   @ApiBadRequestResponse('INVALID_FILE_TYPE')
   @ApiUnauthorizedResponse()
+  @RateLimit({
+    name: 'media-upload',
+    perIp: 30,
+    global: 120,
+    windowMs: 60_000,
+  })
   @Post('upload')
   @UseGuards(UserAuthGuard)
   @UseInterceptors(
     FileInterceptor('file', {
-      limits: { fileSize: 3 * 1024 * 1024 }, // 3MB limit
+      limits: {
+        fileSize: 3 * 1024 * 1024,
+        files: 1,
+        fields: 5,
+        parts: 7,
+        fieldSize: 1024,
+      },
       fileFilter: (req, file, callback) => {
         if (
           !Object.values(AllowedMimeType).includes(

@@ -10,6 +10,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { RateLimit } from '@/libs/security/request-rate-limit.guard';
 import {
   ApiConsumes,
   ApiOperation,
@@ -72,10 +73,22 @@ export class AdminMediaController {
   @ApiResponse({ status: 201, description: 'File uploaded successfully' })
   @ApiBadRequestResponse()
   @ApiUnauthorizedResponse()
+  @RateLimit({
+    name: 'media-upload',
+    perIp: 30,
+    global: 120,
+    windowMs: 60_000,
+  })
   @Post('upload')
   @UseInterceptors(
     FileInterceptor('file', {
-      limits: { fileSize: 10 * 1024 * 1024 },
+      limits: {
+        fileSize: 10 * 1024 * 1024,
+        files: 1,
+        fields: 5,
+        parts: 7,
+        fieldSize: 1024,
+      },
       fileFilter: createMimeFilter(ALL_ALLOWED_MIME_TYPES),
     }),
   )
@@ -107,10 +120,22 @@ export class AdminMediaController {
   @ApiResponse({ status: 201, description: 'Image uploaded successfully' })
   @ApiBadRequestResponse()
   @ApiUnauthorizedResponse()
+  @RateLimit({
+    name: 'media-upload',
+    perIp: 30,
+    global: 120,
+    windowMs: 60_000,
+  })
   @Post('upload/image')
   @UseInterceptors(
     FileInterceptor('file', {
-      limits: { fileSize: 3 * 1024 * 1024 },
+      limits: {
+        fileSize: 3 * 1024 * 1024,
+        files: 1,
+        fields: 5,
+        parts: 7,
+        fieldSize: 1024,
+      },
       fileFilter: createMimeFilter([...ImageMimeType]),
     }),
   )

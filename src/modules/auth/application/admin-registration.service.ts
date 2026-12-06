@@ -48,15 +48,13 @@ export class AdminRegistrationService {
     await this.assertEmailAvailable(email, lang);
     await this.assertUserNameAvailable(userName, email, lang);
 
-    const hashedPassword = await this.hashingService.hash(password);
-    const otp = this.otpService.generateOtp();
-    const hashedOtp = await this.hashingService.hash(otp);
-
-    const expiresAt = new Date();
-    expiresAt.setMinutes(expiresAt.getMinutes() + OTP_EXPIRY_MINUTES);
-
-    await this.drizzle.transaction(async (tx) => {
+    const { otp, expiresAt } = await this.drizzle.transaction(async (tx) => {
       await this.rateLimiter.assertCanSendOtp(tx, lang);
+
+      const hashedPassword = await this.hashingService.hash(password);
+      const otp = this.otpService.generateOtp();
+      const hashedOtp = await this.hashingService.hash(otp);
+      const expiresAt = new Date(Date.now() + OTP_EXPIRY_MINUTES * 60_000);
 
       await this.pendingRepository.upsertPendingRegistration(
         {
@@ -72,6 +70,7 @@ export class AdminRegistrationService {
       );
 
       await this.rateLimiter.recordOtpSent(tx);
+      return { otp, expiresAt };
     });
 
     this.eventEmitter.emit(
@@ -116,10 +115,15 @@ export class AdminRegistrationService {
         tx,
       );
 
-      if (!lockedPending) {
+      if (
+        !lockedPending ||
+        lockedPending.hashedPassword !== pending.hashedPassword ||
+        lockedPending.hashedOtp !== pending.hashedOtp
+      ) {
         throw this.invalidOtp(lang);
       }
 
+      this.assertPayloadMatchesPending(payload, lockedPending, lang);
       await this.verifyPendingOtp(lockedPending, payload.otp, lang);
 
       const createdAdmin = await this.adminService.createAdmin(

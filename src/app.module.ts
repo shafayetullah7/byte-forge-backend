@@ -10,7 +10,8 @@ import * as path from 'path';
 import { ConfigModule } from '@nestjs/config';
 import configuration from './_config/configuration';
 import { envSchema } from './_config/env.schema';
-import { APP_FILTER, APP_PIPE } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
+import { RequestRateLimitGuard } from './libs/security/request-rate-limit.guard';
 import { HashingModule } from './libs/modules/hashing/hashing.module';
 import { CookieModule } from './libs/modules/cookie/cookie.module';
 import { ResponseModule } from './libs/modules/response/response.module';
@@ -107,6 +108,7 @@ import { SearchModule } from './modules/search/search.module';
   controllers: [],
   providers: [
     GuestTokenMiddleware,
+    { provide: APP_GUARD, useClass: RequestRateLimitGuard },
     {
       provide: APP_FILTER,
       useClass: AllExceptionsFilter,
