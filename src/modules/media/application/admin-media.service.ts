@@ -11,7 +11,6 @@ import { CloudinaryService } from '@/libs/modules/cloudinary/cloudinary.service'
 import { AppLoggerService } from '@/libs/modules/logger/app.logger.service';
 import { AuthenticAdmin } from '@/libs/types';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import { TMedia, TNewMedia } from '@/_db/drizzle/schema';
 import { MediaRepository } from '../repositories/media.repository';
 import { TAllowedMimeType } from '@/_db/drizzle/enum/mime.type.enum';
 
@@ -31,7 +30,7 @@ export class AdminMediaService {
       folder: string;
       allowedMimeTypes: TAllowedMimeType[];
     },
-  ): Promise<TMedia> {
+  ) {
     validateMediaUpload(file, options.allowedMimeTypes, 10 * 1024 * 1024);
 
     let cloudinaryUpload: UploadApiResponse;
@@ -47,7 +46,7 @@ export class AdminMediaService {
     }
 
     try {
-      const mediaData: TNewMedia = {
+      const mediaData = {
         fileName: file.originalname,
         mimeType: file.mimetype as TAllowedMimeType,
         size: file.size,

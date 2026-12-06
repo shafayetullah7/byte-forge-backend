@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { shopTable } from '@/_db/drizzle/schema/shop';
 import { CheckSellerSubscriptionQuery } from '@/modules/subscription/application/queries/check-seller-subscription.query';
 import type { ListCampaignsFeedQueryDto } from '../../controllers/dto/list-campaigns-feed-query.dto';
-import { CampaignRepository } from '../../repositories/campaign.repository';
+import {
+  buildCampaignFeedEntitlementCondition,
+  CampaignRepository,
+} from '../../repositories/campaign.repository';
 
 @Injectable()
 export class ListPublicCampaignsFeedQuery {
@@ -21,11 +23,10 @@ export class ListPublicCampaignsFeedQuery {
         page,
         limit,
         now,
-        shopEntitlementCondition:
-          this.checkSellerSubscription.shopHasActiveEntitlement(
-            shopTable.id,
-            now,
-          ),
+        shopEntitlementCondition: buildCampaignFeedEntitlementCondition(
+          this.checkSellerSubscription,
+          now,
+        ),
       },
       lang,
     );

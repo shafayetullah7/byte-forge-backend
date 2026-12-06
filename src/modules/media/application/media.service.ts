@@ -5,37 +5,24 @@ import { AppLoggerService } from '@/libs/modules/logger/app.logger.service';
 import { TAuthenticUser } from '@/libs/types';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import {
-  cloudinaryMediaTable,
-  mediaTable,
-  TNewMedia,
-  userUploadMediaTable,
-} from '@/_db/drizzle/schema';
-import {
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
 import { UploadApiResponse } from 'cloudinary';
-import { and, asc, eq, getTableColumns, gt, inArray, SQL } from 'drizzle-orm';
-import { PgTransaction } from 'drizzle-orm/pg-core';
 import { MediaRepository } from '../repositories/media.repository';
+import {
+  readAllUserMedia,
+  readUserMedia,
+  type UserMediaReadOptions,
+} from '../repositories/media-user.read';
 import {
   AllowedMimeType,
   TAllowedMimeType,
 } from '@/_db/drizzle/enum/mime.type.enum';
 import { DrizzleTx } from '@/_db/drizzle/types';
 import { resolveSellerUploadFolder } from './media-upload-folder.util';
-
-type QueryOptions = {
-  userId?: string;
-  used?: boolean;
-  mediaIds?: string[];
-  transactionInfo?: {
-    transaction?: PgTransaction<any, any, any>;
-    lock?: boolean;
-  };
-};
 
 @Injectable()
 export class MediaService {
@@ -71,7 +58,7 @@ export class MediaService {
     }
 
     try {
-      const mediaData: TNewMedia = {
+      const mediaData = {
         fileName: file.originalname,
         mimeType: file.mimetype as TAllowedMimeType,
         size: file.size,
@@ -164,66 +151,11 @@ export class MediaService {
   }
 
   async getAllMedia(authenticUser: TAuthenticUser) {
-    const mediaRecords = await this.db.client
-      .select({
-        media: getTableColumns(mediaTable),
-        userUploadMedia: getTableColumns(userUploadMediaTable),
-        cloudinaryMedia: getTableColumns(cloudinaryMediaTable),
-      })
-      .from(mediaTable)
-      .innerJoin(
-        userUploadMediaTable,
-        eq(mediaTable.id, userUploadMediaTable.mediaId),
-      )
-      .leftJoin(
-        cloudinaryMediaTable,
-        eq(mediaTable.id, cloudinaryMediaTable.mediaId),
-      )
-      .where(eq(userUploadMediaTable.userId, authenticUser.user.id));
-
-    return mediaRecords;
+    return readAllUserMedia(this.db, authenticUser.user.id);
   }
 
-  async getUserMedia(queryOptions: QueryOptions) {
-    const { transactionInfo = {}, used, userId, mediaIds } = queryOptions;
-    const { transaction, lock } = transactionInfo;
-    if (mediaIds?.length === 0) return [];
-
-    const executor = transaction || this.db.client;
-
-    const conditions: SQL[] = [];
-
-    if (mediaIds?.length) {
-      conditions.push(inArray(mediaTable.id, mediaIds));
-    }
-    if (userId) {
-      conditions.push(eq(userUploadMediaTable.userId, userId));
-    }
-    if (used !== undefined) {
-      if (used) {
-        conditions.push(gt(mediaTable.usesCount, 0));
-      } else {
-        conditions.push(eq(mediaTable.usesCount, 0));
-      }
-    }
-    const query = executor
-      .select({
-        media: getTableColumns(mediaTable),
-        userUploadMedia: getTableColumns(userUploadMediaTable),
-      })
-      .from(mediaTable)
-      .innerJoin(
-        userUploadMediaTable,
-        eq(mediaTable.id, userUploadMediaTable.mediaId),
-      )
-      .where(and(...conditions));
-
-    const mediaRecords = await (
-      lock
-        ? query.orderBy(asc(mediaTable.id)).for('update', { of: mediaTable })
-        : query
-    ).execute();
-    return mediaRecords;
+  async getUserMedia(queryOptions: UserMediaReadOptions) {
+    return readUserMedia(this.db, queryOptions);
   }
 
   async useMedia(

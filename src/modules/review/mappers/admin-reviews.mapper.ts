@@ -1,20 +1,13 @@
 import { resolveTranslation } from '@/libs/utils/resolve-translation.util';
 import { mapReviewImages } from '@/libs/utils/map-review-images.util';
-import type {
-  TProductTranslation,
-  TShopTranslation,
-} from '@/_db/drizzle/schema';
 import type { ReviewWithAdminRelations } from '../repositories/review.repository.types';
 
 export function mapAdminReview(review: ReviewWithAdminRelations, lang: string) {
   const productTranslation = review.product
-    ? resolveTranslation<TProductTranslation>(review.product.translations, lang)
+    ? resolveTranslation(review.product.translations, lang)
     : null;
   const shopTranslation = review.product?.shop
-    ? resolveTranslation<TShopTranslation>(
-        review.product.shop.translations,
-        lang,
-      )
+    ? resolveTranslation(review.product.shop.translations, lang)
     : null;
 
   return {

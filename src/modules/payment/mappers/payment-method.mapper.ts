@@ -1,4 +1,3 @@
-import type { PaymentMethodWithLogo } from '@/_db/drizzle/schema/payment/payment-methods.schema';
 import { PaymentMethodEnum } from '@/_db/drizzle/enum/payment-method.enum';
 
 export interface PaymentMethodResponse {
@@ -22,8 +21,13 @@ export interface PublicPaymentMethodResponse {
   description: string | null;
 }
 
+type PaymentMethodDetails = Omit<
+  PaymentMethodResponse,
+  'createdAt' | 'updatedAt'
+> & { createdAt: Date; updatedAt: Date };
+
 export function toPaymentMethodResponse(
-  row: PaymentMethodWithLogo,
+  row: PaymentMethodDetails,
 ): PaymentMethodResponse {
   return {
     id: row.id,
@@ -38,9 +42,9 @@ export function toPaymentMethodResponse(
   };
 }
 
-export function toPublicPaymentMethodResponse(
-  row: PaymentMethodWithLogo,
-): PublicPaymentMethodResponse {
+export function toPublicPaymentMethodResponse<
+  T extends PublicPaymentMethodResponse,
+>(row: T): PublicPaymentMethodResponse {
   return {
     id: row.id,
     key: row.key,

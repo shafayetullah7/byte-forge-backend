@@ -39,7 +39,13 @@ describe('ListPublicCampaignsFeedQuery', () => {
 
     const result = await query.execute({ page: 1, limit: 8 }, 'en');
 
-    expect(shopHasActiveEntitlement).toHaveBeenCalled();
+    expect(shopHasActiveEntitlement).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.any(Date),
+    );
+    expect(shopHasActiveEntitlement.mock.calls[0][1]).toBe(
+      listPublicFeedPage.mock.calls[0][0].now,
+    );
     expect(listPublicFeedPage).toHaveBeenCalledWith(
       expect.objectContaining({
         page: 1,

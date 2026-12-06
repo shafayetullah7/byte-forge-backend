@@ -26,6 +26,7 @@ import {
   ShopStatusEnum,
 } from '@/_db/drizzle/enum';
 import { shopTable } from '@/_db/drizzle/schema/shop';
+import type { CheckSellerSubscriptionQuery } from '@/modules/subscription/application/queries/check-seller-subscription.query';
 import { paginate } from '@/libs/utils/pagination.util';
 import { resolveTranslation } from '@/libs/utils/resolve-translation.util';
 import { mapPublicShopCampaign } from '../mappers/public-shop-campaign.mapper';
@@ -43,6 +44,13 @@ export type {
   CampaignTranslationInput,
   SellerCampaignListQuery,
 } from './campaign.repository.types';
+
+export function buildCampaignFeedEntitlementCondition(
+  subscription: Pick<CheckSellerSubscriptionQuery, 'shopHasActiveEntitlement'>,
+  now: Date,
+): SQL {
+  return subscription.shopHasActiveEntitlement(shopTable.id, now);
+}
 
 @Injectable()
 export class CampaignRepository {

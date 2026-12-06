@@ -83,9 +83,7 @@ describe('computeStockStatus', () => {
   });
 
   it('returns null available when tracking is disabled', () => {
-    const result = computeStockStatus(
-      inventory({ trackInventory: false }),
-    );
+    const result = computeStockStatus(inventory({ trackInventory: false }));
     expect(result.availableQuantity).toBeNull();
     expect(result.maxQuantity).toBe(UNTRACKED_AVAILABLE_QUANTITY);
   });
