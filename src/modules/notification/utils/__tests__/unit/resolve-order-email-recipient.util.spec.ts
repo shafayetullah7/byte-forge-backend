@@ -36,6 +36,28 @@ describe('resolveOrderEmailRecipient', () => {
     );
   });
 
+  it('ignores unchanged status events', () => {
+    const payload = {
+      ...base,
+      fromStatus: OrderStatusEnum.PROCESSING,
+      toStatus: OrderStatusEnum.PROCESSING,
+    };
+    expect(resolveOrderEmailRecipient(payload)).toBeNull();
+    expect(resolveOrderEmailTemplateKey(payload)).toBeNull();
+  });
+
+  it.each([
+    [OrderStatusEnum.CONFIRMED, 'orderPacked'],
+    [OrderStatusEnum.SHIPPED, 'orderShipped'],
+    [OrderStatusEnum.DELIVERED, 'orderDelivered'],
+    [OrderStatusEnum.COMPLETED, 'orderCompleted'],
+    [OrderStatusEnum.CANCELLED, 'orderCancelledBySeller'],
+  ])('routes %s to the buyer', (toStatus, template) => {
+    const payload = { ...base, toStatus };
+    expect(resolveOrderEmailRecipient(payload)).toBe('buyer');
+    expect(resolveOrderEmailTemplateKey(payload)).toBe(template);
+  });
+
   it('notifies seller when buyer confirms delivery', () => {
     const event = new OrderStatusChangedEvent({
       ...base,
