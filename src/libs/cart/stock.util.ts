@@ -1,4 +1,5 @@
 import { formatMoney, lineTotalMinor } from './money.util';
+import { MAX_CART_ITEM_QUANTITY } from './quantity.util';
 import type { TInventory } from '@/_db/drizzle/schema';
 import {
   StockStatusEnum,
@@ -8,7 +9,7 @@ import {
 export type StockStatus = TStockStatus;
 
 /** Matches cart max when inventory tracking is disabled. */
-export const UNTRACKED_AVAILABLE_QUANTITY = 999;
+export const UNTRACKED_AVAILABLE_QUANTITY = MAX_CART_ITEM_QUANTITY;
 
 export function computeStockStatus(inventory: TInventory | null | undefined): {
   stockStatus: StockStatus;

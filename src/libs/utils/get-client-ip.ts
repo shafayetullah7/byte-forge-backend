@@ -1,29 +1,17 @@
-// src/utils/get-client-ip.ts
+import { isIP } from 'node:net';
 import type { Request } from 'express';
 
-/**
- * Returns the client's IP address from an Express Request.
- * Handles reverse proxies (x-forwarded-for) and falls back to socket address.
- */
+/** Resolve a syntactically valid IP, preserving the existing proxy precedence. */
 export function getClientIp(req: Request): string {
-  const xForwardedFor = req.headers['x-forwarded-for'];
+  const forwarded = req.headers['x-forwarded-for'];
+  const first = Array.isArray(forwarded) ? forwarded[0] : forwarded;
+  const candidates = [first?.split(',')[0], req.socket?.remoteAddress];
 
-  // Handle different types of x-forwarded-for header
-  let ipFromHeader: string | undefined;
-  if (Array.isArray(xForwardedFor)) {
-    ipFromHeader = xForwardedFor[0];
-  } else if (typeof xForwardedFor === 'string') {
-    ipFromHeader = xForwardedFor.split(',')[0];
+  for (const candidate of candidates) {
+    const ip = candidate?.trim();
+    if (!ip || !isIP(ip)) continue;
+    return ip === '::1' ? '127.0.0.1' : ip;
   }
 
-  const ip =
-    ipFromHeader?.trim() ||
-    req.socket?.remoteAddress ||
-    req.connection?.remoteAddress ||
-    'unknown';
-
-  // IPv6 localhost normalization (e.g., "::1" → "127.0.0.1")
-  if (ip === '::1') return '127.0.0.1';
-
-  return ip;
+  return 'unknown';
 }

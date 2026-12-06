@@ -1,14 +1,12 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { ErrorCode } from '../modules/response/dto/error.schema';
+import type { ResponseValidationError } from '../modules/response/dto/response.validation.error.schema';
 
 export class CustomException extends HttpException {
   public readonly statusCode: HttpStatus;
   public readonly errorCode?: ErrorCode;
   public readonly details?: string;
-  public readonly validationErrors?: Array<{
-    field: string;
-    message: string;
-  }>;
+  public readonly validationErrors?: ResponseValidationError[];
 
   constructor({
     message,
@@ -21,10 +19,7 @@ export class CustomException extends HttpException {
     statusCode: HttpStatus;
     errorCode?: ErrorCode;
     details?: string;
-    validationErrors?: Array<{
-      field: string;
-      message: string;
-    }>;
+    validationErrors?: ResponseValidationError[];
   }) {
     super(
       {
@@ -55,7 +50,7 @@ export class CustomException extends HttpException {
     statusCode?: HttpStatus;
     errorCode?: ErrorCode;
     details?: string;
-    validationErrors?: Array<{ field: string; message: string }>;
+    validationErrors?: ResponseValidationError[];
   }) {
     return new CustomException({
       message,
@@ -76,7 +71,7 @@ export class CustomException extends HttpException {
     message: string;
     errorCode?: ErrorCode;
     details?: string;
-    validationErrors?: Array<{ field: string; message: string }>;
+    validationErrors?: ResponseValidationError[];
   }) {
     return this.create({
       message,
@@ -145,7 +140,7 @@ export class CustomException extends HttpException {
     details,
   }: {
     message?: string;
-    validationErrors: Array<{ field: string; message: string }>;
+    validationErrors: ResponseValidationError[];
     details?: string;
   }) {
     return this.create({

@@ -10,7 +10,10 @@ export class LanguageRepository {
 
   findAll() {
     return this.db.client.query.languagesTable.findMany({
-      orderBy: (languages, { asc }) => [asc(languages.name), asc(languages.code)],
+      orderBy: (languages, { asc }) => [
+        asc(languages.name),
+        asc(languages.code),
+      ],
     });
   }
 

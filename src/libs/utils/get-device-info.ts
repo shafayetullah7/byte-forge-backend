@@ -1,9 +1,14 @@
 import { DeviceInfo, deviceInfoSchema } from '@/_db/drizzle/schema';
 import { UAParser } from 'ua-parser-js';
+import { DeviceType } from '@/_db/drizzle/enum/device.type.enum';
 
 export function parseDeviceInfo(userAgent: string): DeviceInfo {
   const parser = new UAParser(userAgent);
   const result = parser.getResult();
+  const parsedType = result.device.type ?? DeviceType.DESKTOP;
+  const deviceType =
+    Object.values(DeviceType).find((type) => type === parsedType) ??
+    DeviceType.UNKNOWN;
 
   const deviceInfo: DeviceInfo = {
     os: {
@@ -15,7 +20,7 @@ export function parseDeviceInfo(userAgent: string): DeviceInfo {
       version: result.browser.version || 'unknown',
     },
     device: {
-      type: (result.device.type || 'desktop') as DeviceInfo['device']['type'],
+      type: deviceType,
       brand: result.device.vendor || undefined,
       model: result.device.model || undefined,
     },

@@ -50,9 +50,8 @@ export class SellerAnalyticsRepository {
       .select({
         productId: orderItemsTable.productId,
         productName: sql<string>`max(${orderItemsTable.productName})`,
-        unitsSold: sql<number>`sum(${orderItemsTable.quantity})::bigint`.mapWith(
-          Number,
-        ),
+        unitsSold:
+          sql<number>`sum(${orderItemsTable.quantity})::bigint`.mapWith(Number),
         revenue: sql<string>`round(coalesce(sum(${orderItemsTable.subtotal}), 0), 2)::text`,
       })
       .from(orderItemsTable)

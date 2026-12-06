@@ -8,6 +8,7 @@ export function parseMoney(value: string): bigint {
 }
 
 export function formatMoney(minor: bigint): string {
+  if (minor < 0n) throw new Error('Invalid monetary amount');
   const whole = minor / 100n;
   const fraction = minor % 100n;
   return `${whole}.${String(fraction).padStart(2, '0')}`;

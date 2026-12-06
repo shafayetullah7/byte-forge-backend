@@ -52,7 +52,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (exception instanceof SchemaValidationException) {
       const issues = exception.issues;
       const validationErrors = this.formatSchemaIssues(issues, lang);
-      this.logger.error(`Validation Error [${JSON.stringify(issues)}]`);
+      this.logger.warn(`Request validation failed (${issues.length} issues)`);
       return this.responseService.error({
         statusCode: HttpStatus.BAD_REQUEST,
         code: ErrorCode.VALIDATION_ERROR,
@@ -113,7 +113,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
         statusCode: exception.statusCode, // ✅ Use explicit status from CustomException
         code: exception.errorCode,
         message: exception.message, // TODO: Consider if CustomExceptions should store i18n keys
-        details: exception.details || exception.message || 'Unknown error',
+        details:
+          this.isProduction() && exception.statusCode >= 500
+            ? this.i18n.t('message.error.internal', { lang })
+            : exception.details || exception.message || 'Unknown error',
+        validationErrors: exception.validationErrors,
       });
     }
 
@@ -123,8 +127,14 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return this.responseService.error({
         statusCode: status, // ✅ Use status from HttpException
         code: this.getErrorCode(exception, status),
-        message: this.getErrorMessage(exception, status, lang),
-        details: exception.message,
+        message:
+          this.isProduction() && status >= 500
+            ? this.i18n.t('message.error.internal', { lang })
+            : this.getErrorMessage(exception, status, lang),
+        details:
+          this.isProduction() && status >= 500
+            ? this.i18n.t('message.error.internal', { lang })
+            : exception.message,
       });
     }
 
@@ -221,6 +231,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
         return ErrorCode.CONFLICT;
       case HttpStatus.TOO_MANY_REQUESTS:
         return ErrorCode.TOO_MANY_REQUESTS;
+      case HttpStatus.SERVICE_UNAVAILABLE:
+        return ErrorCode.SERVICE_UNAVAILABLE;
       case HttpStatus.METHOD_NOT_ALLOWED:
         return ErrorCode.METHOD_NOT_ALLOWED;
       default:
