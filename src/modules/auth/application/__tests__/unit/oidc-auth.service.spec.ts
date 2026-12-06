@@ -46,7 +46,7 @@ describe('OidcAuthService', () => {
     jest.clearAllMocks();
     global.fetch = jest.fn().mockResolvedValue({ ok: true });
     jwksClient.verifyIdToken.mockResolvedValue({
-      payload: { nonce: 'nonce-1' },
+      payload: { nonce: 'nonce-1', sub: 'user-sub' },
     });
     service = new OidcAuthService(
       appConfig as unknown as AppConfigService,

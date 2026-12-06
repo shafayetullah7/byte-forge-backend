@@ -40,6 +40,7 @@ describe('OidcJwksClientService', () => {
       expect.objectContaining({
         algorithms: [...OIDC_JWT_ALGORITHMS],
         audience: 'http://localhost:3005',
+        requiredClaims: ['sub', 'exp'],
       }),
     );
   });

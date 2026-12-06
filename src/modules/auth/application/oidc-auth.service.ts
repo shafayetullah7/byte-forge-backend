@@ -99,14 +99,19 @@ export class OidcAuthService {
         return buildOidcLoginErrorUrl(frontendUrl, 'token_exchange_failed');
       }
 
-      await this.jwksClient.verifyIdToken(
+      const { payload: identity } = await this.jwksClient.verifyIdToken(
         tokens.id_token,
         pkce.nonce,
         tokens.access_token,
       );
 
+      const context = await this.verifyAccessTokenContext(tokens.access_token);
+      if (context.sub !== identity.sub) {
+        throw new UnauthorizedException('OIDC token subject mismatch');
+      }
+
       try {
-        await this.provisionIdentityFromAccessToken(tokens.access_token);
+        await this.oidcProvisioner.provisionFromToken(context);
       } catch (error) {
         this.cookieService.clearOidcPkceCookies(res);
         return buildOidcLoginErrorUrl(
@@ -127,14 +132,18 @@ export class OidcAuthService {
   }
 
   async refreshSession(req: Request, res: Response): Promise<void> {
-    const refreshToken = req.cookies?.bfRefreshToken as string | undefined;
-    if (!refreshToken?.trim()) {
+    const refreshToken: unknown = req.cookies?.bfRefreshToken;
+    if (typeof refreshToken !== 'string' || !refreshToken.trim()) {
       throw new UnauthorizedException('No OIDC refresh token provided');
     }
 
     try {
       const tokens = await this.refreshTokens(refreshToken.trim());
-      this.cookieService.setOidcSessionCookies(res, tokens);
+      await this.verifyAccessTokenContext(tokens.access_token);
+      this.cookieService.setOidcSessionCookies(res, {
+        ...tokens,
+        refresh_token: tokens.refresh_token ?? refreshToken.trim(),
+      });
     } catch (error) {
       this.cookieService.clearOidcSessionCookies(res);
       throw error;
@@ -217,15 +226,12 @@ export class OidcAuthService {
     return raw === true || raw === '1' || raw === 'true';
   }
 
-  private async provisionIdentityFromAccessToken(
-    accessToken: string,
-  ): Promise<void> {
+  private async verifyAccessTokenContext(accessToken: string) {
     const { payload } = await this.jwksClient.verifyAccessToken(accessToken);
-    const context = buildOidcAccessTokenContext(payload, {
+    return buildOidcAccessTokenContext(payload, {
       issuer: this.appConfig.oidcIssuer,
       audience: this.appConfig.oidcDefaultResource,
     });
-    await this.oidcProvisioner.provisionFromToken(context);
   }
 
   private buildAuthorizeUrl(
@@ -293,14 +299,12 @@ export class OidcAuthService {
     });
 
     if (!response.ok) {
-      const errorBody = await response.text();
-      this.logger.warn(
-        `OIDC ${operation} failed (${response.status}): ${errorBody.slice(0, 500)}`,
-      );
+      this.logger.warn(`OIDC ${operation} failed (${response.status})`);
       throw new UnauthorizedException(`OIDC ${operation} failed`);
     }
 
-    return (await response.json()) as OidcTokenResponse;
+    const payload: unknown = await response.json();
+    return parseOidcTokenResponse(payload);
   }
 
   private async revokeRefreshToken(refreshToken: string): Promise<void> {
@@ -355,6 +359,48 @@ export class OidcAuthService {
       returnTo: req.cookies?.bfOidcReturnTo as string | undefined,
     };
   }
+}
+
+function parseOidcTokenResponse(value: unknown): OidcTokenResponse {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    !('access_token' in value) ||
+    typeof value.access_token !== 'string' ||
+    !value.access_token.trim()
+  ) {
+    throw new UnauthorizedException('Invalid OIDC token response');
+  }
+  const tokens: OidcTokenResponse = { access_token: value.access_token };
+  for (const name of ['refresh_token', 'id_token'] as const) {
+    if (!(name in value)) continue;
+    const token = (value as Record<string, unknown>)[name];
+    if (typeof token !== 'string' || !token.trim()) {
+      throw new UnauthorizedException('Invalid OIDC token response');
+    }
+    tokens[name] = token;
+  }
+  if ('expires_in' in value) {
+    if (
+      typeof value.expires_in !== 'number' ||
+      !Number.isSafeInteger(value.expires_in) ||
+      value.expires_in <= 0 ||
+      value.expires_in > Number.MAX_SAFE_INTEGER / 1000
+    ) {
+      throw new UnauthorizedException('Invalid OIDC token lifetime');
+    }
+    tokens.expires_in = value.expires_in;
+  }
+  if ('token_type' in value) {
+    if (
+      typeof value.token_type !== 'string' ||
+      value.token_type.toLowerCase() !== 'bearer'
+    ) {
+      throw new UnauthorizedException('Invalid OIDC token type');
+    }
+    tokens.token_type = value.token_type;
+  }
+  return tokens;
 }
 
 function isAbortOrTimeout(error: unknown): boolean {

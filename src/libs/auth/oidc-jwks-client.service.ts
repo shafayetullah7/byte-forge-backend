@@ -45,11 +45,19 @@ export class OidcJwksClientService {
     }
 
     const azp = payload.azp;
-    if (typeof azp === 'string' && azp !== this.appConfig.oidcClientId) {
+    if (
+      (azp !== undefined && azp !== this.appConfig.oidcClientId) ||
+      (Array.isArray(payload.aud) &&
+        payload.aud.length > 1 &&
+        azp !== this.appConfig.oidcClientId)
+    ) {
       throw new UnauthorizedException('id_token azp mismatch');
     }
 
     const atHash = payload.at_hash;
+    if (atHash !== undefined && typeof atHash !== 'string') {
+      throw new UnauthorizedException('Invalid id_token at_hash');
+    }
     if (typeof atHash === 'string') {
       const alg =
         typeof protectedHeader.alg === 'string' ? protectedHeader.alg : 'RS256';
@@ -72,6 +80,7 @@ export class OidcJwksClientService {
       issuer: this.appConfig.oidcIssuer,
       audience,
       algorithms: [...OIDC_JWT_ALGORITHMS],
+      requiredClaims: ['sub', 'exp'],
     };
 
     try {
