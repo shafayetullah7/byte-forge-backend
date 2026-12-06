@@ -6,6 +6,8 @@ import {
   SchemaValidationException,
 } from '../../native-schema.pipe';
 import { ListProductsQueryDtoSchema } from '@/modules/catalog/controllers/dto/list-products-query.dto';
+import { UpdateShopContactDtoSchema } from '@/modules/shop/controllers/dto/update-shop-contact.dto';
+import { CreateArticleDtoSchema } from '@/modules/content/controllers/dto/create-article.dto';
 
 describe('HTTP DTO validation contract', () => {
   const pipe = createNativeSchemaPipe();
@@ -57,6 +59,36 @@ describe('HTTP DTO validation contract', () => {
     await expect(
       pipe.transform({ page: '0', limit: '101' }, queryMetadata),
     ).rejects.toThrow(SchemaValidationException);
+  });
+
+  it('rejects oversized search and page values', async () => {
+    await expect(
+      pipe.transform({ search: 'x'.repeat(256) }, queryMetadata),
+    ).rejects.toThrow(SchemaValidationException);
+    await expect(
+      pipe.transform({ page: '21474837' }, queryMetadata),
+    ).rejects.toThrow(SchemaValidationException);
+  });
+
+  it('accepts web links and rejects non-web social URL schemes', () => {
+    expect(
+      UpdateShopContactDtoSchema.safeParse({
+        facebook: 'https://www.example.com/shop',
+      }).success,
+    ).toBe(true);
+    expect(
+      UpdateShopContactDtoSchema.safeParse({
+        facebook: 'mailto:shop@example.com',
+      }).success,
+    ).toBe(false);
+  });
+
+  it('bounds article content', () => {
+    expect(
+      CreateArticleDtoSchema.safeParse({
+        translations: { en: { title: 'Test', body: 'x'.repeat(100001) } },
+      }).success,
+    ).toBe(false);
   });
 
   it('does not validate parameters without a schema DTO', async () => {

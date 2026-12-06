@@ -63,9 +63,7 @@ export function assertNoStockFieldsOnUpdate(body: unknown): void {
   }
 }
 
-export function isStatusOnlyPlantUpdate(
-  body: unknown,
-): boolean {
+export function isStatusOnlyPlantUpdate(body: unknown): boolean {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return false;
   const keys = Object.keys(body);
   return keys.length === 1 && keys[0] === 'status';

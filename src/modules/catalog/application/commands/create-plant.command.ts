@@ -161,10 +161,10 @@ export class CreatePlantCommand {
       );
 
       // === 11. Create care instructions ===
-      if (dto.careGuide) {
+      if (dto.careGuide?.en || dto.careGuide?.bn) {
         const care = await this.createCareInstructions(
           product.id,
-          dto.careGuide.en,
+          dto.careGuide.en ?? {},
           tx,
         );
 

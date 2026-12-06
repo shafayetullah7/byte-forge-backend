@@ -31,6 +31,21 @@ describe('GeminiClient image fetch', () => {
     jest.restoreAllMocks();
   });
 
+  it('rejects URLs outside the configured media origin without fetching', async () => {
+    const fetchSpy = jest.spyOn(global, 'fetch');
+    const client = new GeminiClient('test-key', 'gemini-3.6-flash');
+
+    await expect(
+      client.generateJson({
+        systemInstruction: 'test',
+        userText: 'test',
+        imageUrl: 'https://other.example/image.png',
+        responseSchema: { type: Type.OBJECT, properties: {} },
+      }),
+    ).rejects.toMatchObject({ code: 'IMAGE_FETCH_FAILED' });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it('throws IMAGE_FETCH_FAILED when Cloudinary fetch fails', async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: false,
@@ -195,6 +210,10 @@ describe('Gemini SDK HTTP contract (offline)', () => {
         imageUrl: 'https://res.cloudinary.com/test/image/upload/plant.png',
       });
       expect(imageFetch).toHaveBeenCalledTimes(1);
+      expect(imageFetch).toHaveBeenCalledWith(
+        'https://res.cloudinary.com/test/image/upload/plant.png',
+        expect.objectContaining({ redirect: 'error' }),
+      );
       expect(sdkFetch).toHaveBeenCalledTimes(1);
       const [input, init] = sdkFetch.mock.calls[0];
       const raw =
