@@ -40,3 +40,9 @@ Baseline: 590 passing unit tests across 118 suites, 233 OpenAPI operations (232 
 - Client compatibility blockers remain tracked in modernization-release-signoff.md; this cleanup is backend-only.
 
 No removal or dependency change is justified by the inventory alone. Review candidates in Phase 1 before changing behavior.
+
+## Phase 1 — Dead code and dependencies
+
+Phase 0 inventory ran successfully in CI run 47614485878: 20 source files without static importers, 246 possible unused exports, 22 possible unused direct dependencies. Static source findings were reviewed: 16 unused barrel files and four obsolete implementations were removed alongside the generated fruit demo GraphQL schema. The compiled-dist references from runtime verification scripts are now mapped back to tracked TypeScript source; run 47614594726 reported zero unresolved local imports and zero nonliteral dynamic imports. Removing unused barrels exposed three additional unreferenced files: the obsolete EmailOptions/EmailResponse interfaces and ReviewDomainError. Remove these leaf files while retaining current email and review contracts.
+
+The 252 export-name candidates are not 252 dead implementations: local-only exports, exported DTO schema helpers, and names used through generated metadata or other representations need individual evidence. Do not bulk-delete declarations or strip exports to optimize a heuristic count. Retain framework peers (including reflect-metadata and rxjs), ambient @types packages, and tooling dependencies unless their removal is separately tested. The temporary dependency-candidate workflow mentions the six proposed removals, so the inventory's tooling-text heuristic now excludes them from its candidate list even before the manifest changes. Dependency application requires the candidate CI to succeed and the exact regenerated lockfile to be verified.
