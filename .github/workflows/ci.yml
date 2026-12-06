@@ -88,6 +88,8 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           git diff --exit-code -- package.json pnpm-lock.yaml pnpm-workspace.yaml
+      - name: Verify static Nest module dependency graph
+        run: node scripts/verify-module-graph.mjs
       - name: Capture read-only inventory
         run: node scripts/capture-modernization-baseline.mjs > modernization-inventory.json
       - name: Upload inventory

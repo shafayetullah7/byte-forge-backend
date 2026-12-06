@@ -14,18 +14,12 @@ import {
   ListAdminUsersQuery,
   UserQueryService,
 } from './application/queries';
-import {
-  BuyerAddressesController,
-  UserProfileController,
-} from './controllers';
+import { BuyerAddressesController, UserProfileController } from './controllers';
 import { UserAddressRepository, UserRepository } from './repositories';
 
 @Module({
   imports: [DrizzleModule],
-  controllers: [
-    UserProfileController,
-    BuyerAddressesController,
-  ],
+  controllers: [UserProfileController, BuyerAddressesController],
   providers: [
     UserRepository,
     UserAddressRepository,

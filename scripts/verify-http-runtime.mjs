@@ -32,6 +32,10 @@ const unauthorizedBody = await unauthorized.json();
 assert.equal(unauthorizedBody.success, false);
 assert.equal(unauthorizedBody.statusCode, 401);
 
+for (const path of ['/api/v1/admin/users', '/api/v1/admin/users/00000000-0000-4000-8000-000000000001', '/api/v1/admin/users/00000000-0000-4000-8000-000000000001/orders']) {
+  assert.equal((await request(path)).status, 401, 'preserve protected route ' + path);
+}
+
 const invalid = await request('/api/v1/admin/auth/login', {
   method: 'POST',
   headers: { 'content-type': 'application/json', origin },
@@ -84,6 +88,9 @@ assert.ok(resolvedLoginSchema?.properties?.password, 'login password must remain
 assert.ok(resolvedLoginSchema.required?.includes('email'));
 assert.ok(resolvedLoginSchema.required?.includes('password'));
 assert.ok(document.paths?.['/api/v1/user/auth/oidc-check']?.get);
+for (const path of ['/api/v1/admin/users', '/api/v1/admin/users/{userId}', '/api/v1/admin/users/{userId}/orders']) {
+  assert.ok(document.paths?.[path]?.get, 'preserve admin user route ' + path);
+}
 if (process.env.OPENAPI_SNAPSHOT_PATH) {
   writeFileSync(process.env.OPENAPI_SNAPSHOT_PATH, JSON.stringify(document, null, 2) + '\n');
 }

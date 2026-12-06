@@ -1,6 +1,6 @@
 # Platform module
 
-Cross-cutting platform endpoints: health check, admin i18n languages, and seller analytics overview.
+Cross-cutting platform endpoints: health check, admin i18n languages, seller analytics overview, and cross-domain admin user support.
 
 ## HTTP
 
@@ -8,6 +8,7 @@ Cross-cutting platform endpoints: health check, admin i18n languages, and seller
 |--------|------------|
 | `health` (no `/api` prefix) | `HealthController` |
 | `v1/admin/languages` | `AdminLanguagesController` |
+| `v1/admin/users` and detail/orders | `AdminUsersController` |
 | `v1/user/seller/analytics/overview` | `SellerAnalyticsController` |
 
 ## Seller analytics placement
@@ -29,3 +30,5 @@ The overview uses a single captured time for a rolling 30-day order-created-at w
 Language creation uses the database primary key for concurrency-safe duplicate detection. An empty language PATCH is an idempotent read; unknown codes still return 404.
 
 The health route remains a lightweight liveness check, not a database readiness probe.
+
+Admin user support composes exported User and Order reads in Platform, rather than introducing a reverse User-to-Order dependency. All existing HTTP paths and guards are unchanged.
