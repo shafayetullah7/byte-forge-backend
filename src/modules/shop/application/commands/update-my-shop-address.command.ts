@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { shopAddressTable } from '@/_db/drizzle/schema/shop/shop.address.schema';
 import type { UpdateShopAddressDto } from '../../controllers/dto/update-shop-address.dto';
 import type { LocalizedShopDetails } from '../../mappers/shop.mapper';
 import { ShopProfileSectionService } from '../shop-profile-section.service';
@@ -21,8 +20,12 @@ export class UpdateMyShopAddressCommand {
       shopId,
       lang,
       async (tx) => {
-        const addressPayload: Partial<typeof shopAddressTable.$inferInsert> =
-          {};
+        const addressPayload: {
+          postalCode?: string;
+          latitude?: string;
+          longitude?: string;
+          googleMapsLink?: string;
+        } = {};
 
         if (dto.postalCode !== undefined) {
           addressPayload.postalCode = dto.postalCode;

@@ -20,7 +20,7 @@ export async function readPublicShopPage(
   checkSellerSubscription: CheckSellerSubscriptionQuery,
   query: ListPublicShopsQueryDto,
 ) {
-  const { page, limit, search, sort } = query;
+  const { page, limit, search } = query;
   const offset = (page - 1) * limit;
 
   const visibility = eq(shopTable.status, ShopStatusEnum.ACTIVE);
@@ -49,10 +49,7 @@ export async function readPublicShopPage(
     checkSellerSubscription.shopHasActiveEntitlement(shopTable.id),
   );
 
-  const orderBy =
-    sort === 'newest'
-      ? [desc(shopTable.createdAt)]
-      : [desc(shopTable.createdAt)];
+  const orderBy = [desc(shopTable.createdAt)];
 
   const shopWith = {
     translations: true,

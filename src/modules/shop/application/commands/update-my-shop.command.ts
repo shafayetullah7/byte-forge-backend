@@ -1,7 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { I18nService } from 'nestjs-i18n';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import type { TNewShopTranslation } from '@/_db/drizzle/schema/shop';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import { ErrorCode } from '@/libs/modules/response/dto/error.schema';
 import type { UpdateShopDto } from '../../controllers/dto/update-shop.dto';
@@ -40,7 +39,7 @@ export class UpdateMyShopCommand {
 
       if (dto.translations && dto.translations.length > 0) {
         for (const translation of dto.translations) {
-          const payload: TNewShopTranslation = {
+          const payload = {
             ...translation,
             shopId: shop.id,
             name: translation.name ?? '',

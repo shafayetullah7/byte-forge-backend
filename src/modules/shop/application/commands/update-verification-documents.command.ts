@@ -7,7 +7,6 @@ import {
 } from '@/libs/modules/events/events';
 import { I18nService } from 'nestjs-i18n';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import type { TNewShopVerification } from '@/_db/drizzle/schema';
 import { ShopVerificationStatusEnum } from '@/_db/drizzle/enum';
 import { MediaRepository } from '@/modules/media/repositories/media.repository';
 import { CustomException } from '@/libs/exceptions/custom.exception';
@@ -148,7 +147,12 @@ export class UpdateVerificationDocumentsCommand {
       await this.mediaRepository.decrementMediaUsage(removed, tx);
       await this.shopRepository.updateShopEntity(shop, tx);
 
-      const updatePayload: Partial<TNewShopVerification> = {
+      const updatePayload: UpdateVerificationDto & {
+        status: ShopVerificationStatusEnum.PENDING;
+        rejectionReason: null;
+        adminNotes: null;
+        verifiedAt: null;
+      } = {
         status: ShopVerificationStatusEnum.PENDING,
         rejectionReason: null,
         adminNotes: null,

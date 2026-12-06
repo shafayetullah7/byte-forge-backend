@@ -1,7 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { I18nService } from 'nestjs-i18n';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import type { TNewShop, TShop } from '@/_db/drizzle/schema';
 import { MediaRepository } from '@/modules/media/repositories/media.repository';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import { ErrorCode } from '@/libs/modules/response/dto/error.schema';
@@ -25,7 +24,7 @@ export class ApplyAsSellerCommand {
     userId: string,
     payload: ApplySellerDto,
     lang: string,
-  ): Promise<TShop> {
+  ) {
     return this.db.transaction(async (tx) => {
       await this.shopRepository.lockShopRegistration(tx);
       const existingShop = await this.shopRepository.getShopByOwnerId(userId, {
@@ -117,7 +116,7 @@ export class ApplyAsSellerCommand {
         });
       }
 
-      const shopPayload: TNewShop = {
+      const shopPayload = {
         ownerId: userId,
         slug,
         logoId: payload.logoId,
