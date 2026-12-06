@@ -32,10 +32,7 @@ import {
 import { orderInsertedVariants } from './order-inserted-variants';
 
 export async function createProductRecord(payload: TNewProduct, tx: DrizzleTx) {
-  const [product] = await tx
-    .insert(productsTable)
-    .values(payload)
-    .returning();
+  const [product] = await tx.insert(productsTable).values(payload).returning();
   return product;
 }
 

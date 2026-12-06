@@ -71,9 +71,7 @@ export async function updateExistingVariant(
     variantDto.translations,
   );
   if (translationPayloads.length > 0) {
-    await tx
-      .insert(productVariantTranslationsTable)
-      .values(translationPayloads);
+    await tx.insert(productVariantTranslationsTable).values(translationPayloads);
   }
 
   await tx
