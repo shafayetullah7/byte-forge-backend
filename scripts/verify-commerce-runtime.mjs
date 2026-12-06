@@ -377,6 +377,24 @@ export async function verifyCommerceRuntime(db, schema, require) {
     assert.equal((await archiveArticle.execute(shopId, article.id)).moderationStatus, 'ARCHIVED');
     assert.equal(await articles.findApprovedByShopSlug(shopId, article.slug), undefined);
     console.log('Campaign database regression: concurrent creation/submission, partial translations, date and product validation, archive and delete verified.');
+    const { GetStockMovementsService } = require('../dist/modules/inventory/application/services/get-stock-movements.service');
+    const movements = new GetStockMovementsService(executor);
+    const secondVariantId = randomUUID();
+    await db.transaction(async tx => {
+      await tx.insert(schema.productVariantsTable).values({
+        id: secondVariantId, productId, price: '2.00', isBase: false,
+      });
+      await commands.seedVariantStock({ variantId: secondVariantId, shopId, userId, quantity: 2 }, tx);
+    });
+    const allMovements = await movements.execute(shopId, productId, {}, 1, 100);
+    const selectedMovements = await movements.execute(shopId, productId, { variantId: secondVariantId }, 1, 100);
+    assert.equal(selectedMovements.meta.total, 1);
+    assert.equal(selectedMovements.movements.length, 1);
+    assert.equal(selectedMovements.movements[0].variantId, secondVariantId);
+    assert.ok(allMovements.meta.total > selectedMovements.meta.total);
+    assert.deepEqual(await movements.execute(randomUUID(), productId, {}, 1, 20), { movements: [], meta: { total: 0, page: 1, limit: 20, pages: 0 } });
+    assert.deepEqual(await movements.execute(shopId, productId, { variantId: randomUUID() }, 1, 20), { movements: [], meta: { total: 0, page: 1, limit: 20, pages: 0 } });
+    console.log('Inventory access regression: shop and variant scoping, filtered totals verified.');
     console.log('Commerce database regression: checkout rollback, competing reservations, stock projection, cancellation, COD settlement, order numbering and guest-cart counts verified.');
   } finally {
     // Orders reference variants restrictively; delete them before the shop.
