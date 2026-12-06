@@ -1,5 +1,5 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { DeviceInfo, TAdmin, TSession } from '@/_db/drizzle/schema';
+import type { CreateAdminSession } from '../controllers/types/create.admin.session.type';
 import { AppConfigService } from '@/libs/modules/app-config/app-config.service';
 import { HashingService } from '@/libs/modules/hashing/hashing.service';
 import { JwtService, type JwtSignOptions } from '@nestjs/jwt';
@@ -48,7 +48,7 @@ export class AdminAuthService {
   async login(
     email: string,
     passwordPlain: string,
-    deviceInfo: DeviceInfo,
+    deviceInfo: CreateAdminSession['deviceInfo'],
     ip: string,
   ) {
     const [admin] = await this.adminLocalAuthService.getLocalAdmin({ email });
@@ -82,7 +82,7 @@ export class AdminAuthService {
     };
   }
 
-  async generateAccessToken(admin: TAdmin, session: TSession) {
+  async generateAccessToken(admin: { id: string }, session: { id: string }) {
     return this.signAdminToken(
       admin,
       session,
@@ -92,7 +92,7 @@ export class AdminAuthService {
     );
   }
 
-  async generateRefreshToken(admin: TAdmin, session: TSession) {
+  async generateRefreshToken(admin: { id: string }, session: { id: string }) {
     return this.signAdminToken(
       admin,
       session,
@@ -103,8 +103,8 @@ export class AdminAuthService {
   }
 
   private signAdminToken(
-    admin: TAdmin,
-    session: TSession,
+    admin: { id: string },
+    session: { id: string },
     secret: string,
     expiration: string,
     tokenUse: AdminTokenUse,

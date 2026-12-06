@@ -1,9 +1,11 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import { ErrorCode } from '@/libs/modules/response/dto/error.schema';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import { adminTable } from '@/_db/drizzle/schema';
+import {
+  findAdminByUserName,
+  insertAdmin,
+} from '../repositories/admin-auth.persistence';
 import { DrizzlePgTransaction } from '@/_db/drizzle/types';
 
 @Injectable()
@@ -22,10 +24,7 @@ export class AdminService {
 
     const db = tx || this.drizzle.client;
 
-    const [existingAdmin] = await db
-      .select()
-      .from(adminTable)
-      .where(eq(adminTable.userName, userName));
+    const existingAdmin = await findAdminByUserName(db, userName);
 
     if (existingAdmin) {
       throw new CustomException({
@@ -35,12 +34,6 @@ export class AdminService {
       });
     }
 
-    const [newAdmin] = await db
-      .insert(adminTable)
-      .values(payload)
-      .returning()
-      .execute();
-
-    return newAdmin;
+    return insertAdmin(db, payload);
   }
 }

@@ -1,9 +1,8 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { eq } from 'drizzle-orm';
 import { I18nService } from 'nestjs-i18n';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import { adminTable } from '@/_db/drizzle/schema';
+import { findAdminIdByUserName } from '../repositories/admin-auth.persistence';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import { AppConfigService } from '@/libs/modules/app-config/app-config.service';
 import {
@@ -179,11 +178,7 @@ export class AdminRegistrationService {
     email: string,
     lang: string,
   ): Promise<void> {
-    const [existingAdmin] = await this.drizzle.client
-      .select({ id: adminTable.id })
-      .from(adminTable)
-      .where(eq(adminTable.userName, userName))
-      .limit(1);
+    const existingAdmin = await findAdminIdByUserName(this.drizzle, userName);
 
     if (existingAdmin) {
       throw new CustomException({

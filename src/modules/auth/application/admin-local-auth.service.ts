@@ -1,9 +1,12 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { and, eq, SQL } from 'drizzle-orm';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import { ErrorCode } from '@/libs/modules/response/dto/error.schema';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import { adminLocalAuthTable, adminTable } from '@/_db/drizzle/schema';
+import {
+  findLocalAdminAuth,
+  insertLocalAdminAuth,
+  readLocalAdmins,
+} from '../repositories/admin-auth.persistence';
 import { DrizzlePgTransaction } from '@/_db/drizzle/types';
 
 @Injectable()
@@ -16,11 +19,7 @@ export class AdminLocalAuthService {
   ) {
     const db = tx || this.drizzle.client;
 
-    const [existingLocalAuth] = await db
-      .select()
-      .from(adminLocalAuthTable)
-      .where(eq(adminLocalAuthTable.email, payload.email))
-      .execute();
+    const existingLocalAuth = await findLocalAdminAuth(db, payload.email);
 
     if (existingLocalAuth) {
       throw new CustomException({
@@ -30,38 +29,10 @@ export class AdminLocalAuthService {
       });
     }
 
-    const [adminLocalAuth] = await db
-      .insert(adminLocalAuthTable)
-      .values(payload)
-      .returning()
-      .execute();
-
-    return adminLocalAuth;
+    return insertLocalAdminAuth(db, payload);
   }
 
   async getLocalAdmin(query: { id?: string; email?: string }) {
-    const conditions: SQL[] = [];
-
-    if (query.id) {
-      conditions.push(eq(adminLocalAuthTable.adminId, query.id));
-    }
-    if (query.email) {
-      conditions.push(eq(adminLocalAuthTable.email, query.email));
-    }
-
-    const admins = await this.drizzle.client
-      .select({
-        admin: adminTable,
-        adminLocalAuth: adminLocalAuthTable,
-      })
-      .from(adminTable)
-      .innerJoin(
-        adminLocalAuthTable,
-        eq(adminTable.id, adminLocalAuthTable.adminId),
-      )
-      .where(and(...conditions))
-      .execute();
-
-    return admins;
+    return readLocalAdmins(this.drizzle, query);
   }
 }

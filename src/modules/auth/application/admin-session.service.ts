@@ -1,14 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import {
-  adminSessionTable,
-  adminTable,
-  sessionTable,
-  TAdmin,
-  TNewAdminSession,
-  TSession,
-} from '@/_db/drizzle/schema';
-import { eq } from 'drizzle-orm';
+  insertAdminSession,
+  readAdminSession,
+} from '../repositories/admin-auth.persistence';
 import { SessionRepository } from '../repositories/session.repository';
 import { CreateAdminSession } from '../controllers/types/create.admin.session.type';
 
@@ -35,35 +30,14 @@ export class AdminSessionService {
 
     return this.drizzle.client.transaction(async (tx) => {
       const newSession = await this.sessionRepository.create(sessionData, tx);
-      const adminSessionData: TNewAdminSession = {
-        adminId: admin.id,
-        sessionId: newSession.id,
-      };
-
-      await tx.insert(adminSessionTable).values(adminSessionData).execute();
+      await insertAdminSession(tx, admin.id, newSession.id);
 
       return newSession;
     });
   }
 
-  async getAdminSession(
-    sessionId: string,
-  ): Promise<{ admin: TAdmin; session: TSession } | null> {
-    const [adminSession] = await this.drizzle.client
-      .select({
-        admin: adminTable,
-        session: sessionTable,
-      })
-      .from(adminTable)
-      .innerJoin(
-        adminSessionTable,
-        eq(adminTable.id, adminSessionTable.adminId),
-      )
-      .innerJoin(sessionTable, eq(sessionTable.id, adminSessionTable.sessionId))
-      .where(eq(sessionTable.id, sessionId))
-      .execute();
-
-    return adminSession ?? null;
+  async getAdminSession(sessionId: string) {
+    return readAdminSession(this.drizzle, sessionId);
   }
 
   async revokeSession(sessionId: string) {
