@@ -8,8 +8,7 @@ import {
 } from 'nestjs-i18n';
 import * as path from 'path';
 import { ConfigModule } from '@nestjs/config';
-import configuration from './_config/configuration';
-import { envSchema } from './_config/env.schema';
+import { runtimeConfigOptions } from './_config/configuration';
 import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { RequestRateLimitGuard } from './libs/security/request-rate-limit.guard';
 import { HashingModule } from './libs/modules/hashing/hashing.module';
@@ -66,13 +65,7 @@ import { SearchModule } from './modules/search/search.module';
         AcceptLanguageResolver,
       ],
     }),
-    ConfigModule.forRoot({
-      isGlobal: true,
-      envFilePath: [`.env.${process.env.NODE_ENV || 'development'}`, '.env'],
-      load: [configuration],
-      validate: (config) => envSchema.parse(config),
-      expandVariables: true,
-    }),
+    ConfigModule.forRoot(runtimeConfigOptions()),
     MediaModule,
     HashingModule,
     CookieModule,

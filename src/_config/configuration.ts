@@ -1,24 +1,29 @@
+import type { ConfigModuleOptions } from '@nestjs/config';
+import { resolve } from 'node:path';
 import { envSchema } from './env.schema';
-import { config as loadEnv } from 'dotenv';
-import * as path from 'path';
 
-loadEnv({
-  path: path.resolve(
-    process.cwd(),
-    `.env.${process.env.NODE_ENV || 'development'}`,
-  ),
-});
-
-export default () => {
-  const parsed = envSchema.safeParse(process.env);
-
+/** Validate once, and never include raw environment values in startup errors. */
+export function validateRuntimeEnvironment(input: Record<string, unknown>) {
+  const parsed = envSchema.safeParse(input);
   if (!parsed.success) {
-    console.error('Invalid environment keys:', [
-      ...new Set(parsed.error.issues.map((issue) => issue.path.join('.'))),
-    ]);
-    process.exit(1);
+    const keys = [...new Set(parsed.error.issues.map((issue) => issue.path.join('.')))];
+    throw new Error(`Invalid environment keys: ${keys.join(', ')}`);
   }
+  return parsed.data;
+}
 
-  const env = parsed.data;
-  return env;
-};
+/** Nest owns application environment loading; standalone DB tools are separate. */
+export function runtimeConfigOptions(
+  nodeEnv = process.env.NODE_ENV,
+  cwd = process.cwd(),
+): ConfigModuleOptions {
+  return {
+    isGlobal: true,
+    envFilePath: [
+      resolve(cwd, `.env.${nodeEnv || 'development'}`),
+      resolve(cwd, '.env'),
+    ],
+    validate: validateRuntimeEnvironment,
+    expandVariables: true,
+  };
+}
