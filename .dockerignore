@@ -12,3 +12,8 @@ logs
 *.md
 Dockerfile
 docker-compose*.yml
+.github
+.vscode
+.idea
+.tmp
+.temp

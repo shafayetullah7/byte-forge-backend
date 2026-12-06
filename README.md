@@ -48,7 +48,7 @@ Copy .env.production.example to .env.production and replace placeholders when co
 pnpm docker:prod:build
 ```
 
-The production container runs as the image's non-root node user, has no host source bind mount, and PostgreSQL has no published host port. Database access is through the Compose network. Set PORT to the container listener and APP_EXTERNAL_PORT to the published host port. GET /health is liveness; GET /health/ready checks database connectivity. Production migrations are an explicit operator step. No automated deployment is configured in this branch. Do not start production services or apply production migrations as part of modernization. Contabo deployment and centralized observability are deferred.
+The production container runs as the image's non-root node user, has no host source bind mount, and PostgreSQL has no published host port. Database access is through the Compose network. Set PORT to the container listener and APP_EXTERNAL_PORT to the published host port. GET /health is liveness; GET /health/ready checks database connectivity. Production migrations are an explicit operator step. The legacy master seed and default-admin seed are development/test only; do not use them to provision production. They contain fixture-oriented behavior, including default admin credentials and language reconciliation. Production provisioning requires a separate reviewed procedure. No automated deployment is configured in this branch. Do not start production services or apply production migrations as part of modernization. Contabo deployment and centralized observability are deferred.
 
 ## Documentation
 

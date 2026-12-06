@@ -7,9 +7,11 @@ WORKDIR /app
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 
-FROM base AS development
+FROM base AS full-dependencies
 
 RUN pnpm install --frozen-lockfile
+
+FROM full-dependencies AS development
 
 COPY --chown=node:node . .
 RUN chown node:node /app
@@ -17,9 +19,7 @@ USER node
 
 CMD ["pnpm", "run", "start:dev"]
 
-FROM base AS builder
-
-RUN pnpm install --frozen-lockfile
+FROM full-dependencies AS builder
 
 COPY . .
 

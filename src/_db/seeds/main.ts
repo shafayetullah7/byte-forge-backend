@@ -5,6 +5,9 @@ import { seedTags } from './tag.seed';
 import { seedDivisionsAndDistricts } from './division-district.seed';
 
 async function main() {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Legacy development seeding is disabled in production');
+  }
   console.log('🚀 Starting master seeding process...');
 
   try {
@@ -22,4 +25,7 @@ async function main() {
   }
 }
 
-void main();
+void main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : 'Seeding failed');
+  process.exitCode = 1;
+});

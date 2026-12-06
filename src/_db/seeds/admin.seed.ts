@@ -11,15 +11,6 @@ const env = process.env.NODE_ENV || 'development';
 dotenv.config({ path: `.env.${env}` });
 console.log(`Loading environment: ${env}`);
 
-console.log({
-  env: process.env.NODE_ENV,
-  DB_HOST: process.env.DB_HOST,
-  DB_PORT: process.env.DB_PORT,
-  DB_USER: process.env.DB_USER,
-  DB_PASSWORD: process.env.DB_PASSWORD,
-  DB_NAME: process.env.DB_NAME,
-});
-
 const config = {
   host: process.env.DB_HOST,
   port: parseInt(process.env.DB_PORT!),
@@ -27,8 +18,6 @@ const config = {
   password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME,
 };
-
-console.log(config);
 
 const pool = new Pool(config);
 
@@ -49,6 +38,9 @@ const DEFAULT_ADMIN = {
  * Seeder for Admin User using Drizzle Seed
  */
 export async function seedAdmin() {
+  if (env === 'production') {
+    throw new Error('Default admin seeding is disabled in production');
+  }
   console.log('🌱 Seeding admin user...');
 
   const hashedAdminPassword = await bcrypt.hash(DEFAULT_ADMIN.password, 10);
@@ -93,7 +85,6 @@ export async function seedAdmin() {
 
     console.log('✅ Admin seeding completed!');
     console.log(`📧 Admin Email: ${DEFAULT_ADMIN.email}`);
-    console.log(`🔑 Admin Password: ${DEFAULT_ADMIN.password}`);
   } catch (error) {
     console.error('❌ Admin seeding failed:', error);
     throw error;
@@ -103,6 +94,9 @@ export async function seedAdmin() {
 // Allow standalone execution
 if (require.main === module) {
   seedAdmin()
-    .catch(console.error)
+    .catch((error: unknown) => {
+      console.error(error instanceof Error ? error.message : 'Seeding failed');
+      process.exitCode = 1;
+    })
     .finally(() => pool.end());
 }
