@@ -1,8 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { CartContext } from '@/libs/types/cart-context.type';
 import { assertCartOwner } from '../commands/assert-cart-owner';
-import { ProductStatusEnum } from '@/_db/drizzle/enum';
-import { getAvailableQuantity } from '../assert-cart-variant.util';
+import {
+  getInsufficientStockQuantity,
+  getVariantPurchaseIssue,
+} from '../assert-cart-variant.util';
 import { CartQueryService } from './cart.query';
 import type {
   ValidateCartResult,
@@ -64,7 +66,8 @@ export class ValidateCartQuery {
         );
         const productName = translation?.name ?? 'Unknown Product';
 
-        if (!variant.isActive) {
+        const purchaseIssue = getVariantPurchaseIssue(variant);
+        if (purchaseIssue === 'variant_deactivated') {
           issues.push({
             itemId: item.id,
             variantId: item.variantId,
@@ -75,7 +78,7 @@ export class ValidateCartQuery {
           continue;
         }
 
-        if (!product || product.status !== ProductStatusEnum.ACTIVE) {
+        if (purchaseIssue === 'product_unavailable') {
           issues.push({
             itemId: item.id,
             variantId: item.variantId,
@@ -87,8 +90,11 @@ export class ValidateCartQuery {
         }
 
         const inventory = inventoryMap.get(item.variantId) ?? null;
-        const availableQuantity = getAvailableQuantity(inventory);
-        if (availableQuantity !== null && availableQuantity < item.quantity) {
+        const availableQuantity = getInsufficientStockQuantity(
+          inventory,
+          item.quantity,
+        );
+        if (availableQuantity !== null) {
           issues.push({
             itemId: item.id,
             variantId: item.variantId,

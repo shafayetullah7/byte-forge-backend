@@ -3,10 +3,9 @@ import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { assertCartOwner } from './assert-cart-owner';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import { getCartQuantityError } from '@/libs/cart/quantity.util';
-import { ProductStatusEnum } from '@/_db/drizzle/enum';
 import {
-  assertSufficientStock,
-  getAvailableQuantity,
+  getCartStockError,
+  getVariantPurchaseError,
 } from '../assert-cart-variant.util';
 import { mapVariantRowToCartItemResult } from '../../mappers/cart.mapper';
 import { CartRepository } from '../../repositories/cart.repository';
@@ -86,16 +85,8 @@ export class BulkUpdateCartCommand {
                 return { error: 'Product variant not found' };
               }
 
-              if (!variant.isActive) {
-                return { error: 'Product variant is not available' };
-              }
-
-              if (
-                !variant.product ||
-                variant.product.status !== ProductStatusEnum.ACTIVE
-              ) {
-                return { error: 'Product is not available for purchase' };
-              }
+              const purchaseError = getVariantPurchaseError(variant);
+              if (purchaseError) return { error: purchaseError };
 
               const inventory =
                 (await this.cartRepository.getInventoryByVariantId(
@@ -103,14 +94,11 @@ export class BulkUpdateCartCommand {
                   itemTx,
                 )) ?? null;
 
-              try {
-                assertSufficientStock(inventory, updateItem.quantity);
-              } catch {
-                const available = getAvailableQuantity(inventory);
-                return {
-                  error: `Insufficient stock. Only ${available ?? 0} available`,
-                };
-              }
+              const stockError = getCartStockError(
+                inventory,
+                updateItem.quantity,
+              );
+              if (stockError) return { error: stockError };
 
               const updatedItem = await this.cartCommandService.updateCartItem(
                 updateItem.itemId,

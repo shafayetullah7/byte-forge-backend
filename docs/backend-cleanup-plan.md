@@ -104,3 +104,7 @@ Phase 4.2 follow-up: run 47619790450 passed both compilers, build, unit tests, d
 ### Phase 4.3 — Shared inventory movement execution
 
 Consolidate identical ownership lookup, tracking validation, stock update/movement insertion/projection synchronization and response mapping across adjustment, restock and damaged-stock services. Preserve existing pre-transaction ownership lookup, advisory-lock acquisition, per-operation validation order, movement type, reference fields, logging and return values. Keep the operation-specific quantity and reserved-stock rules distinct; do not combine the services behind a generic mode switch. Fix Phase 4.2's incomplete attribute test fixture reported by both compilers in run 47619954595. Order cancellation and subscription coupon configuration already share core helpers; further review cart stock and availability rules separately. Combined CI required.
+
+### Phase 4.4 — Shared cart eligibility and stock checks
+
+Use one purchase-eligibility decision (inactive variant before unavailable product) and one stock-shortage decision across single-item assertions, bulk updates, local cart merges and cart validation. Preserve each caller's existing error messages, error codes, optional details and result shape. Preserve missing-variant handling and per-item savepoints, quantity-zero deletion, aggregate quantity checks, raw available stock (including zero/negative values), and untracked inventory behavior. Do not change automatic guest-cart ownership transfer or checkout/order stock reservation rules. Combined CI required.

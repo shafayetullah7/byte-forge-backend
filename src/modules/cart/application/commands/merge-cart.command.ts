@@ -2,8 +2,10 @@ import { Injectable, Logger } from '@nestjs/common';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { assertCartOwner } from './assert-cart-owner';
 import { getCartQuantityError } from '@/libs/cart/quantity.util';
-import { ProductStatusEnum } from '@/_db/drizzle/enum';
-import { getAvailableQuantity } from '../assert-cart-variant.util';
+import {
+  getCartStockError,
+  getVariantPurchaseError,
+} from '../assert-cart-variant.util';
 import { mapCartWithItemsToResult } from '../../mappers/cart.mapper';
 import { CartRepository } from '../../repositories/cart.repository';
 import { CartCommandService } from './cart.command';
@@ -49,16 +51,8 @@ export class MergeCartCommand {
                 return 'Product variant not found';
               }
 
-              if (!variant.isActive) {
-                return 'Product variant is not available';
-              }
-
-              if (
-                !variant.product ||
-                variant.product.status !== ProductStatusEnum.ACTIVE
-              ) {
-                return 'Product is not available for purchase';
-              }
+              const purchaseError = getVariantPurchaseError(variant);
+              if (purchaseError) return purchaseError;
 
               const inventory =
                 (await this.cartRepository.getInventoryByVariantId(
@@ -77,13 +71,8 @@ export class MergeCartCommand {
               const totalQuantityError = getCartQuantityError(newQuantity);
               if (totalQuantityError) return totalQuantityError;
 
-              const availableQuantity = getAvailableQuantity(inventory);
-              if (
-                availableQuantity !== null &&
-                availableQuantity < newQuantity
-              ) {
-                return `Insufficient stock. Only ${availableQuantity} available`;
-              }
+              const stockError = getCartStockError(inventory, newQuantity);
+              if (stockError) return stockError;
 
               if (existingItem) {
                 await this.cartCommandService.updateCartItem(
