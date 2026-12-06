@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [dev, refactor/backend-modernization, refactor/backend-runtime, refactor/backend-tooling, refactor/backend-nestjs, refactor/backend-native-validation, refactor/backend-database, refactor/backend-integrations, refactor/backend-gemini, refactor/backend-stripe]
+    branches: [main, dev, refactor/backend-modernization, refactor/backend-runtime, refactor/backend-tooling, refactor/backend-nestjs, refactor/backend-native-validation, refactor/backend-database, refactor/backend-integrations, refactor/backend-gemini, refactor/backend-stripe]
   pull_request:
     branches: [main, dev]
   workflow_dispatch:
@@ -24,7 +24,7 @@ jobs:
       matrix:
         include:
           - check: Lint
-            command: pnpm lint
+            command: pnpm lint && node scripts/verify-lint-boundaries.mjs
           - check: Typecheck (TypeScript 7)
             command: pnpm typecheck
           - check: Typecheck (TypeScript 6 compatibility API)
@@ -242,18 +242,15 @@ jobs:
       - name: Test OpenAPI comparator
         run: node --test scripts/compare-openapi-contract.test.mjs
 
-      # Temporary Phase 11 comparison against the verified Phase 5 artifact.
-      # Replace the expiring reference with a durable reviewed baseline at sign-off.
+      # Immutable historical Phase 5 contract; retained in Git, not an expiring Actions artifact.
       - name: Compare against verified Phase 5 OpenAPI
-        if: github.ref == 'refs/heads/refactor/backend-modernization'
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          gh api repos/${{ github.repository }}/actions/artifacts/15930563552/zip > "$RUNNER_TEMP/phase5-openapi.zip"
-          unzip -p "$RUNNER_TEMP/phase5-openapi.zip" backend-openapi.json > "$RUNNER_TEMP/phase5-openapi.json"
+          set -euo pipefail
+          unzip -p scripts/baselines/phase5-openapi.zip backend-openapi.json > "$RUNNER_TEMP/phase5-openapi.json"
+          echo '3c50293ab1936ca45d4e2c59831aa2b7e4f52b5cb9f3b786885ce843993a3680  '"$RUNNER_TEMP/phase5-openapi.json" | sha256sum --check
           node scripts/compare-openapi-contract.mjs "$RUNNER_TEMP/phase5-openapi.json" "$RUNNER_TEMP/backend-openapi.json" "$RUNNER_TEMP/api-contract-comparison.json"
       - name: Preserve API comparison
-        if: always() && github.ref == 'refs/heads/refactor/backend-modernization'
+        if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
           name: backend-api-comparison-${{ github.sha }}
