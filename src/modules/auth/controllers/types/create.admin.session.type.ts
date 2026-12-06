@@ -1,4 +1,4 @@
-import { DeviceInfo } from '@/_db/drizzle/schema';
+import type { DeviceInfo } from '@/libs/types/device-info.type';
 import { AdminAuth } from './admin-auth.type';
 
 export type CreateAdminSession = {
