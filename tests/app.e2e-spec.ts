@@ -12,7 +12,9 @@ describe('Health HTTP contract (isolated)', () => {
   beforeAll(async () => {
     const module = await Test.createTestingModule({
       controllers: [HealthController],
-      providers: [{ provide: DrizzleService, useValue: { client: { execute } } }],
+      providers: [
+        { provide: DrizzleService, useValue: { client: { execute } } },
+      ],
     }).compile();
 
     app = module.createNestApplication();
