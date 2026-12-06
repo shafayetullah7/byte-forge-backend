@@ -59,12 +59,15 @@ export class CloudinaryService {
     resourceType: CloudinaryResourceType = 'image',
   ): Promise<void> {
     try {
+      // The SDK accepts the network timeout in its runtime options, while
+      // the destroy overload only declares its resource-specific fields.
+      const options = {
+        resource_type: resourceType,
+        invalidate: true,
+        timeout: CLOUDINARY_TIMEOUT_MS,
+      };
       const response: unknown =
-        await this.cloudinaryProvider.client.uploader.destroy(publicId, {
-          resource_type: resourceType,
-          invalidate: true,
-          timeout: CLOUDINARY_TIMEOUT_MS,
-        });
+        await this.cloudinaryProvider.client.uploader.destroy(publicId, options);
       if (
         !response ||
         typeof response !== 'object' ||
