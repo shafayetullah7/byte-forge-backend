@@ -20,7 +20,8 @@ These documents record evidence at particular commits, not permanent guarantees.
 
 - [Backend cleanup plan and evidence](backend-cleanup-plan.md): latest cleanup phases, decisions and residual debt.
 - [Modernization verification](modernization-verification.md): prior modernization regression evidence.
-- [Release compatibility register](modernization-release-signoff.md): client-side blockers and operation-level review; historical evidence must be refreshed before release.
+- [Release readiness and outstanding work](release-readiness.md): current prioritized register and acceptance checklist.
+- [Historical release compatibility register](modernization-release-signoff.md): original client findings and operation-level evidence, retained for comparison.
 - [Historical OpenAPI baseline provenance](../scripts/baselines/README.md): immutable contract comparison input.
 
 A passing backend CI run is not deployment approval. Client compatibility, live providers, production provisioning, backup/restore and performance verification remain separate release concerns.

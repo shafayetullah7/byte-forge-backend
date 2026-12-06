@@ -1,4 +1,6 @@
-# Modernization release sign-off — pending
+# Modernization release sign-off — pending (historical)
+
+> Superseded as the current status register by [release readiness](release-readiness.md). The client findings and operation list below describe the earlier inspected commits; they have not been silently closed or reclassified. Use the latest CI artifact for the current operation list.
 
 Reviewed 2026-12-06. Backend candidate before advisory-report change: [7b1ed35](https://github.com/shafayetullah7/byte-forge-backend/commit/7b1ed35169517067215c9e280ebd6f21d64d1670). This document is an evidence register, not deployment approval.
 

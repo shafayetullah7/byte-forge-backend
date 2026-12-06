@@ -1,5 +1,7 @@
 # Phase 10 — Security and reliability
 
+> Historical modernization implementation record; consult [release readiness](release-readiness.md) for current outstanding risks and verification evidence.
+
 ## 10.1 Authentication and session security
 
 See the Auth module README for admin JWT purpose, session binding, OIDC token validation and compatibility. Refresh rotation and provider interoperability remain outside the implemented scope.
@@ -42,7 +44,7 @@ OIDC requests reject redirects, including token exchange and revocation. Revocat
 
 ## 10.7 Sensitive information, secrets and logging
 
-Admin login and refresh now return only `data.admin`; access and refresh tokens remain in HttpOnly cookies. This intentionally removes the former `data.tokens` JSON field; admin clients consuming that field must migrate to cookie-based authentication. Console email mode logs only a suppression notice, never an OTP, recipient or body, and does not deliver mail. Configure a real SMTP provider for registration. Database and unexpected error logs omit raw messages and stacks; provider diagnostics use fixed messages or allowlisted codes/status. Logging drops arbitrary object metadata, limits line length, and suppresses debug logs in production. Development response details are unchanged where possible. Production signing keys must differ, and invalid environment diagnostics list keys rather than values. Startup OIDC configuration logging is development-only.
+Admin login and refresh now return only `data.admin`; access and refresh tokens remain in HttpOnly cookies. This intentionally removes the former `data.tokens` JSON field; admin clients consuming that field must migrate to cookie-based authentication. At this modernization snapshot, console email mode logs only a suppression notice, never an OTP, recipient or body, and does not deliver mail. Confirm current provider behavior before relying on a console registration smoke test. Configure a real SMTP provider for registration. Database and unexpected error logs omit raw messages and stacks; provider diagnostics use fixed messages or allowlisted codes/status. Logging drops arbitrary object metadata, limits line length, and suppresses debug logs in production. Development response details are unchanged where possible. Production signing keys must differ, and invalid environment diagnostics list keys rather than values. Startup OIDC configuration logging is development-only.
 
 This is not a comprehensive free-text redaction system, secret-history scan or proof of absence of sensitive data. Operators should review existing logs, rotate any previously exposed credentials, restrict log access and configure retention. CI uses fixtures only; no live credentials were accessed.
 

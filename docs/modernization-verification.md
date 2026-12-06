@@ -1,5 +1,7 @@
 # Phase 11 — Comprehensive verification
 
+> Historical modernization evidence. For current release criteria and updated counts, use [release readiness](release-readiness.md). The temporary baseline artifact mentioned in earlier entries was subsequently replaced with the immutable archive in Git.
+
 ## 11.1 API contract and backward compatibility
 
 Phase 10 run 47610248193 passed 12/13 checks, including 586 unit tests (previous run) and the full application security smoke. The production dependency audit passed its high/critical gate; it reported one low and two moderate findings, not a clean audit. The remaining three lint errors in the exception-filter test are corrected here.
