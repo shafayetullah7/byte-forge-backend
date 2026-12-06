@@ -174,7 +174,18 @@ export class GeminiClient {
   ): Promise<{ mimeType: string; data: string }> {
     let response: Response;
     try {
-      response = await fetch(imageUrl, {
+      const url = new URL(imageUrl);
+      if (
+        url.protocol !== 'https:' ||
+        url.hostname !== 'res.cloudinary.com' ||
+        url.port ||
+        url.username ||
+        url.password
+      ) {
+        throw new Error('Image URL is outside the allowed media origin');
+      }
+      response = await fetch(url.href, {
+        redirect: 'error',
         signal: AbortSignal.timeout(this.timeoutMs),
       });
     } catch (error) {
@@ -204,14 +215,48 @@ export class GeminiClient {
       );
     }
 
-    const buffer = Buffer.from(await response.arrayBuffer());
-    if (buffer.byteLength > this.maxImageBytes) {
-      throw new AiGenerationError(
+    const tooLarge = () =>
+      new AiGenerationError(
         `Plant image exceeds ${this.maxImageBytes} bytes`,
         undefined,
         'IMAGE_TOO_LARGE',
       );
+    if (Number(response.headers.get('content-length')) > this.maxImageBytes) {
+      await response.body?.cancel().catch(() => undefined);
+      throw tooLarge();
     }
+    if (!response.body) {
+      throw new AiGenerationError(
+        'Image response has no body',
+        undefined,
+        'IMAGE_FETCH_FAILED',
+      );
+    }
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > this.maxImageBytes) {
+          await reader.cancel().catch(() => undefined);
+          throw tooLarge();
+        }
+        chunks.push(value);
+      }
+    } catch (error) {
+      if (error instanceof AiGenerationError) throw error;
+      throw new AiGenerationError(
+        'Failed to read image for Gemini',
+        error,
+        'IMAGE_FETCH_FAILED',
+      );
+    } finally {
+      reader.releaseLock();
+    }
+    const buffer = Buffer.concat(chunks, size);
 
     return {
       mimeType,

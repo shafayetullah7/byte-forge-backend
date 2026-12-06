@@ -152,6 +152,7 @@ export const plantVariantAttributesSchema = z.object({
     .number()
     .int()
     .nonnegative('Stem count cannot be negative')
+    .max(2147483647)
     .optional()
     .default(1),
   currentHeight: z
@@ -199,6 +200,7 @@ export const productVariantSchema = z.object({
     .number()
     .int()
     .nonnegative('Inventory cannot be negative')
+    .max(2147483647)
     .optional()
     .default(0),
   trackInventory: z.boolean().optional().default(true),
@@ -206,6 +208,7 @@ export const productVariantSchema = z.object({
     .number()
     .int()
     .nonnegative('Low stock threshold cannot be negative')
+    .max(2147483647)
     .optional()
     .default(5),
   isBase: z.boolean().optional().default(false),
@@ -281,6 +284,7 @@ export const createPlantSchema = z.object({
   translations: z
     .array(productTranslationSchema)
     .min(1, 'At least one translation is required')
+    .max(2, 'Maximum two translations allowed')
     .refine(
       (data) => data.some((t) => t.locale === 'en'),
       'English translation is required',

@@ -3,8 +3,8 @@ import { SlugSchema } from '@/libs/schemas/slug.schema';
 
 const articleTranslationSchema = z.object({
   title: z.string().trim().min(1).max(255),
-  excerpt: z.string().trim().optional().nullable(),
-  body: z.string().trim().optional().nullable(),
+  excerpt: z.string().trim().max(2000).optional().nullable(),
+  body: z.string().trim().max(100000).optional().nullable(),
 });
 
 export const articleTranslationsSchema = z.object({

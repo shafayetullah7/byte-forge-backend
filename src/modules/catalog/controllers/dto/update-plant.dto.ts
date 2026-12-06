@@ -16,6 +16,8 @@ export const updateVariantSchema = productVariantSchema
   });
 
 export const updatePlantSchema = createPlantSchema.extend({
+  status: createPlantSchema.shape.status.unwrap().optional(),
+  thumbnailId: UUIDSchema.optional(),
   variants: z
     .array(updateVariantSchema)
     .min(1, 'At least one variant is required')
@@ -23,7 +25,13 @@ export const updatePlantSchema = createPlantSchema.extend({
     .refine(
       (data) => data.filter((v) => v.isBase).length === 1,
       'Exactly one variant must be marked as base (isBase: true)',
-    ),
+    )
+    .refine((variants) => {
+      const ids = variants.flatMap((variant) =>
+        variant.id ? [variant.id.toLowerCase()] : [],
+      );
+      return new Set(ids).size === ids.length;
+    }, 'Duplicate variant IDs are not allowed'),
 });
 
 export type UpdatePlantDtoType = z.infer<typeof updatePlantSchema>;
@@ -56,8 +64,9 @@ export function assertNoStockFieldsOnUpdate(body: unknown): void {
 }
 
 export function isStatusOnlyPlantUpdate(
-  body: Record<string, unknown>,
+  body: unknown,
 ): boolean {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return false;
   const keys = Object.keys(body);
   return keys.length === 1 && keys[0] === 'status';
 }

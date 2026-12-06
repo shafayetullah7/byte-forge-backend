@@ -1,5 +1,5 @@
 import { Type } from '@google/genai';
-import { AiDisabledError, AiGenerationError } from '../../ai.errors';
+import { AiDisabledError } from '../../ai.errors';
 import { GeminiClient, createGeminiClient } from '../../gemini.client';
 
 describe('createGeminiClient', () => {
@@ -44,7 +44,7 @@ describe('GeminiClient image fetch', () => {
       client.generateJson({
         systemInstruction: 'test',
         userText: 'test',
-        imageUrl: 'https://cdn.example/missing.jpg',
+        imageUrl: 'https://res.cloudinary.com/test/image/upload/missing.jpg',
         responseSchema: { type: Type.OBJECT, properties: {} },
       }),
     ).rejects.toMatchObject({
@@ -53,12 +53,11 @@ describe('GeminiClient image fetch', () => {
   });
 
   it('throws IMAGE_TOO_LARGE when downloaded bytes exceed limit', async () => {
-    global.fetch = jest.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      headers: { get: () => 'image/jpeg' },
-      arrayBuffer: () => Promise.resolve(new ArrayBuffer(2 * 1024 * 1024)),
-    });
+    global.fetch = jest.fn().mockResolvedValue(
+      new Response(new Uint8Array(2048), {
+        headers: { 'content-type': 'image/jpeg' },
+      }),
+    );
 
     const client = new GeminiClient('test-key', 'gemini-3.6-flash', {
       maxImageBytes: 1024,
@@ -68,10 +67,10 @@ describe('GeminiClient image fetch', () => {
       client.generateJson({
         systemInstruction: 'test',
         userText: 'test',
-        imageUrl: 'https://cdn.example/large.jpg',
+        imageUrl: 'https://res.cloudinary.com/test/image/upload/large.jpg',
         responseSchema: { type: Type.OBJECT, properties: {} },
       }),
-    ).rejects.toBeInstanceOf(AiGenerationError);
+    ).rejects.toMatchObject({ code: 'IMAGE_TOO_LARGE' });
   });
 });
 
@@ -193,7 +192,7 @@ describe('Gemini SDK HTTP contract (offline)', () => {
       );
       await client.generateJson({
         ...params,
-        imageUrl: 'https://cdn.example/plant.png',
+        imageUrl: 'https://res.cloudinary.com/test/image/upload/plant.png',
       });
       expect(imageFetch).toHaveBeenCalledTimes(1);
       expect(sdkFetch).toHaveBeenCalledTimes(1);

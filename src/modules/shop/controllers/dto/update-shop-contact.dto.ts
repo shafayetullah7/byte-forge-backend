@@ -27,16 +27,25 @@ export const updateShopContactSchema = z
     facebook: z
       .string()
       .url({ message: 'message.validation.invalidUrl' })
+      .refine((value) => /^https?:\/\//i.test(value), {
+        message: 'message.validation.invalidUrl',
+      })
       .max(255, { message: 'message.validation.maxLength' })
       .optional(),
     instagram: z
       .string()
       .url({ message: 'message.validation.invalidUrl' })
+      .refine((value) => /^https?:\/\//i.test(value), {
+        message: 'message.validation.invalidUrl',
+      })
       .max(255, { message: 'message.validation.maxLength' })
       .optional(),
     x: z
       .string()
       .url({ message: 'message.validation.invalidUrl' })
+      .refine((value) => /^https?:\/\//i.test(value), {
+        message: 'message.validation.invalidUrl',
+      })
       .max(255, { message: 'message.validation.maxLength' })
       .optional(),
   })

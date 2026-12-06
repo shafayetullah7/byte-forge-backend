@@ -64,11 +64,12 @@ import {
   PlantCreateResponseDto,
   PlantDetailResponseDto,
 } from './dto/plants-response.dto';
-import { UpdatePlantStatusDto } from './dto/update-plant-status.dto';
+import { UpdatePlantStatusDtoSchema } from './dto/update-plant-status.dto';
+import { SchemaValidationException } from '@/libs/schemas/native-schema.pipe';
 import {
   assertNoStockFieldsOnUpdate,
   isStatusOnlyPlantUpdate,
-  UpdatePlantDto,
+  UpdatePlantDtoSchema,
 } from './dto/update-plant.dto';
 
 @ApiTags('🌱 Seller - Plants Management')
@@ -302,18 +303,21 @@ export class SellerPlantsController {
   async updatePlant(
     @Param({ schema: GetPlantByIdParamsDtoSchema })
     params: GetPlantByIdParamsDto,
-    @Body() body: Record<string, unknown>,
+    @Body() body: unknown,
     @AuthenticUser() authenticUser: TAuthenticUser,
     @I18nLang() lang: string,
   ) {
     this.guardAgainstStockFieldsOnUpdate(body, lang);
 
     if (isStatusOnlyPlantUpdate(body)) {
-      const statusDto = body as unknown as UpdatePlantStatusDto;
+      const result = UpdatePlantStatusDtoSchema.safeParse(body);
+      if (!result.success) {
+        throw new SchemaValidationException(result.error.issues);
+      }
       const plant = await this.updatePlantStatusCommand.execute(
         authenticUser.user.id,
         params.id,
-        statusDto.status as TProductStatus,
+        result.data.status as TProductStatus,
         lang,
       );
       return this.responseService.success({
@@ -322,12 +326,16 @@ export class SellerPlantsController {
       });
     }
 
+    const result = UpdatePlantDtoSchema.safeParse(body);
+    if (!result.success) {
+      throw new SchemaValidationException(result.error.issues);
+    }
     const shop = await this.resolveShop(authenticUser.user.id, lang);
     await this.updatePlantCommand.execute(
       shop.id,
       authenticUser.user.id,
       params.id,
-      body as unknown as UpdatePlantDto,
+      result.data,
       lang,
     );
     const plant = await this.getSellerPlantByIdQuery.executeForShop(

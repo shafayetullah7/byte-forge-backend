@@ -4,7 +4,7 @@ import { ShopCampaignTypeEnum } from '@/_db/drizzle/enum';
 
 const campaignTranslationSchema = z.object({
   title: z.string().trim().min(1).max(255),
-  description: z.string().trim().optional().nullable(),
+  description: z.string().trim().max(10000).optional().nullable(),
 });
 
 export const campaignTranslationsSchema = z.object({
