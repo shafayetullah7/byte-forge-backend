@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { I18nService } from 'nestjs-i18n';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import { MediaRepository } from '@/modules/media/repositories/media.repository';
+import { MediaReferenceService } from '@/modules/media/application/media-reference.service';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import { ErrorCode } from '@/libs/modules/response/dto/error.schema';
 import type { UpdateBrandingDto } from '../../controllers/dto/update-branding.dto';
@@ -16,7 +16,7 @@ export class UpdateMyShopBrandingCommand {
   constructor(
     private readonly db: DrizzleService,
     private readonly shopRepository: ShopRepository,
-    private readonly mediaRepository: MediaRepository,
+    private readonly mediaReferences: MediaReferenceService,
     private readonly i18n: I18nService,
   ) {}
 
@@ -46,12 +46,12 @@ export class UpdateMyShopBrandingCommand {
       }
 
       if (mediaIds.length > 0) {
-        const medias = await this.mediaRepository.findMediaDetailsByIds(
+        const medias = await this.mediaReferences.findUserMediaReferences(
           mediaIds,
           { tx, lock: true },
         );
 
-        if (medias.find((m) => m.userUploadMedia.userId !== shop.ownerId)) {
+        if (medias.find((m) => m.userId !== shop.ownerId)) {
           throw new CustomException({
             message: this.i18n.t('message.error.mediaNotOwned', { lang }),
             statusCode: HttpStatus.FORBIDDEN,
@@ -59,7 +59,7 @@ export class UpdateMyShopBrandingCommand {
           });
         }
 
-        if (!this.mediaRepository.verifyMediaExistence(mediaIds, medias)) {
+        if (!this.mediaReferences.hasAllMediaReferences(mediaIds, medias)) {
           throw new CustomException({
             message: this.i18n.t('message.error.mediaNotFound', { lang }),
             statusCode: HttpStatus.NOT_FOUND,
@@ -84,10 +84,10 @@ export class UpdateMyShopBrandingCommand {
         oldMediaIdsToDecrement.push(shop.bannerId);
       }
       for (const id of mediaIds) {
-        await this.mediaRepository.incrementMediaUsage([id], tx);
+        await this.mediaReferences.incrementMediaUsage([id], tx);
       }
       for (const id of oldMediaIdsToDecrement) {
-        await this.mediaRepository.decrementMediaUsage([id], tx);
+        await this.mediaReferences.decrementMediaUsage([id], tx);
       }
 
       const patch = {

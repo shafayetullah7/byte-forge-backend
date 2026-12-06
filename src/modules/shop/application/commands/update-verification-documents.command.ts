@@ -8,7 +8,7 @@ import {
 import { I18nService } from 'nestjs-i18n';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { ShopVerificationStatusEnum } from '@/_db/drizzle/enum';
-import { MediaRepository } from '@/modules/media/repositories/media.repository';
+import { MediaReferenceService } from '@/modules/media/application/media-reference.service';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import { ErrorCode } from '@/libs/modules/response/dto/error.schema';
 import type { UpdateVerificationDto } from '../../controllers/dto/update-verification.dto';
@@ -25,7 +25,7 @@ export class UpdateVerificationDocumentsCommand {
     private readonly db: DrizzleService,
     private readonly shopRepository: ShopRepository,
     private readonly shopVerificationRepository: ShopVerificationRepository,
-    private readonly mediaRepository: MediaRepository,
+    private readonly mediaReferences: MediaReferenceService,
     private readonly getMyShopVerificationQuery: GetMyShopVerificationQuery,
     private readonly i18n: I18nService,
     private readonly eventEmitter: EventEmitter2,
@@ -111,18 +111,18 @@ export class UpdateVerificationDocumentsCommand {
       const removed = [...oldIds].filter((id) => !nextIds.has(id));
 
       if (added.length > 0) {
-        const medias = await this.mediaRepository.findMediaDetailsByIds(added, {
+        const medias = await this.mediaReferences.findUserMediaReferences(added, {
           tx,
           lock: true,
         });
-        if (medias.some((m) => m.userUploadMedia.userId !== shopRow.ownerId)) {
+        if (medias.some((m) => m.userId !== shopRow.ownerId)) {
           throw new CustomException({
             message: this.i18n.t('message.error.mediaNotOwned', { lang }),
             statusCode: HttpStatus.FORBIDDEN,
             errorCode: ErrorCode.FORBIDDEN,
           });
         }
-        if (!this.mediaRepository.verifyMediaExistence(added, medias)) {
+        if (!this.mediaReferences.hasAllMediaReferences(added, medias)) {
           throw new CustomException({
             message: this.i18n.t('message.error.mediaNotFound', { lang }),
             statusCode: HttpStatus.NOT_FOUND,
@@ -143,8 +143,8 @@ export class UpdateVerificationDocumentsCommand {
         throw error;
       }
 
-      await this.mediaRepository.incrementMediaUsage(added, tx);
-      await this.mediaRepository.decrementMediaUsage(removed, tx);
+      await this.mediaReferences.incrementMediaUsage(added, tx);
+      await this.mediaReferences.decrementMediaUsage(removed, tx);
       await this.shopRepository.updateShopEntity(shop, tx);
 
       const updatePayload: UpdateVerificationDto & {

@@ -1,5 +1,3 @@
-import type { TMedia } from '@/_db/drizzle/schema';
-import type { TShopVerification } from '@/_db/drizzle/schema/shop/shop.verification.schema';
 import type {
   VerificationMedia,
   VerificationStatusResponse,
@@ -11,7 +9,7 @@ export type {
 } from './verification.mapper.types';
 
 function toVerificationMedia(
-  media: TMedia | undefined,
+  media: VerificationMedia | undefined,
 ): VerificationMedia | null {
   if (!media) return null;
   return {
@@ -24,8 +22,11 @@ function toVerificationMedia(
 }
 
 export function mapToVerificationStatusResponse(
-  verification: TShopVerification,
-  mediaById: Map<string, TMedia>,
+  verification: Omit<
+    VerificationStatusResponse,
+    'tradeLicenseDocument' | 'tinDocument' | 'utilityBillDocument'
+  >,
+  mediaById: Map<string, VerificationMedia>,
 ): VerificationStatusResponse {
   return {
     id: verification.id,

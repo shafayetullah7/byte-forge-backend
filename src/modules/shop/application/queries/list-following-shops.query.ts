@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { resolveTranslation } from '@/libs/utils/resolve-translation.util';
-import type { TShopTranslation } from '@/_db/drizzle/schema/shop';
 import { ShopFollowRepository } from '../../repositories/shop-follow.repository';
 
 @Injectable()
@@ -12,10 +11,7 @@ export class ListFollowingShopsQuery {
 
     return rows.map((row) => {
       const shop = row.shop;
-      const translation = resolveTranslation<TShopTranslation>(
-        shop.translations,
-        lang,
-      );
+      const translation = resolveTranslation(shop.translations, lang);
 
       return {
         followedAt: row.createdAt,

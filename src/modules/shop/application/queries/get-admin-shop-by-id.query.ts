@@ -1,44 +1,13 @@
+import { readAdminShopDetail } from '../../repositories/admin-shop.read';
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import { shopTable } from '@/_db/drizzle/schema';
 
 @Injectable()
 export class GetAdminShopByIdQuery {
   constructor(private readonly db: DrizzleService) {}
 
   async execute(shopId: string) {
-    const shop = await this.db.client.query.shopTable.findFirst({
-      where: eq(shopTable.id, shopId),
-      with: {
-        owner: {
-          columns: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            userName: true,
-            avatar: true,
-            email: true,
-            emailVerified: true,
-            createdAt: true,
-          },
-        },
-        logo: true,
-        banner: true,
-        translations: true,
-        shopContactTable: true,
-        shopAddressTable: {
-          with: {
-            translations: true,
-          },
-        },
-        shopVerificationTable: {
-          columns: {
-            status: true,
-          },
-        },
-      },
-    });
+    const shop = await readAdminShopDetail(this.db, shopId);
 
     if (!shop) {
       throw new NotFoundException('Shop not found');

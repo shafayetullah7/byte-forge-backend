@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { I18nService } from 'nestjs-i18n';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import { MediaRepository } from '@/modules/media/repositories/media.repository';
+import { MediaReferenceService } from '@/modules/media/application/media-reference.service';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import { ErrorCode } from '@/libs/modules/response/dto/error.schema';
 import {
@@ -16,15 +16,11 @@ export class ApplyAsSellerCommand {
   constructor(
     private readonly db: DrizzleService,
     private readonly shopRepository: ShopRepository,
-    private readonly mediaRepository: MediaRepository,
+    private readonly mediaReferences: MediaReferenceService,
     private readonly i18n: I18nService,
   ) {}
 
-  async execute(
-    userId: string,
-    payload: ApplySellerDto,
-    lang: string,
-  ) {
+  async execute(userId: string, payload: ApplySellerDto, lang: string) {
     return this.db.transaction(async (tx) => {
       await this.shopRepository.lockShopRegistration(tx);
       const existingShop = await this.shopRepository.getShopByOwnerId(userId, {
@@ -72,12 +68,12 @@ export class ApplyAsSellerCommand {
       if (payload.bannerId) mediaIds.push(payload.bannerId);
 
       if (mediaIds.length > 0) {
-        const medias = await this.mediaRepository.findMediaDetailsByIds(
+        const medias = await this.mediaReferences.findUserMediaReferences(
           mediaIds,
           { tx, lock: true },
         );
 
-        if (medias.find((m) => m.userUploadMedia.userId !== userId)) {
+        if (medias.find((m) => m.userId !== userId)) {
           throw new CustomException({
             message: this.i18n.t('message.error.mediaNotOwned', { lang }),
             statusCode: HttpStatus.FORBIDDEN,
@@ -85,7 +81,7 @@ export class ApplyAsSellerCommand {
           });
         }
 
-        if (!this.mediaRepository.verifyMediaExistence(mediaIds, medias)) {
+        if (!this.mediaReferences.hasAllMediaReferences(mediaIds, medias)) {
           throw new CustomException({
             message: this.i18n.t('message.error.mediaNotFound', { lang }),
             statusCode: HttpStatus.NOT_FOUND,
@@ -93,7 +89,7 @@ export class ApplyAsSellerCommand {
           });
         }
 
-        await this.mediaRepository.incrementMediaUsage(mediaIds, tx);
+        await this.mediaReferences.incrementMediaUsage(mediaIds, tx);
       }
 
       const slug = payload.slug || generateShopSlug(englishTranslation.name);

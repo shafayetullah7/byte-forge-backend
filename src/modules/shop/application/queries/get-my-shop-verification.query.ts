@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import type { DrizzleTx } from '@/libs/db/types';
-import type { TMedia } from '@/_db/drizzle/schema';
-import { MediaRepository } from '@/modules/media/repositories/media.repository';
+import { MediaReferenceService } from '@/modules/media/application/media-reference.service';
 import {
   mapToVerificationStatusResponse,
   type VerificationStatusResponse,
+  type VerificationMedia,
 } from '../../mappers/verification.mapper';
 import { ShopRepository } from '../../repositories/shop.repository';
 import { ShopVerificationRepository } from '../../repositories/shop-verification.repository';
@@ -14,7 +14,7 @@ export class GetMyShopVerificationQuery {
   constructor(
     private readonly shopRepository: ShopRepository,
     private readonly shopVerificationRepository: ShopVerificationRepository,
-    private readonly mediaRepository: MediaRepository,
+    private readonly mediaReferences: MediaReferenceService,
   ) {}
 
   async execute(
@@ -39,13 +39,13 @@ export class GetMyShopVerificationQuery {
       verification.utilityBillDocumentId,
     ].filter(Boolean) as string[];
 
-    const mediaMap = new Map<string, TMedia>();
+    const mediaMap = new Map<string, VerificationMedia>();
     if (mediaIds.length > 0) {
-      const medias = await this.mediaRepository.findMediaDetailsByIds(
+      const medias = await this.mediaReferences.findUserMediaReferences(
         mediaIds,
         tx ? { tx, lock: false } : undefined,
       );
-      medias.forEach((media) => mediaMap.set(media.media.id, media.media));
+      medias.forEach((media) => mediaMap.set(media.id, media));
     }
 
     return mapToVerificationStatusResponse(verification, mediaMap);

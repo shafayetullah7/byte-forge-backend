@@ -33,4 +33,28 @@ export class MediaReferenceService {
       size: record.media.size,
     };
   }
+
+  async findUserMediaReferences(
+    mediaIds: string[],
+    transaction?: { tx: DrizzleTx; lock: boolean },
+  ) {
+    const records = await this.mediaRepository.findMediaDetailsByIds(
+      mediaIds,
+      transaction,
+    );
+    return records.map(({ media, userUploadMedia }) => ({
+      id: media.id,
+      userId: userUploadMedia.userId,
+      url: media.url,
+      fileName: media.fileName,
+      mimeType: media.mimeType,
+      size: media.size,
+    }));
+  }
+
+  hasAllMediaReferences(requestedIds: string[], records: { id: string }[]) {
+    if (requestedIds.length !== records.length) return false;
+    const foundIds = new Set(records.map((record) => record.id));
+    return requestedIds.every((id) => foundIds.has(id));
+  }
 }
