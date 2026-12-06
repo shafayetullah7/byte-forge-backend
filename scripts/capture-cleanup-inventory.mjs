@@ -99,6 +99,88 @@ const dependencies = Object.entries({ ...pkg.dependencies, ...pkg.devDependencie
   return { name, version, section: Object.hasOwn(pkg.dependencies ?? {}, name) ? 'dependencies' : 'devDependencies',
     imports, binaries, mentionedByTooling, candidate: !imports.length && !mentionedByTooling };
 });
+// Resolve declaration ownership, including named imports through schema barrels.
+// Inventory only: unresolved/namespace imports are explicit review candidates.
+const schemaOwners = {
+  user: 'user', admin: 'auth', session: 'auth', auth: 'auth',
+  shop: 'shop', media: 'media', products: 'catalog', taxonomy: 'catalog',
+  inventory: 'inventory', i18n: 'platform', cart: 'cart', order: 'order',
+  payment: 'payment', shipping: 'order', review: 'review',
+  location: 'location', subscription: 'subscription',
+};
+const moduleName = path => /^src\/modules\/([^/]+)\//.exec(path)?.[1] ?? null;
+const schemaPrefix = 'src/_db/drizzle/schema/';
+const repoPath = path => /^src\/modules\/[^/]+\/repositories\//.test(path);
+const normalizePath = absolute => relative(root, absolute).split('\\').join('/');
+const program = ts.createProgram({
+  rootNames: codeFiles.filter(p => p.startsWith('src/') && /\.tsx?$/.test(p)).map(p => resolve(root, p)),
+  options: { ...options, noEmit: true },
+});
+const checker = program.getTypeChecker();
+const schemaImports = [], foreignRepositoryImports = [];
+for (const path of codeFiles.filter(p => p.startsWith('src/') && !p.startsWith('src/_db/') && /\.tsx?$/.test(p))) {
+  const source = program.getSourceFile(resolve(root, path));
+  if (!source) continue;
+  const importer = moduleName(path);
+  for (const node of source.statements) {
+    if (!ts.isImportDeclaration(node) || !ts.isStringLiteralLike(node.moduleSpecifier)) continue;
+    const specifier = node.moduleSpecifier.text;
+    const found = ts.resolveModuleName(specifier, resolve(root, path), options, ts.sys, cache).resolvedModule;
+    if (!found) continue;
+    const target = normalizePath(found.resolvedFileName);
+    const clause = node.importClause;
+    const bindings = clause?.namedBindings;
+    const symbols = bindings && ts.isNamedImports(bindings)
+      ? bindings.elements.map(element => ({
+          name: element.propertyName?.text ?? element.name.text,
+          local: element.name,
+          explicitTypeOnly: clause.isTypeOnly || element.isTypeOnly,
+        }))
+      : [];
+    if (clause?.name) symbols.push({ name: 'default', local: clause.name, explicitTypeOnly: clause.isTypeOnly });
+    if (!symbols.length) symbols.push({ name: '*', local: null, explicitTypeOnly: clause?.isTypeOnly ?? false });
+    for (const entry of symbols) {
+      let symbol = entry.local && checker.getSymbolAtLocation(entry.local);
+      if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
+      const declarations = [...new Set((symbol?.declarations ?? []).map(d => normalizePath(d.getSourceFile().fileName)))];
+      const targets = declarations.length ? declarations : [target];
+      const typeOnly = entry.explicitTypeOnly || Boolean(symbol && !(symbol.flags & ts.SymbolFlags.Value));
+      const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+      const record = { path, line, importer, specifier, name: entry.name, typeOnly, test: isTest(path) };
+      const schemaTarget = targets.find(p => p.startsWith(schemaPrefix)) ?? (target.startsWith(schemaPrefix) ? target : null);
+      if (schemaTarget) {
+        const directory = schemaTarget.slice(schemaPrefix.length).split('/')[0];
+        const owner = schemaOwners[directory] ?? null;
+        const category = !owner || entry.name === '*' ? 'ownership-review'
+          : importer !== owner ? 'foreign-schema'
+          : !repoPath(path) ? 'own-schema-outside-repository' : 'own-repository-schema';
+        schemaImports.push({ ...record, target: schemaTarget, owner, category });
+      }
+      const repositoryTarget = targets.find(repoPath) ?? (repoPath(target) ? target : null);
+      if (repositoryTarget && moduleName(repositoryTarget) !== importer) {
+        foreignRepositoryImports.push({ ...record, target: repositoryTarget, owner: moduleName(repositoryTarget) });
+      }
+    }
+  }
+}
+const summarize = (entries, key) => entries.reduce((result, entry) => {
+  const value = entry[key] ?? 'unknown';
+  result[value] = (result[value] ?? 0) + 1;
+  return result;
+}, {});
+const architecture = {
+  schemaImports,
+  foreignRepositoryImports,
+  schemaSymbolsByCategory: summarize(schemaImports, 'category'),
+  foreignRepositorySymbolsByImporter: summarize(foreignRepositoryImports, 'importer'),
+  limitations: [
+    'Counts imported symbols, not ESLint import-declaration warnings; includes test and type-only imports.',
+    'Schema ownership follows declaration files and the explicit directory-to-module map; namespace and unresolved ownership require review.',
+    'Static imports only. Does not prove the absence of raw SQL, dynamic dependencies, cross-domain joins, or runtime coupling.',
+    'Foreign repository imports include shared infrastructure consumers; review each before changing the dependency.',
+  ],
+};
+
 const report = {
   formatVersion: 1, commit: git('rev-parse', 'HEAD').trim(), trackedFiles: files.length, codeFiles: codeFiles.length,
   limitations: [
@@ -110,7 +192,7 @@ const report = {
   testOnlyImporters: codeFiles.filter(p => candidate(p) && incoming.get(p)?.size && [...incoming.get(p)].every(isTest)),
   exportedNameOnlyInDeclaringFile: namedExports.filter(({ path, name }) => candidate(path) &&
     ![...(identifiers.get(name) ?? [])].some(other => other !== path)),
-  nonliteralImports, unresolvedLocalImports, dependencies,
+  nonliteralImports, unresolvedLocalImports, dependencies, architecture,
   largestSourceFiles: sizes.filter(x => candidate(x.path)).sort((a, b) => b.lines - a.lines || a.path.localeCompare(b.path)).slice(0, 30),
 };
 process.stdout.write(JSON.stringify(report, null, 2) + '\n');

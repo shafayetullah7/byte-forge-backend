@@ -148,3 +148,37 @@ Add seller profile service tests for successful forwarding, all four missing-res
 ### Phase 5.6 — Combined regression verification
 
 Run 47621564687 on 8f40f94 confirmed both compilers, build, peer compatibility, baseline inventory, dependency audit, isolated HTTP and offline integration checks. Its lint job reported three test-only issues in seller-shop-profile.service.spec.ts (one formatting rule and two unnecessary assertions); correct those without changing production code or disabling lint. The previous public-list test compilation failure was corrected in Phase 5.5. Do not treat Phase 5 as signed off until a single combined run on the corrected head completes all 13 jobs. Historical API baseline and migrations remain unchanged.
+
+## Phase 6.1 — Boundary inventory and remediation plan
+
+Baseline run [47621677321](https://github.com/shafayetullah7/byte-forge-backend/actions/runs/47621677321) reports 109 schema-import warnings (import declarations, not individual symbols) and one remaining test-only formatting error. Both compilers, unit tests, build, database, HTTP and integration checks passed; container verification was running at inspection. Correct that formatting error in this commit.
+
+| Area | Schema warnings |
+| --- | ---: |
+| Shop | 23 |
+| Catalog | 21 |
+| Subscription | 15 |
+| Auth | 9 |
+| Order | 9 |
+| Shared libs | 9 |
+| Cart | 6 |
+| User | 5 |
+| Inventory | 4 |
+| Media | 2 |
+| Review | 2 |
+| Search | 2 |
+| Content | 1 |
+| Payment | 1 |
+| Total | 109 |
+
+The existing lint rule detects direct schema imports outside repository/database folders, but cannot establish ownership or detect foreign repository imports. Extend the existing read-only cleanup inventory with symbol-level schema and foreign repository records using the TypeScript compiler API, including resolved declaration paths through barrels, type-only and test classifications, and explicit unknown ownership candidates. Do not change ESLint severity or add exceptions. The inventory is diagnostic, not an enforcement gate or proof of ownership compliance; verify its first artifact before relying on counts. Schema directory ownership follows architecture.md (products/taxonomy → catalog; shipping → order; admin/auth/session → auth; i18n → platform; user → user). Review ownership ambiguities individually.
+
+Remediation sequence:
+
+- 6.2 Catalog: relocate Phase 5 persistence/read SQL to repositories; move remaining raw own-table queries, preserve transaction sequencing, and review foreign table access (order item existence, shop/media read joins) rather than hiding it by moving files.
+- 6.3 Order/inventory: distinguish order-owned persistence and foreign location/shop queries, catalog projections and inventory ownership lookups. Keep locking, write ordering and ACID transactions. Remove persistence row types from mapper contracts where practical.
+- 6.4 Shop/subscription: migrate direct application-layer queries and entitlement SQL construction to owners; preserve shop/Stripe reconciliation locks, pagination and visibility predicates.
+- 6.5 Remaining modules/shared libs: inspect auth/user/cart/media/content/review/search/payment, type-only imports and foreign repository injection. Use narrow owner contracts, not indiscriminate re-exports or type aliases that conceal runtime dependency.
+- 6.6 Verify: compare actual inventory and lint counts, inspect residual cross-domain joins and module graph; document explicit unresolved debt. Do not turn warnings into errors until ownership rules and compatibility are verified.
+
+Treat same-owner runtime queries, foreign runtime dependencies, persistence type coupling and test fixtures separately. Do not replace efficient set-based reads with N+1 calls or introduce circular dependencies. Retain existing SQL semantics, migrations and API contracts throughout. Combined CI required.

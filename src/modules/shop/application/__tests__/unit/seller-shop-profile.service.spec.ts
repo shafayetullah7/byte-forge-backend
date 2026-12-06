@@ -66,9 +66,9 @@ describe('SellerShopProfileService', () => {
     const { service, update, i18n } = setup(null);
     const error = new Error('Verification update failed');
     update.execute.mockRejectedValueOnce(error);
-    await expect(
-      service.updateVerification('shop', {}, 'bn'),
-    ).rejects.toBe(error);
+    await expect(service.updateVerification('shop', {}, 'bn')).rejects.toBe(
+      error,
+    );
     expect(i18n.t).not.toHaveBeenCalled();
   });
 });
