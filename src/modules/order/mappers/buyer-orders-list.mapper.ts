@@ -1,9 +1,6 @@
-import type { TShopTranslation } from '@/_db/drizzle/schema';
-import type { TOrderItem } from '@/_db/drizzle/schema/order';
 import { resolveTranslation } from '@/libs/utils/resolve-translation.util';
 import { mapOrderPaymentMethod } from '@/libs/utils/map-order-payment-method.util';
 import type { BuyerOrderWithRelations } from '../repositories/order.repository.types';
-import type { TOrderGroup } from '@/_db/drizzle/schema/order';
 import {
   productDisplayName,
   productThumbnail,
@@ -11,7 +8,12 @@ import {
 } from './product-summary.util';
 
 export function mapBuyerOrderGroupsList(
-  groups: (TOrderGroup & { orders: BuyerOrderWithRelations[] })[],
+  groups: {
+    id: string;
+    totalAmount: string;
+    createdAt: Date;
+    orders: BuyerOrderWithRelations[];
+  }[],
   lang: string,
   productSummaries?: ProductSummaryMap,
 ) {
@@ -20,10 +22,7 @@ export function mapBuyerOrderGroupsList(
     totalAmount: group.totalAmount,
     createdAt: group.createdAt,
     orders: group.orders.map((order) => {
-      const shopTranslation = resolveTranslation<TShopTranslation>(
-        order.shop?.translations,
-        lang,
-      );
+      const shopTranslation = resolveTranslation(order.shop?.translations, lang);
       const shopName = shopTranslation?.name ?? 'Unknown Shop';
       const shopLogo = order.shop?.logo?.url ?? null;
       return {
@@ -41,7 +40,7 @@ export function mapBuyerOrderGroupsList(
         ),
         total: order.total,
         createdAt: order.createdAt,
-        items: order.items.map((item: TOrderItem) => {
+        items: order.items.map((item) => {
           return {
             id: item.id,
             productName: productDisplayName(item, productSummaries),

@@ -7,7 +7,6 @@ import {
   ShopStatusEnum,
   TShopStatus,
 } from '@/_db/drizzle/enum/shop.status.enum';
-import type { TShipment } from '@/_db/drizzle/schema';
 import {
   getAllowedOrderTransitions,
   getCancellationPaymentError,
@@ -61,7 +60,7 @@ export function buildSellerActionDescriptors(params: {
   status: TOrderStatus;
   paymentMethod: string | null;
   paymentStatus?: string;
-  shipment: TShipment | null;
+  shipment: { shippingMethod: string } | null;
   shopStatus: TShopStatus;
   subscriptionFulfillmentAllowed?: boolean;
 }): SellerOrderActionDescriptor[] {

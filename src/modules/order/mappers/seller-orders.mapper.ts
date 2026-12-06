@@ -1,6 +1,5 @@
 import { resolveTranslation } from '@/libs/utils/resolve-translation.util';
 import { mapOrderPaymentMethod } from '@/libs/utils/map-order-payment-method.util';
-import type { TShopTranslation } from '@/_db/drizzle/schema';
 import type { SellerOrderWithRelations } from '../repositories/order.repository.types';
 import type { TShopStatus } from '@/_db/drizzle/enum/shop.status.enum';
 import {
@@ -176,14 +175,11 @@ export function buildMapSellerOrderContext(
     id: string;
     status: TShopStatus;
     ownerId: string;
-    translations?: TShopTranslation[];
+    translations?: { locale: string; name: string }[];
   },
   lang: string,
 ): MapSellerOrderContext {
-  const translation = resolveTranslation<TShopTranslation>(
-    shop.translations ?? [],
-    lang,
-  );
+  const translation = resolveTranslation(shop.translations ?? [], lang);
 
   return {
     shop: {

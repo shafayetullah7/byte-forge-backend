@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import type { DrizzleTx } from '@/libs/db/types';
-import { toVariantStockProjection, type InventoryStockSnapshot } from '@/libs/cart/stock.util';
+import {
+  toVariantStockProjection,
+  type InventoryStockSnapshot,
+} from '@/libs/cart/stock.util';
 import { CatalogStockProjectionCommand } from '@/modules/catalog/application/commands/catalog-stock-projection.command';
 
 @Injectable()

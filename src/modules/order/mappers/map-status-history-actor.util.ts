@@ -1,9 +1,8 @@
-import type { TOrderStatusHistory } from '@/_db/drizzle/schema/order';
-
 export type StatusHistoryActor = 'BUYER' | 'SELLER' | 'SYSTEM';
 
 export function mapStatusHistoryActor(
-  history: TOrderStatusHistory & {
+  history: {
+    changedBy: string | null;
     changedByUser?: {
       id: string;
       firstName: string;

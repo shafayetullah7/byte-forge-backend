@@ -1,7 +1,6 @@
 import { resolveTranslation } from '@/libs/utils/resolve-translation.util';
 import { mapOrderPaymentMethod } from '@/libs/utils/map-order-payment-method.util';
 import type { UserSummary } from '@/modules/user/application/queries';
-import type { TShopTranslation } from '@/_db/drizzle/schema';
 import type { AdminOrderWithRelations } from '../repositories/order.repository.types';
 import type { UserSummaryMap } from '../application/utils/load-user-summaries';
 import { mapStatusHistoryActor } from './map-status-history-actor.util';
@@ -12,10 +11,7 @@ import {
 } from './product-summary.util';
 
 function mapShop(order: AdminOrderWithRelations, lang: string) {
-  const translation = resolveTranslation<TShopTranslation>(
-    order.shop?.translations ?? [],
-    lang,
-  );
+  const translation = resolveTranslation(order.shop?.translations ?? [], lang);
 
   return {
     id: order.shopId,

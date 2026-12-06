@@ -52,7 +52,9 @@ export async function readInventoryMovementPage(
   limit: number,
 ) {
   // Build where conditions
-  const conditions = [inArray(inventoryMovementsTable.inventoryId, inventoryIds)];
+  const conditions = [
+    inArray(inventoryMovementsTable.inventoryId, inventoryIds),
+  ];
 
   if (filters.movementType) {
     conditions.push(

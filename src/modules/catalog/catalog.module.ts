@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { DrizzleModule } from '@/_db/drizzle/drizzle.module';
+import { OrderVariantReferenceModule } from '@/modules/order/order-variant-reference.module';
 import { MediaModule } from '@/modules/media/media.module';
 import { InventoryModule } from '@/modules/inventory/inventory.module';
 import { ShopModule } from '@/modules/shop/shop.module';
@@ -101,6 +102,7 @@ import {
     SubscriptionModule,
     MediaModule,
     InventoryModule,
+    OrderVariantReferenceModule,
   ],
   controllers: [
     AdminCategoriesController,

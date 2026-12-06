@@ -396,7 +396,8 @@ export async function verifyCommerceRuntime(db, schema, require) {
     assert.equal(await articles.findApprovedByShopSlug(shopId, article.slug), undefined);
     console.log('Campaign database regression: concurrent creation/submission, partial translations, date and product validation, archive and delete verified.');
     const { GetStockMovementsService } = require('../dist/modules/inventory/application/services/get-stock-movements.service');
-    const movements = new GetStockMovementsService(executor);
+    const { CatalogInventoryQuery } = require('../dist/modules/catalog/application/queries/catalog-inventory.query');
+    const movements = new GetStockMovementsService(executor, new CatalogInventoryQuery(executor));
     const secondVariantId = randomUUID();
     await db.transaction(async tx => {
       await tx.insert(schema.productVariantsTable).values({

@@ -1,7 +1,6 @@
 import { CheckSellerSubscriptionQuery } from '@/modules/subscription/application/queries/check-seller-subscription.query';
 import { assertPlantPublishEntitlement } from '../utils/assert-plant-publish-entitlement';
 import { Injectable, HttpStatus } from '@nestjs/common';
-import { eq, sql } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { DrizzleTx } from '@/libs/db/types';
 import { MediaReferenceService } from '@/modules/media/application/media-reference.service';
@@ -13,7 +12,7 @@ import { CustomException } from '@/libs/exceptions/custom.exception';
 import { ErrorCode } from '@/libs/modules/response/dto/error.schema';
 import { UpdatePlantDto } from '../../controllers/dto/update-plant.dto';
 import { ProductStatusEnum, TProductStatus } from '@/_db/drizzle/enum';
-import { orderItemsTable } from '@/_db/drizzle/schema/order';
+import { OrderVariantReferenceQuery } from '@/modules/order/application/queries/order-variant-reference.query';
 import { PlantPublishValidator } from '../plant-publish.validator';
 import {
   collectPlantMediaIds,
@@ -60,6 +59,7 @@ export class UpdatePlantCommand {
     private readonly plantPublishValidator: PlantPublishValidator,
     private readonly i18n: I18nService,
     private readonly checkSellerSubscription: CheckSellerSubscriptionQuery,
+    private readonly orderVariantReferences: OrderVariantReferenceQuery,
   ) {}
 
   async execute(
@@ -267,12 +267,7 @@ export class UpdatePlantCommand {
     for (const existing of existingVariants) {
       if (payloadServerIds.has(existing.id)) continue;
 
-      const [orderRow] = await tx
-        .select({ count: sql<number>`count(*)::int` })
-        .from(orderItemsTable)
-        .where(eq(orderItemsTable.variantId, existing.id));
-
-      if ((orderRow?.count ?? 0) > 0) {
+      if (await this.orderVariantReferences.hasReferences(existing.id, tx)) {
         await deactivatePlantVariant(existing.id, tx);
       } else {
         await deletePlantVariant(existing.id, tx);

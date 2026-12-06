@@ -18,7 +18,9 @@ export type InventoryStockSnapshot = {
 /** Matches cart max when inventory tracking is disabled. */
 export const UNTRACKED_AVAILABLE_QUANTITY = MAX_CART_ITEM_QUANTITY;
 
-export function computeStockStatus(inventory: InventoryStockSnapshot | null | undefined): {
+export function computeStockStatus(
+  inventory: InventoryStockSnapshot | null | undefined,
+): {
   stockStatus: StockStatus;
   availableQuantity: number | null;
   maxQuantity: number;
