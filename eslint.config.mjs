@@ -34,7 +34,9 @@ export default tseslint.config(
   {
     files: ['src/**/*.ts'],
     rules: {
-      'no-restricted-imports': [
+      // Use the TypeScript extension for legacy paths so the separate core
+      // schema-warning rule cannot replace this error-level restriction.
+      '@typescript-eslint/no-restricted-imports': [
         'error',
         {
           paths: [
