@@ -1,5 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, delimiter } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { assertLifecycleAllowed, composeInvocation, developmentVolume, markerAction, resolveComposeMode } from './compose-command.mjs';
 
 test('active marker takes precedence over NODE_ENV and defaults to development', () => {
@@ -119,4 +124,89 @@ test('purge resolves only the development database volume, never every Compose v
     ...config,
     volumes: { ...config.volumes, pgdata_development: { name: 'external', external: true } },
   }), /Cannot verify/);
+});
+
+const cliPath = fileURLToPath(new URL('./compose-command.mjs', import.meta.url));
+
+function fixture(t) {
+  const cwd = mkdtempSync(join(tmpdir(), 'byte-forge-compose-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const bin = join(cwd, 'bin');
+  mkdirSync(bin);
+  const calls = join(cwd, 'calls.jsonl');
+  const marker = join(cwd, '.compose-active-env');
+  writeFileSync(join(bin, 'docker'), `#!/usr/bin/env node
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+fs.appendFileSync(process.env.FAKE_DOCKER_LOG, JSON.stringify({ args, mode: process.env.NODE_ENV }) + '\\n');
+if (args.includes('config')) {
+  console.log(JSON.stringify({
+    volumes: {
+      pgdata_development: { name: 'fixture_pgdata_development' },
+      pgdata_test: { name: 'fixture_pgdata_test' },
+      pgdata_production: { name: 'fixture_pgdata_production' },
+    },
+    services: { db: { volumes: [{ type: 'volume', source: 'pgdata_development', target: '/var/lib/postgresql/data' }] } },
+  }));
+}
+process.exit(Number(args[0] === 'volume' ? process.env.FAKE_VOLUME_EXIT || 0 : process.env.FAKE_DOCKER_EXIT || 0));
+`, { mode: 0o700 });
+  const run = (args, env = {}) => spawnSync(process.execPath, [cliPath, ...args], {
+    cwd,
+    encoding: 'utf8',
+    env: {
+      PATH: bin + delimiter + process.env.PATH,
+      FAKE_DOCKER_LOG: calls,
+      ...env,
+    },
+  });
+  const invocations = () => existsSync(calls)
+    ? readFileSync(calls, 'utf8').trim().split('\n').map(line => JSON.parse(line))
+    : [];
+  return { run, invocations, marker };
+}
+
+test('CLI writes the marker before startup and preserves failed exit status', t => {
+  const f = fixture(t);
+  const result = f.run(['development', 'up'], { FAKE_DOCKER_EXIT: '17' });
+  assert.equal(result.status, 17, result.stderr);
+  assert.equal(readFileSync(f.marker, 'utf8'), 'development\n');
+  assert.equal(f.invocations()[0].mode, 'development');
+  assert.equal(f.run(['production', 'up']).status, 1);
+  assert.equal(f.invocations().length, 1);
+});
+
+test('CLI removes the marker only after successful shutdown', t => {
+  const f = fixture(t);
+  writeFileSync(f.marker, 'test\n');
+  assert.equal(f.run(['test', 'down'], { FAKE_DOCKER_EXIT: '3' }).status, 3);
+  assert.equal(readFileSync(f.marker, 'utf8'), 'test\n');
+  assert.equal(f.run(['test', 'down']).status, 0);
+  assert.equal(existsSync(f.marker), false);
+});
+
+test('CLI purge removes only its resolved development volume and retains marker on failure', t => {
+  const f = fixture(t);
+  writeFileSync(f.marker, 'development\n');
+  assert.equal(f.run(['development', 'purge']).status, 1);
+  assert.deepEqual(f.invocations(), []);
+  const confirmed = { CONFIRM_DEVELOPMENT_PURGE: '1' };
+  assert.equal(f.run(['development', 'purge'], { ...confirmed, FAKE_VOLUME_EXIT: '4' }).status, 4);
+  assert.equal(readFileSync(f.marker, 'utf8'), 'development\n');
+  const result = f.run(['development', 'purge'], confirmed);
+  assert.equal(result.status, 0, result.stderr);
+  const calls = f.invocations();
+  assert.equal(calls.length, 6);
+  for (const index of [1, 4]) assert.ok(!calls[index].args.includes('-v'));
+  for (const index of [2, 5]) assert.deepEqual(calls[index].args, ['volume', 'rm', 'fixture_pgdata_development']);
+  assert.equal(existsSync(f.marker), false);
+});
+
+test('CLI production seed is blocked before invoking Docker', t => {
+  const f = fixture(t);
+  writeFileSync(f.marker, 'production\n');
+  const result = f.run(['active', 'seed']);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /seeding is disabled in production/);
+  assert.deepEqual(f.invocations(), []);
 });

@@ -14,9 +14,11 @@ APP_UID="$(id -u)" APP_GID="$(id -g)" pnpm docker:dev
 pnpm db:migrate:docker
 ```
 
+Run the migration from another terminal while the development container is running. Build before invoking the compiled legacy seed (`pnpm build && pnpm db:seed` for a host-run setup); Docker users can build inside the running development container before `pnpm db:seed:docker`. The test environment requires a separately configured .env.test; `pnpm docker:test` retains the existing Compose lifecycle behavior and is not the canonical test runner. Use `pnpm test` or CI for automated tests.
+
 Database container commands (`pnpm db:migrate:docker`, `pnpm db:studio:docker`, `pnpm db:seed:docker`) and `pnpm docker:logs` use the active Compose environment marker, then NODE_ENV, then development. Invalid or empty markers fail rather than guessing. `pnpm docker:logs:prod` explicitly selects production. Check the selected environment before running database mutations; these commands do not migrate or seed automatically on startup.
 
-Lifecycle commands keep their existing names: `pnpm docker:dev`, `pnpm docker:test`, `pnpm docker:prod`, their `:build` variants, `pnpm docker:down`, `pnpm docker:test:down` and `pnpm docker:prod:down`. Stop the marked environment before starting a different one; the default Compose project is shared. A failed or interrupted start retains its marker because containers may still exist. A successful matching shutdown removes it. A build does not change it. Do not use the marker as proof of container health or as a substitute for inspecting Docker if starting services manually.
+Lifecycle commands keep their existing names: `pnpm docker:dev`, `pnpm docker:test`, `pnpm docker:prod`, their `:build` variants, `pnpm docker:down`, `pnpm docker:test:down` and `pnpm docker:prod:down`. Stop the marked environment before starting a different one. The marker is shared within the checkout, even if environment files specify different Compose project names. A failed or interrupted start retains its marker because containers may still exist. A successful matching shutdown removes it. A build does not change it. Do not use the marker as proof of container health or as a substitute for inspecting Docker if starting services manually.
 
 **Destructive development reset:** `CONFIRM_DEVELOPMENT_PURGE=1 pnpm docker:purge` removes the resolved development database volume and local images. It does not delete every named or anonymous Compose volume. It requires the development marker and refuses test/production markers. Back up any needed development data first; never use this command against a shared production Compose project. Inspect the actual Compose project before confirming.
 
@@ -32,7 +34,7 @@ pnpm typecheck
 pnpm exec tsc6 --noEmit
 pnpm test --runInBand
 pnpm test:e2e --runInBand
-node --test scripts/compare-openapi-contract.test.mjs
+node --test scripts/compare-openapi-contract.test.mjs scripts/compose-command.test.mjs
 node scripts/verify-module-graph.mjs
 node scripts/verify-lint-boundaries.mjs
 pnpm build

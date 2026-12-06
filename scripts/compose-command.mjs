@@ -28,6 +28,9 @@ export function composeInvocation(mode, command, env) {
   if (!modes.has(mode) || (!Object.hasOwn(commands, command) && !['up', 'build'].includes(command))) {
     throw new Error('Invalid Compose environment or command.');
   }
+  if (command === 'seed' && mode === 'production') {
+    throw new Error('Legacy development seeding is disabled in production');
+  }
   if (command === 'purge' && mode !== 'development') {
     throw new Error('Volume purge is restricted to development.');
   }

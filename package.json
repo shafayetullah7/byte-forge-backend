@@ -44,7 +44,7 @@
     "db:migrate": "drizzle-kit migrate --config=drizzle.config.ts",
     "db:studio:docker": "node scripts/compose-command.mjs active studio",
     "db:migrate:docker": "node scripts/compose-command.mjs active migrate",
-    "db:seed": "node -r tsconfig-paths/register dist/_db/seeds/main.js",
+    "db:seed": "node dist/_db/seeds/main.js",
     "db:seed:docker": "node scripts/compose-command.mjs active seed",
     "lint:fix": "pnpm lint --fix",
     "typecheck": "tsc --noEmit"
