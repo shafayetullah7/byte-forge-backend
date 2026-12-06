@@ -6,7 +6,7 @@ export const PaginatedSuccessResponseSchema = SuccessResponseSchema.extend({
     page: z.number().int().positive(),
     limit: z.number().int().positive(),
     total: z.number().int().nonnegative(),
-    pages: z.number().int().positive(),
+    pages: z.number().int().nonnegative(),
   }),
 });
 

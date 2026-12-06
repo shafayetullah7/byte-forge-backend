@@ -157,6 +157,9 @@ jobs:
           docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production config --format json | python3 -c 'import json,sys; db=json.load(sys.stdin)["services"]["db"]; assert not db.get("ports"), "Production database must not publish a host port"'
 
   full-app-smoke:
+    permissions:
+      contents: read
+      actions: read
     name: Full application HTTP smoke
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -210,6 +213,25 @@ jobs:
           trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; tail -n 100 "$RUNNER_TEMP/backend-smoke.log"' EXIT
           OPENAPI_SNAPSHOT_PATH="$RUNNER_TEMP/backend-openapi.json" node scripts/verify-http-runtime.mjs
           node scripts/verify-security-http-runtime.mjs
+
+      # Temporary Phase 11 comparison against the verified Phase 5 artifact.
+      # Replace the expiring reference with a durable reviewed baseline at sign-off.
+      - name: Compare against verified Phase 5 OpenAPI
+        if: github.ref == 'refs/heads/refactor/backend-modernization'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/artifacts/15930563552/zip > "$RUNNER_TEMP/phase5-openapi.zip"
+          unzip -p "$RUNNER_TEMP/phase5-openapi.zip" backend-openapi.json > "$RUNNER_TEMP/phase5-openapi.json"
+          node scripts/compare-openapi-contract.mjs "$RUNNER_TEMP/phase5-openapi.json" "$RUNNER_TEMP/backend-openapi.json" "$RUNNER_TEMP/api-contract-comparison.json"
+      - name: Preserve API comparison
+        if: always() && github.ref == 'refs/heads/refactor/backend-modernization'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: backend-api-comparison-${{ github.sha }}
+          path: ${{ runner.temp }}/api-contract-comparison.json
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Preserve actual OpenAPI contract
         uses: actions/upload-artifact@v7.0.2

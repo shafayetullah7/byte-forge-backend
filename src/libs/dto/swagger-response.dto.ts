@@ -52,33 +52,46 @@ export class ErrorResponseDto {
   path?: string;
 }
 
-/**
- * Standard paginated response wrapper
- */
+export class PaginationMetaDto {
+  @ApiProperty({ example: 1, minimum: 1, type: 'integer' })
+  page!: number;
+
+  @ApiProperty({ example: 10, minimum: 1, type: 'integer' })
+  limit!: number;
+
+  @ApiProperty({ example: 100, minimum: 0, type: 'integer' })
+  total!: number;
+
+  @ApiProperty({ example: 10, minimum: 0, type: 'integer' })
+  pages!: number;
+}
+
+/** Standard paginated response wrapper matching ResponseService.paginated. */
 export class PaginatedResponseDto<T = any> {
+  @ApiProperty({ type: 'boolean', example: true, enum: [true] })
+  success!: true;
+
+  @ApiProperty({ example: 'Operation successful' })
+  message!: string;
+
   @ApiProperty({ type: [Object], description: 'Array of data items' })
   data!: T[];
 
-  @ApiProperty({ example: 1, description: 'Current page number (1-indexed)' })
-  page!: number;
+  @ApiProperty({ type: PaginationMetaDto })
+  meta!: PaginationMetaDto;
 
-  @ApiProperty({ example: 10, description: 'Items per page' })
-  limit!: number;
+  @ApiProperty({ type: 'string', format: 'date-time' })
+  timestamp!: string;
 
-  @ApiProperty({ example: 100, description: 'Total number of items' })
-  total!: number;
-
-  @ApiProperty({ example: 10, description: 'Total number of pages' })
-  totalPages!: number;
-
-  @ApiProperty({ example: true, description: 'Whether there is a next page' })
-  hasNext!: boolean;
-
-  @ApiProperty({
-    example: false,
-    description: 'Whether there is a previous page',
+  @ApiPropertyOptional({
+    type: 'array',
+    items: {
+      type: 'object',
+      required: ['code'],
+      properties: { code: { type: 'string' }, details: { type: 'string' } },
+    },
   })
-  hasPrev!: boolean;
+  warnings?: { code: string; details?: string }[];
 }
 
 /**
