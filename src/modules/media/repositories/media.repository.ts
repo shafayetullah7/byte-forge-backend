@@ -19,11 +19,11 @@ import { PgTransaction } from 'drizzle-orm/pg-core';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import {
   and,
+  asc,
   eq,
   getTableColumns,
+  gt,
   inArray,
-  isNull,
-  not,
   SQL,
   sql,
 } from 'drizzle-orm';
@@ -142,6 +142,7 @@ export class MediaRepository implements IMediaRepository {
   ): Promise<TUserMediaQueryResult[]> {
     const { userId, used, mediaIds, transactionInfo = {} } = options;
     const { lock, transaction } = transactionInfo;
+    if (mediaIds?.length === 0) return [];
 
     const executor = this.getExecutor(transaction);
 
@@ -150,7 +151,7 @@ export class MediaRepository implements IMediaRepository {
     if (mediaIds?.length) conditions.push(inArray(mediaTable.id, mediaIds));
     if (typeof used === 'boolean')
       conditions.push(
-        used ? not(isNull(mediaTable.usesCount)) : isNull(mediaTable.usesCount),
+        used ? gt(mediaTable.usesCount, 0) : eq(mediaTable.usesCount, 0),
       );
 
     const query = executor
@@ -165,7 +166,11 @@ export class MediaRepository implements IMediaRepository {
       )
       .where(and(...conditions));
 
-    const results = await (lock ? query.for('update') : query).execute();
+    const results = await (
+      lock
+        ? query.orderBy(asc(mediaTable.id)).for('update', { of: mediaTable })
+        : query
+    ).execute();
 
     return results;
   }
@@ -200,7 +205,7 @@ export class MediaRepository implements IMediaRepository {
       transaction?.lock ? query.for('update', { of: mediaTable }) : query
     ).execute();
 
-    return media;
+    return media ?? null;
   }
 
   async findMediaDetailsByIds(
@@ -231,11 +236,12 @@ export class MediaRepository implements IMediaRepository {
         userUploadMediaTable,
         eq(mediaTable.id, userUploadMediaTable.mediaId),
       )
-      // --- KEY CHANGE: Use inArray to check against the list of IDs ---
       .where(inArray(mediaTable.id, mediaIds));
 
     const mediaRecords = await (
-      transaction?.lock ? query.for('update', { of: mediaTable }) : query
+      transaction?.lock
+        ? query.orderBy(asc(mediaTable.id)).for('update', { of: mediaTable })
+        : query
     ).execute();
 
     return mediaRecords;
@@ -303,7 +309,9 @@ export class MediaRepository implements IMediaRepository {
       .where(inArray(mediaTable.id, mediaIds));
 
     return (
-      transaction?.lock ? query.for('update', { of: mediaTable }) : query
+      transaction?.lock
+        ? query.orderBy(asc(mediaTable.id)).for('update', { of: mediaTable })
+        : query
     ).execute();
   }
 

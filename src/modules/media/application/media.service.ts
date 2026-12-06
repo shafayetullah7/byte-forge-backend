@@ -17,11 +17,11 @@ import {
 import { UploadApiResponse } from 'cloudinary';
 import {
   and,
+  asc,
   eq,
   getTableColumns,
+  gt,
   inArray,
-  isNull,
-  not,
   SQL,
 } from 'drizzle-orm';
 import { PgTransaction } from 'drizzle-orm/pg-core';
@@ -148,6 +148,12 @@ export class MediaService {
         }
       });
     } catch (error) {
+      if (
+        error instanceof NotFoundException ||
+        error instanceof ForbiddenException
+      ) {
+        throw error;
+      }
       this.logger.error('Failed to delete media resource', error);
       throw new InternalServerErrorException('Failed to delete media resource');
     }
@@ -177,6 +183,7 @@ export class MediaService {
   async getUserMedia(queryOptions: QueryOptions) {
     const { transactionInfo = {}, used, userId, mediaIds } = queryOptions;
     const { transaction, lock } = transactionInfo;
+    if (mediaIds?.length === 0) return [];
 
     const executor = transaction || this.db.client;
 
@@ -190,9 +197,9 @@ export class MediaService {
     }
     if (used !== undefined) {
       if (used) {
-        conditions.push(not(isNull(mediaTable.usesCount)));
+        conditions.push(gt(mediaTable.usesCount, 0));
       } else {
-        conditions.push(isNull(mediaTable.usesCount));
+        conditions.push(eq(mediaTable.usesCount, 0));
       }
     }
     const query = executor
@@ -207,11 +214,11 @@ export class MediaService {
       )
       .where(and(...conditions));
 
-    if (lock) {
-      query.for('update');
-    }
-
-    const mediaRecords = await query.execute();
+    const mediaRecords = await (
+      lock
+        ? query.orderBy(asc(mediaTable.id)).for('update', { of: mediaTable })
+        : query
+    ).execute();
     return mediaRecords;
   }
 
@@ -224,6 +231,7 @@ export class MediaService {
     tx: DrizzleTx,
   ) {
     const { mediaIds, userId, validMimeTypes } = payload;
+    if (mediaIds.length === 0) return;
     const mediaRecords = await this.getUserMedia({
       mediaIds,
       userId,

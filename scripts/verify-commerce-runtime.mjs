@@ -195,7 +195,8 @@ export async function verifyCommerceRuntime(db, schema, require) {
     const { ContentMediaService } = require('../dist/modules/content/application/services/content-media.service');
     const { MediaRepository } = require('../dist/modules/media/repositories/media.repository');
     const articles = new ArticleRepository(executor);
-    const contentMedia = new ContentMediaService(new MediaRepository(executor));
+    const mediaRepository = new MediaRepository(executor);
+    const contentMedia = new ContentMediaService(mediaRepository);
     const createArticle = new CreateArticleCommand(articles, executor, contentMedia);
     const updateArticle = new UpdateArticleCommand(articles, executor, contentMedia);
     const submitArticle = new SubmitArticleCommand(articles, executor);
@@ -243,6 +244,21 @@ export async function verifyCommerceRuntime(db, schema, require) {
     await db.insert(schema.userUploadMediaTable).values([
       { userId, mediaId: bannerId }, { userId: foreignUserId, mediaId: foreignBannerId },
     ]);
+    const { MediaService } = require('../dist/modules/media/application/media.service');
+    const mediaService = new MediaService(
+      { deleteFile: async () => { throw new Error('Unexpected Cloudinary delete'); } },
+      mediaRepository, executor, { error: () => {} },
+    );
+    const owner = { user: { id: userId } };
+    const unused = { userId, used: false, mediaIds: [bannerId] };
+    const used = { ...unused, used: true };
+    assert.equal((await mediaRepository.findUserMedia(unused)).length, 1);
+    assert.equal((await mediaService.getUserMedia(unused)).length, 1);
+    assert.equal((await mediaRepository.findUserMedia(used)).length, 0);
+    assert.equal((await mediaService.getUserMedia(used)).length, 0);
+    assert.deepEqual(await mediaRepository.findUserMedia({ userId, mediaIds: [] }), []);
+    assert.deepEqual(await mediaService.getUserMedia({ userId, mediaIds: [] }), []);
+    await assert.rejects(mediaService.deleteMedia(foreignBannerId, owner), error => error.getStatus() === 404);
     const readUses = async id => {
       const [media] = await db.select().from(schema.mediaTable).where(eq(schema.mediaTable.id, id));
       return media.usesCount;
@@ -266,6 +282,13 @@ export async function verifyCommerceRuntime(db, schema, require) {
     await assert.rejects(updateCampaign.execute(shopId, campaign.id, { bannerId: foreignBannerId }), /does not belong/);
     assert.equal(await readUses(foreignBannerId), 0);
     assert.equal((await campaigns.findByIdForShop(shopId, campaign.id)).bannerId, bannerId);
+    assert.equal((await mediaRepository.findUserMedia(used)).length, 1);
+    assert.equal((await mediaService.getUserMedia(used)).length, 1);
+    assert.equal((await mediaRepository.findUserMedia(unused)).length, 0);
+    assert.equal((await mediaService.getUserMedia(unused)).length, 0);
+    await db.transaction(tx => mediaService.useMedia({ mediaIds: [], userId, validMimeTypes: ['image/png'] }, tx));
+    assert.equal(await readUses(bannerId), 1);
+    await assert.rejects(mediaService.deleteMedia(bannerId, owner), error => error.getStatus() === 403);
     const editedCampaign = await updateCampaign.execute(shopId, campaign.id, {
       translations: { en: { title: 'Updated campaign' } },
     });
@@ -313,6 +336,9 @@ export async function verifyCommerceRuntime(db, schema, require) {
     assert.equal((await campaigns.listApprovedByShopId(shopId)).length, 0);
     await deleteCampaign.execute(shopId, campaign.id);
     assert.equal(await readUses(bannerId), 0);
+    await mediaService.deleteMedia(bannerId, owner);
+    assert.equal(await mediaRepository.findMediaDetailsById(bannerId), null);
+    console.log('Media database regression: used filters, empty selections, deletion ownership and usage guards verified.');
     assert.equal(await campaigns.findByIdForShop(shopId, campaign.id), undefined);
     const { ApproveArticleCommand } = require('../dist/modules/content/application/commands/approve-article.command');
     const { GetAdminArticleQuery } = require('../dist/modules/content/application/queries/get-admin-article.query');
