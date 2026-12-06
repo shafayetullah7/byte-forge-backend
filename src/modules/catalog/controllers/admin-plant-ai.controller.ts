@@ -1,3 +1,4 @@
+import { ApiAdminAuth } from '@/libs/decorators/swagger.decorators';
 import { PlantAiUsageStatsQueryDtoSchema } from '@/modules/catalog/controllers/dto/plant-ai-usage-stats-query.dto';
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -8,6 +9,7 @@ import { PlantAiUsageStatsQueryDto } from './dto/plant-ai-usage-stats-query.dto'
 
 @ApiTags('🌱 Admin Plant AI')
 @Controller({ path: 'admin/plant-ai', version: '1' })
+@ApiAdminAuth()
 @UseGuards(AdminAuthGuard)
 export class AdminPlantAiController {
   constructor(

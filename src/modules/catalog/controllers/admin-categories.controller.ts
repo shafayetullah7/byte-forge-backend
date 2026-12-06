@@ -21,7 +21,7 @@ import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { I18nLang } from 'nestjs-i18n';
 import { AdminAuthGuard } from '@/libs/guards/admin-auth-guard/admin-auth.guard';
 import { ResponseService } from '@/libs/modules/response/response.service';
-import { ApiAuth } from '@/libs/decorators/swagger.decorators';
+import { ApiAdminAuth } from '@/libs/decorators/swagger.decorators';
 import {
   ApiBadRequestResponse,
   ApiNotFoundResponse,
@@ -54,7 +54,7 @@ import { UpsertCategoryTranslationDto } from './dto/upsert-category-translation.
 
 @ApiTags('🏷️ Admin - Taxonomy')
 @UseGuards(AdminAuthGuard)
-@ApiAuth()
+@ApiAdminAuth()
 @Controller('admin/categories')
 export class AdminCategoriesController {
   constructor(

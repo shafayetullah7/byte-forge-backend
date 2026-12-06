@@ -19,7 +19,7 @@ import {
 } from '@nestjs/swagger';
 import { AdminAuthGuard } from '@/libs/guards/admin-auth-guard/admin-auth.guard';
 import { AuthenticAdminUser } from '@/libs/decorators/authentic-admin.decorator';
-import { ApiAuth } from '@/libs/decorators/swagger.decorators';
+import { ApiAdminAuth } from '@/libs/decorators/swagger.decorators';
 import {
   ApiBadRequestResponse,
   ApiForbiddenResponse,
@@ -56,7 +56,7 @@ function createMimeFilter(allowed: TAllowedMimeType[]) {
 
 @ApiTags('📁 Admin - Media')
 @UseGuards(AdminAuthGuard)
-@ApiAuth()
+@ApiAdminAuth()
 @Controller('admin/media')
 export class AdminMediaController {
   constructor(

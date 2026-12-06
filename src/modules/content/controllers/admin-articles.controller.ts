@@ -1,3 +1,4 @@
+import { ApiAdminAuth } from '@/libs/decorators/swagger.decorators';
 import { AdminArticlesQueryDtoSchema } from '@/modules/content/controllers/dto/admin-articles-query.dto';
 import { ArticleIdParamDtoSchema } from '@/modules/content/controllers/dto/article-id-param.dto';
 import { RejectArticleDtoSchema } from '@/modules/content/controllers/dto/reject-article.dto';
@@ -35,6 +36,7 @@ import {
 
 @ApiTags('📰 Admin Articles')
 @Controller({ path: 'admin/articles', version: '1' })
+@ApiAdminAuth()
 @UseGuards(AdminAuthGuard)
 export class AdminArticlesController {
   constructor(

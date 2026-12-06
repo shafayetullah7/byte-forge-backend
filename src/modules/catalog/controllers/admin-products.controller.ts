@@ -1,3 +1,4 @@
+import { ApiAdminAuth } from '@/libs/decorators/swagger.decorators';
 import { AdminProductsQueryDtoSchema } from '@/modules/catalog/controllers/dto/admin-products-query.dto';
 import { AdminProductIdParamDtoSchema } from '@/modules/catalog/controllers/dto/admin-products-query.dto';
 import { ArchiveProductDtoSchema } from '@/modules/catalog/controllers/dto/admin-products-query.dto';
@@ -30,6 +31,7 @@ import {
 
 @ApiTags('🌱 Admin Products')
 @Controller({ path: 'admin/products', version: '1' })
+@ApiAdminAuth()
 @UseGuards(AdminAuthGuard)
 export class AdminProductsController {
   constructor(

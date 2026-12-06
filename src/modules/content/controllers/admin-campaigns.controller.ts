@@ -1,3 +1,4 @@
+import { ApiAdminAuth } from '@/libs/decorators/swagger.decorators';
 import { AdminCampaignsQueryDtoSchema } from '@/modules/content/controllers/dto/admin-campaigns-query.dto';
 import { CampaignIdParamDtoSchema } from '@/modules/content/controllers/dto/campaign-id-param.dto';
 import { RejectCampaignDtoSchema } from '@/modules/content/controllers/dto/reject-campaign.dto';
@@ -31,6 +32,7 @@ import {
 
 @ApiTags('📣 Admin Campaigns')
 @Controller({ path: 'admin/campaigns', version: '1' })
+@ApiAdminAuth()
 @UseGuards(AdminAuthGuard)
 export class AdminCampaignsController {
   constructor(
