@@ -73,10 +73,11 @@ export class OrderRepository {
     options: { tx: DrizzleTx },
   ): Promise<Order | null> {
     const executor = this.db.getExecutor(options.tx);
-    const row = await executor.query.ordersTable.findFirst({
-      where: eq(ordersTable.id, id),
-      // use lock: 'update' via select().for('update') where needed
-    });
+    const [row] = await executor
+      .select()
+      .from(ordersTable)
+      .where(eq(ordersTable.id, id))
+      .for('update');
     return row ? this.toEntity(row) : null;
   }
 }
@@ -114,7 +115,9 @@ export class InventoryCommandService {
 
 ---
 
-## 6. Place order flow (target)
+## 6. Place order flow (illustrative)
+
+The snippets in this guide explain transaction boundaries, not exact current method signatures. Consult the command and repository source before implementing.
 
 ```typescript
 // modules/order/application/commands/place-order.command.ts
@@ -125,7 +128,6 @@ export class PlaceOrderCommand {
     private readonly orderRepo: OrderRepository,
     private readonly cartCommands: CartCommandService,
     private readonly inventoryCommands: InventoryCommandService,
-    private readonly orderRepoHelpers: OrderRepository, // generateOrderNumber inside repo
   ) {}
 
   async execute(input: PlaceOrderInput): Promise<PlaceOrderResult> {
@@ -221,7 +223,7 @@ Cross-module **command** methods called only from transactional contexts may req
 ## 9. Query services and transactions
 
 **Query services do not open transactions** for normal reads.  
-Use read-only queries without `tx`, or pass `tx` only when reading within a transaction for consistency (same snapshot) — rare.
+Use read-only queries without `tx` outside a transaction. Inside a transaction, pass the same executor to reads that depend on the current write or lock; avoid acquiring another pool connection. Snapshot guarantees depend on isolation level.
 
 List endpoints compose data **after** separate batched reads — no multi-module write transaction needed.
 

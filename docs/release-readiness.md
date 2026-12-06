@@ -11,7 +11,7 @@
 | Unit tests | 667 tests in 137 suites passed in run 47632094485 |
 | Architecture | 37 local Nest modules, no static cycles; 12 schema-import warnings, no lint errors (108 warnings in original modernization evidence) |
 | Inventory | No unresolved local imports, nonliteral imports or source-file candidates without static importers in the latest inventory; heuristic export candidates are not proof of dead code |
-| API contract | 232 baseline operations, 233 candidate operations, zero removals, added GET /health/ready; 225 existing operations reported with structural differences, one unresolved historical reference |
+| API contract | 232 baseline operations, 233 candidate operations, zero removals, added GET /health/ready; 225 existing operations reported with structural differences (217 security, 140 responses, 38 parameters, 30 request bodies; overlapping counts), one unresolved historical reference |
 | Production image | 207,938,768 bytes (~198.3 MiB) in run 47631618048; no comparative image-size baseline |
 | Dependency gate | Zero high/critical advisories; one low and one moderate advisory remain in run 47632094485 |
 

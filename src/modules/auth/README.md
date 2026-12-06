@@ -77,7 +77,7 @@ Authorize `nonce` is stored in an httpOnly cookie and checked against the `id_to
 
 ## Admin registration (gatekeeper OTP)
 
-Two-step flow. Full design: `plans/ADMIN_REGISTRATION_OTP_PLAN.md`.
+Two-step flow. Current behavior is defined by the registration controller, service and rate-limit repository.
 
 | Method | Path | Description |
 |--------|------|-------------|
@@ -88,10 +88,10 @@ Two-step flow. Full design: `plans/ADMIN_REGISTRATION_OTP_PLAN.md`.
 
 ### Smoke test (local)
 
-1. Set `ADMIN_REGISTRATION_OTP_EMAIL` and `MAIL_PROVIDER=console` in `.env.development`
-2. `POST /v1/admin/auth/register/request-otp` — OTP in server console
-3. `POST /v1/admin/auth/register` with OTP → `201`
-4. `POST /v1/admin/auth/login` with new credentials → `200`
+1. In a disposable development environment configure `ADMIN_REGISTRATION_OTP_EMAIL` and a real test SMTP inbox. `MAIL_PROVIDER=console` deliberately suppresses delivery and never prints the OTP.
+2. `POST /api/v1/admin/auth/register/request-otp` with the registration payload; retrieve the OTP from the configured test inbox.
+3. `POST /api/v1/admin/auth/register` with the OTP → `201`.
+4. `POST /api/v1/admin/auth/login` with the new credentials; verify the admin response and HttpOnly token cookies. Automated CI authentication smoke uses isolated fixtures, not live mail.
 
 ## Future work
 

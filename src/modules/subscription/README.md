@@ -6,7 +6,7 @@ Seller platform billing — subscription plans, coupons, Stripe recurring, entit
 
 ## Status
 
-Phases 0–16 complete (v1 backend surface documented). See [SUBSCRIPTION_EXECUTION_PLAN.md](../../../docs/SUBSCRIPTION_EXECUTION_PLAN.md).
+The v1 backend surface is implemented; live Stripe verification remains outstanding. See [release readiness](../../../docs/release-readiness.md).
 
 ## Layout
 

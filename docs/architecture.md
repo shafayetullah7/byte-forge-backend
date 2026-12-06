@@ -24,14 +24,14 @@ This backend is a **modular monolith**:
 | Database | **One** PostgreSQL database (for now) |
 | Module boundaries | **Domain-owned** — repository/facade boundaries are the target; documented legacy schema imports remain |
 | API surface | Existing versioned routes retained; see modernization verification for contract changes |
-| Auth migration (session → JWT v2) | **Out of scope** for structural refactor |
+| Authentication | Users: Aponika OIDC; admins: local credentials, purpose-bound JWT cookies and session checks |
 
 **Admin, buyer, seller, and public are audiences — not domains.**  
 Do not create an `AdminModule`. Put `admin-*.controller.ts` inside the domain that owns the data (e.g. `admin-order.controller.ts` lives in `modules/order/`).
 
 ---
 
-## 2. Target folder structure
+## 2. Illustrative folder structure
 
 ```
 byte-forge-backend/src/
@@ -69,7 +69,7 @@ byte-forge-backend/src/
 │   └── search/
 ├── libs/                       # Infrastructure only (renamed from common/)
 │   ├── guards/
-│   ├── db/                     # DrizzleModule, DrizzleService (or keep _db at root)
+│   ├── db/                     # Shared database types and helpers
 │   ├── config/
 │   ├── email/
 │   ├── events/
@@ -102,8 +102,8 @@ The structural migration is complete. Do not reintroduce these legacy paths.
 
 | Module | Owns (data + rules) | Example controllers |
 |--------|---------------------|---------------------|
-| **Auth** | User/admin sessions, OTP, password reset | `UserAuthController`, `PasswordResetController`, `AdminAuthController`, `AdminSessionController` |
-| **User** | Profile, addresses, admin user ops | `UserProfileController`, `BuyerAddressesController`, `AdminUsersController` |
+| **Auth** | User OIDC identity linking; admin local authentication, registration OTP and sessions | `UserAuthController`, `UserOidcController`, `AdminAuthController` |
+| **User** | Profile, addresses and user read/write APIs | `UserProfileController`, `BuyerAddressesController` |
 | **Shop** | Shop, verification, storefront, follow | `seller-shop`, `admin-shops`, `public-shops` |
 | **Catalog** | Products, plants, variants, **taxonomy** | `seller-plants`, `public-plants`, `admin-categories` |
 | **Inventory** | Stock, movements | `seller-inventory` |
@@ -115,7 +115,7 @@ The structural migration is complete. Do not reintroduce these legacy paths.
 | **Media** | Uploads | `MediaController`, `AdminMediaController` |
 | **Location** | Divisions, districts | `PublicLocationController` |
 | **Notification** | Email, domain events | (internal; no HTTP or event listeners only) |
-| **Platform** | Health, i18n languages, seller analytics overview | `health`, `admin-languages`, `seller-analytics` |
+| **Platform** | Liveness/readiness, languages, seller analytics and cross-domain admin user support | `HealthController`, `AdminLanguagesController`, `SellerAnalyticsController`, `AdminUsersController` |
 | **Subscription** | Seller entitlement, plans, invoices, coupons | Seller and admin subscription APIs |
 | **Search** | Marketplace search and suggestions | Public search API |
 
@@ -211,18 +211,18 @@ Use `TLockTransaction` from `@/libs/db/types` for optional transaction + row-loc
 
 ---
 
-## 7. Repository boundary (strict)
+## 7. Business persistence boundary
 
-> **Services initiate transactions. Only repositories execute DB queries.**
+> **Application commands initiate transactions; repositories and repository-owned read helpers execute business queries.** Infrastructure probes such as `GET /health/ready` are an intentional exception. Existing direct business queries are tracked debt, not a pattern for new features.
 
 | Layer | DB access |
 |-------|-----------|
 | Controller | ❌ Never |
 | Application service | ❌ Never (`DrizzleService.client` forbidden) |
 | Query service (application) | ❌ Never — calls repositories or exported query APIs |
-| Repository | ✅ Only place for Drizzle queries |
+| Repository or repository-owned read helper | ✅ Business persistence queries |
 
-If a service today uses `this.db.client.query...`, that logic moves into a repository method during refactor.
+Move direct business persistence into an owner repository when it improves the boundary without changing behavior; do not add wrappers merely to conceal a dependency.
 
 ---
 
@@ -362,7 +362,7 @@ Use domain events for **side effects** (email, analytics), not for synchronous d
 OrderPlaced → NotificationModule listener
 ```
 
-Emit **after** transaction commits when possible. If emitting inside a transaction, listeners must not fail the main flow.
+Emit **after** transaction commits when possible. Do not emit email or other external side effects inside the transaction. For atomic database work, call transaction-aware owner APIs directly.
 
 ---
 

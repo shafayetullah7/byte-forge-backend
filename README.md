@@ -59,7 +59,7 @@ Start with the [documentation index](docs/README.md) for current guidance, histo
 - [Architecture](docs/architecture.md)
 - [API conventions](docs/api-contract-conventions.md)
 - [Modernization baseline (historical)](docs/modernization-baseline.md)
-- [Modernization verification and release readiness](docs/modernization-verification.md)
+- [Release readiness](docs/release-readiness.md) and [historical modernization verification](docs/modernization-verification.md)
 - [Architecture modernization](docs/modernization-architecture.md)
 - [Security and compatibility changes](docs/modernization-security.md)
 - [Historical OpenAPI baseline provenance](scripts/baselines/README.md)
