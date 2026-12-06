@@ -1,4 +1,5 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { MediaReferenceService } from '@/modules/media/application/media-reference.service';
 import { ContentMediaService } from '../../content-media.service';
 
 describe('ContentMediaService', () => {
@@ -11,11 +12,11 @@ describe('ContentMediaService', () => {
         .mockResolvedValue([
           { media: { id: 'new' }, userUploadMedia: { userId: ownerId } },
         ]),
-      verifyMediaExistence: jest.fn().mockReturnValue(true),
       incrementMediaUsage: jest.fn(),
       decrementMediaUsage: jest.fn(),
     };
-    return { media, service: new ContentMediaService(media as never) };
+    const references = new MediaReferenceService(media as never);
+    return { media, service: new ContentMediaService(references) };
   }
 
   it('leaves unchanged and omitted references alone', async () => {
@@ -34,6 +35,10 @@ describe('ContentMediaService', () => {
       tx,
       lock: true,
     });
+    expect(media.findMediaDetailsByIds).toHaveBeenNthCalledWith(2, ['old'], {
+      tx,
+      lock: true,
+    });
     expect(media.incrementMediaUsage).toHaveBeenCalledWith(['new'], tx);
     expect(media.decrementMediaUsage).toHaveBeenCalledWith(['old'], tx);
   });
@@ -49,9 +54,11 @@ describe('ContentMediaService', () => {
 
   it('rejects missing media', async () => {
     const { media, service } = setup();
-    media.verifyMediaExistence.mockReturnValue(false);
+    media.findMediaDetailsByIds.mockResolvedValueOnce([]);
     await expect(
       service.replace('owner', null, 'missing', tx),
     ).rejects.toBeInstanceOf(NotFoundException);
+    expect(media.incrementMediaUsage).not.toHaveBeenCalled();
+    expect(media.decrementMediaUsage).not.toHaveBeenCalled();
   });
 });

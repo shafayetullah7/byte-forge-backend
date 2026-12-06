@@ -215,7 +215,8 @@ export async function verifyCommerceRuntime(db, schema, require) {
     const { MediaRepository } = require('../dist/modules/media/repositories/media.repository');
     const articles = new ArticleRepository(executor);
     const mediaRepository = new MediaRepository(executor);
-    const contentMedia = new ContentMediaService(mediaRepository);
+    const { MediaReferenceService } = require('../dist/modules/media/application/media-reference.service');
+    const contentMedia = new ContentMediaService(new MediaReferenceService(mediaRepository));
     const createArticle = new CreateArticleCommand(articles, executor, contentMedia);
     const updateArticle = new UpdateArticleCommand(articles, executor, contentMedia);
     const submitArticle = new SubmitArticleCommand(articles, executor);

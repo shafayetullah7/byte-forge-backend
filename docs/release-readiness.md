@@ -42,7 +42,7 @@ The earlier moment advisory is no longer reported in the current audit. No findi
 
 ## Tracked technical debt (not automatic refactor tasks)
 
-- Boundary exceptions: existing foreign repository consumers (admin session guard, content/payment media and platform shop-follow), schema-derived mapping contracts and direct read dependencies. Retain efficient read models and transaction semantics; address concrete coupling rather than force zero warnings.
+- Boundary exceptions: existing foreign repository consumers (admin session guard, payment media and platform shop-follow), schema-derived mapping contracts and direct read dependencies. Retain efficient read models and transaction semantics; address concrete coupling rather than force zero warnings.
 - Process-local request limits and reusable admin refresh tokens: review security requirements before adding distributed rate limiting or refresh rotation. Multi-replica deployment requires shared abuse controls.
 - Best-effort notifications and provider reconciliation: assess durable outbox only if delivery guarantees become a requirement; avoid blanket retries of ambiguous external writes.
 - Remaining full endpoint authorization matrix, frontend rendering/XSS review, image OS and development dependency audit, historical secret scanning and operational security checks. No OWASP compliance certification is claimed.
