@@ -1,0 +1,154 @@
+// Called only from verify-database-runtime.mjs after its disposable-DB guard.
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+
+export async function verifyCommerceRuntime(db, schema, require) {
+  const { eq } = require('drizzle-orm');
+  const { InventoryRepository } = require('../dist/modules/inventory/repositories/inventory.repository');
+  const { InventoryCommandService } = require('../dist/modules/inventory/application/commands/inventory.command');
+  const { SyncVariantProjectionService } = require('../dist/modules/inventory/application/services/sync-variant-projection.service');
+  const { CatalogStockProjectionCommand } = require('../dist/modules/catalog/application/commands/catalog-stock-projection.command');
+  const { OrderRepository } = require('../dist/modules/order/repositories/order.repository');
+  const { PaymentRepository } = require('../dist/modules/payment/repositories/payment.repository');
+  const { OrderPaymentService } = require('../dist/modules/payment/application/order-payment.service');
+  const { CartRepository } = require('../dist/modules/cart/repositories/cart.repository');
+  const executor = { client: db, getExecutor: (tx) => tx ?? db };
+  const inventory = new InventoryRepository(executor);
+  const commands = new InventoryCommandService(
+    inventory,
+    new SyncVariantProjectionService(new CatalogStockProjectionCommand(executor)),
+  );
+  const orders = new OrderRepository(executor);
+  const paymentRepository = new PaymentRepository(executor);
+  const payments = new OrderPaymentService(paymentRepository);
+  const carts = new CartRepository(executor);
+  const userId = randomUUID(), shopId = randomUUID(), productId = randomUUID();
+  const variantId = randomUUID(), cartId = randomUUID(), cartItemId = randomUUID();
+  const groupId = randomUUID(), failedOrderId = randomUUID(), guestToken = randomUUID();
+  const tag = 'ci-commerce-' + userId;
+  const item = { variantId, shopId, quantity: 3, productName: 'Fixture plant' };
+  const readStock = async () => {
+    const row = await inventory.findByVariantId(variantId);
+    const [variant] = await db.select().from(schema.productVariantsTable)
+      .where(eq(schema.productVariantsTable.id, variantId));
+    assert.equal(variant.availableQuantity, row.quantity - row.reservedQuantity);
+    return row;
+  };
+  const createOrder = async (tx, id, group) => orders.createOrder({
+    id, orderNumber: await orders.nextOrderNumber({ tx }), userId, shopId,
+    groupId: group, subtotal: '3.00', total: '3.00', paymentMethod: 'COD',
+  }, { tx });
+  try {
+    await db.transaction(async (tx) => {
+      await tx.insert(schema.userTable).values({
+        id: userId, firstName: 'Commerce', lastName: 'Fixture', userName: tag,
+      });
+      await tx.insert(schema.shopTable).values({
+        id: shopId, ownerId: userId, slug: tag, status: 'ACTIVE', isVerified: true,
+      });
+      await tx.insert(schema.productsTable).values({
+        id: productId, shopId, slug: tag, productType: 'plant', status: 'ACTIVE',
+      });
+      await tx.insert(schema.productVariantsTable).values({
+        id: variantId, productId, price: '1.00', isBase: true,
+      });
+      await commands.seedVariantStock({ variantId, shopId, userId, quantity: 5 }, tx);
+      await tx.insert(schema.cartsTable).values({ id: cartId, guestToken });
+      await tx.insert(schema.cartItemsTable).values({
+        id: cartItemId, cartId, variantId, quantity: 3,
+      });
+    });
+    assert.equal((await readStock()).quantity, 5);
+    assert.deepEqual(await carts.getCountForOwner({ guestToken }), { itemsCount: 1, totalQuantity: 3 });
+    // Keep the old guest token deliberately to verify the owner predicate.
+    await db.update(schema.cartsTable).set({ userId }).where(eq(schema.cartsTable.id, cartId));
+    assert.deepEqual(await carts.getCountForOwner({ guestToken }), { itemsCount: 0, totalQuantity: 0 });
+    assert.deepEqual(await carts.getCountForOwner({ userId }), { itemsCount: 1, totalQuantity: 3 });
+
+    // Failure after every checkout write must roll back the entire transaction.
+    await assert.rejects(db.transaction(async (tx) => {
+      await commands.reserveForOrder([item], failedOrderId, userId, tx);
+      await orders.createOrderGroup({ id: groupId, userId, totalAmount: '3.00' }, { tx });
+      await createOrder(tx, failedOrderId, groupId);
+      await orders.createOrderItems([{
+        orderId: failedOrderId, variantId, productId, productName: item.productName,
+        quantity: 3, unitPrice: '1.00', subtotal: '3.00',
+      }], { tx });
+      await payments.createPending(failedOrderId, '3.00', 'COD', tx);
+      await carts.deleteCartItemsByIds([cartItemId], { tx });
+      throw Error('intentional checkout rollback');
+    }), /intentional checkout rollback/);
+    const rolledBack = await readStock();
+    assert.equal(rolledBack.reservedQuantity, 0);
+    assert.equal(await paymentRepository.findByOrderId(failedOrderId), null);
+    assert.equal(await orders.getOrderById(failedOrderId), undefined);
+    assert.equal(await db.transaction(tx => orders.findCheckoutGroup(groupId, userId, tx)), undefined);
+    assert.deepEqual(await db.transaction(tx => inventory.findOrderMovements(rolledBack.id, failedOrderId, tx)), []);
+    assert.deepEqual(await carts.getCountForOwner({ userId }), { itemsCount: 1, totalQuantity: 3 });
+
+    // Two independent transactions compete for five units. Only one can reserve three.
+    const ids = [randomUUID(), randomUUID()];
+    const attempts = await Promise.allSettled(ids.map(id => db.transaction(async (tx) => {
+      await commands.reserveForOrder([item], id, userId, tx);
+      const order = await createOrder(tx, id, null);
+      await payments.createPending(id, order.total, 'COD', tx);
+      return id;
+    })));
+    const success = attempts.filter(result => result.status === 'fulfilled');
+    const failure = attempts.filter(result => result.status === 'rejected');
+    assert.equal(success.length, 1);
+    assert.equal(failure.length, 1);
+    assert.match(String(failure[0].reason), /Insufficient stock/);
+    const winner = success[0].value;
+    assert.equal((await readStock()).reservedQuantity, 3);
+    await db.transaction(tx => commands.reserveForOrder([item], winner, userId, tx));
+    assert.equal((await readStock()).reservedQuantity, 3);
+    await db.transaction(async tx => {
+      const order = await orders.getOrderByIdAndUserId(winner, userId, { tx, lock: true });
+      const previous = order.paymentStatus;
+      order.cancelByBuyer('CI cancellation');
+      order.paymentStatus = await payments.synchronize(order, previous, 'cancel', tx);
+      await orders.save(order, { tx });
+      await commands.releaseOrderReservation([item], winner, userId, tx);
+    });
+    await db.transaction(tx => commands.releaseOrderReservation([item], winner, userId, tx));
+    assert.equal((await readStock()).reservedQuantity, 0);
+    assert.equal((await paymentRepository.findByOrderId(winner)).status, 'FAILED');
+    assert.equal((await orders.getOrderById(winner)).status, 'CANCELLED');
+
+    // Allocate order numbers concurrently without a shared inventory lock.
+    const numbered = await Promise.all(Array.from({ length: 3 }, () =>
+      db.transaction(tx => createOrder(tx, randomUUID(), null)),
+    ));
+    assert.equal(new Set(numbered.map(order => order.orderNumber)).size, 3);
+
+    const fulfilled = numbered[0].id;
+    await db.transaction(async tx => {
+      await commands.reserveForOrder([item], fulfilled, userId, tx);
+      await payments.createPending(fulfilled, '3.00', 'COD', tx);
+      await commands.fulfillOrder([item], fulfilled, userId, tx);
+    });
+    await db.transaction(tx => commands.fulfillOrder([item], fulfilled, userId, tx));
+    const finalStock = await readStock();
+    assert.equal(finalStock.quantity, 2);
+    assert.equal(finalStock.reservedQuantity, 0);
+    await db.transaction(async tx => {
+      const order = await orders.getOrderByIdAndUserId(fulfilled, userId, { tx, lock: true });
+      order.paymentStatus = await payments.synchronize(order, order.paymentStatus, 'complete', tx);
+      await orders.save(order, { tx });
+    });
+    const settled = await paymentRepository.findRowByOrderId(fulfilled);
+    assert.equal(settled.status, 'COMPLETED');
+    assert.equal(settled.amount, '3.00');
+    assert.ok(settled.paidAt instanceof Date);
+    assert.equal((await orders.getOrderById(fulfilled)).paymentStatus, settled.status);
+    console.log('Commerce database regression: checkout rollback, competing reservations, stock projection, cancellation, COD settlement, order numbering and guest-cart counts verified.');
+  } finally {
+    // Orders reference variants restrictively; delete them before the shop.
+    await db.delete(schema.ordersTable).where(eq(schema.ordersTable.userId, userId));
+    await db.delete(schema.orderGroupsTable).where(eq(schema.orderGroupsTable.userId, userId));
+    await db.delete(schema.cartsTable).where(eq(schema.cartsTable.id, cartId));
+    await db.delete(schema.shopTable).where(eq(schema.shopTable.id, shopId));
+    await db.delete(schema.userTable).where(eq(schema.userTable.id, userId));
+  }
+}

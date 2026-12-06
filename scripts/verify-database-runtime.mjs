@@ -2,6 +2,7 @@
 // schema, not a separate approximation of the application's tables.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { verifyCommerceRuntime } from './verify-commerce-runtime.mjs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 const require = createRequire(import.meta.url);
@@ -132,6 +133,7 @@ try {
     await db.delete(schema.subscriptionStripeWebhookEventsTable).where(eq(schema.subscriptionStripeWebhookEventsTable.stripeEventId, eventId));
     await db.delete(schema.subscriptionStripeWebhookEventsTable).where(eq(schema.subscriptionStripeWebhookEventsTable.stripeEventId, rollbackEventId));
   }
+  await verifyCommerceRuntime(db, schema, require);
   console.log('Database fixture verified: relations, decimal precision, timestamps, generated columns, unique/FK constraints, rollback and preserved data.');
 } finally {
   await pool.end();
