@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { verifyCommerceRuntime } from './verify-commerce-runtime.mjs';
 import { verifySearchRuntime } from './verify-search-runtime.mjs';
+import { verifyPlatformRuntime } from './verify-platform-runtime.mjs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 const require = createRequire(import.meta.url);
@@ -139,6 +140,7 @@ try {
   }
   await verifyCommerceRuntime(db, schema, require);
   await verifySearchRuntime(db, schema, require);
+  await verifyPlatformRuntime(db, schema, require);
   console.log('Database fixture verified: relations, decimal precision, timestamps, generated columns, unique/FK constraints, rollback and preserved data.');
 } finally {
   await pool.end();
