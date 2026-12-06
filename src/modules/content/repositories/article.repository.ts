@@ -358,7 +358,8 @@ export class ArticleRepository {
   }
 
   async deleteArticle(shopId: string, articleId: string, tx?: DrizzleTx) {
-    return this.db.getExecutor(tx)
+    return this.db
+      .getExecutor(tx)
       .delete(shopArticlesTable)
       .where(
         and(
@@ -380,7 +381,8 @@ export class ArticleRepository {
     },
     tx?: DrizzleTx,
   ) {
-    const [updated] = await this.db.getExecutor(tx)
+    const [updated] = await this.db
+      .getExecutor(tx)
       .update(shopArticlesTable)
       .set({
         moderationStatus: status,
@@ -400,7 +402,8 @@ export class ArticleRepository {
     adminId: string | null,
     tx?: DrizzleTx,
   ) {
-    const [updated] = await this.db.getExecutor(tx)
+    const [updated] = await this.db
+      .getExecutor(tx)
       .update(shopArticlesTable)
       .set({
         isEditorsPick,

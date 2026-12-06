@@ -43,7 +43,10 @@ assert.ok(['seed', 'verify'].includes(mode));
 try {
   if (mode === 'seed') {
     await db.transaction(async (tx) => {
-      await tx.insert(languagesTable).values({ code: 'en', name: 'English' }).onConflictDoNothing();
+      await tx.insert(languagesTable).values([
+        { code: 'en', name: 'English' },
+        { code: 'bn', name: 'Bengali' },
+      ]).onConflictDoNothing();
       await tx.insert(categoriesTable).values({ id: categoryId, slug: 'ci-database-fixture', commissionRate: '12.34', isActive: true });
       await tx.insert(categoryTranslationsTable).values({ id: translationId, categoryId, locale: 'en', name: 'Database fixture' });
       await tx.insert(userTable).values({ id: userId, firstName: 'Database', lastName: 'Fixture', userName: 'ci-database-fixture', email: 'ci-database@example.invalid', emailVerifiedAt: verifiedAt });

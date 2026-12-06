@@ -26,7 +26,9 @@ export class ApproveArticleCommand {
       if (!article) {
         throw new NotFoundException('Article not found');
       }
-      if (article.moderationStatus !== ShopContentModerationStatusEnum.PENDING) {
+      if (
+        article.moderationStatus !== ShopContentModerationStatusEnum.PENDING
+      ) {
         throw new BadRequestException('Only pending articles can be approved');
       }
 

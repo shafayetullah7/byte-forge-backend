@@ -6,9 +6,11 @@ describe('ContentMediaService', () => {
 
   function setup(ownerId = 'owner') {
     const media = {
-      findMediaDetailsByIds: jest.fn().mockResolvedValue([
-        { media: { id: 'new' }, userUploadMedia: { userId: ownerId } },
-      ]),
+      findMediaDetailsByIds: jest
+        .fn()
+        .mockResolvedValue([
+          { media: { id: 'new' }, userUploadMedia: { userId: ownerId } },
+        ]),
       verifyMediaExistence: jest.fn().mockReturnValue(true),
       incrementMediaUsage: jest.fn(),
       decrementMediaUsage: jest.fn(),
