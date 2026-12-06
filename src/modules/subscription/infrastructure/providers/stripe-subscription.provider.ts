@@ -2,7 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import type Stripe from 'stripe';
 import type { TSubscriptionPlan } from '@/_db/drizzle/schema/subscription/subscription-plans.schema';
 import { stripePriceMatchesPlan } from '../stripe/stripe-plan.util';
-import { AppEnvService } from '@/_config/app-env/app-env.service';
+import { AppConfigService } from '@/libs/modules/app-config/app-config.service';
 import { StripeClientService } from '@/libs/gateways/stripe/stripe-client.service';
 
 export type CreateStripeSubscriptionCheckoutInput = {
@@ -25,7 +25,7 @@ const CHECKOUT_METADATA_DOMAIN = 'subscription';
 export class StripeSubscriptionProvider {
   constructor(
     private readonly stripeClientService: StripeClientService,
-    private readonly appEnv: AppEnvService,
+    private readonly appConfig: AppConfigService,
   ) {}
 
   async assertPriceMatchesPlan(
@@ -115,6 +115,6 @@ export class StripeSubscriptionProvider {
   }
 
   private getFrontendUrl(): string {
-    return (this.appEnv.FRONTEND_URL ?? '').replace(/\/$/, '');
+    return (this.appConfig.frontendUrl ?? '').replace(/\/$/, '');
   }
 }

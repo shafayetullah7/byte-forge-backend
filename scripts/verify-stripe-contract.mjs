@@ -82,7 +82,7 @@ try {
     maxNetworkRetries: 0, timeout: 3000, typescript: true,
   });
   const stripeClientService = { requireConfigured: () => client };
-  const provider = new StripeSubscriptionProvider(stripeClientService, { FRONTEND_URL: 'https://example.invalid/' });
+  const provider = new StripeSubscriptionProvider(stripeClientService, { frontendUrl: 'https://example.invalid/' });
   const createInput = { shopId: 'shop_fixture', planId: 'plan_fixture', stripePriceId: 'price_fixture' };
   const newCustomerCheckout = await provider.createSubscriptionCheckoutSession({ ...createInput, customerEmail: 'buyer@example.invalid' });
   const existingCustomerCheckout = await provider.createSubscriptionCheckoutSession({ ...createInput, stripeCustomerId: 'cus_fixture', customerEmail: 'ignored@example.invalid' });

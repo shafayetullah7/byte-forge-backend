@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { AppEnvModule } from '@/_config/app-env/app-env.module';
+import { AppConfigModule } from '@/libs/modules/app-config/app-config.module';
 import { DrizzleModule } from '@/_db/drizzle/drizzle.module';
 import { StripeGatewayModule } from '@/libs/gateways/stripe/stripe-gateway.module';
 import {
@@ -62,7 +62,7 @@ import {
  * `ListAvailableSubscriptionPlansQuery` (seller plan picker). See README.
  */
 @Module({
-  imports: [DrizzleModule, StripeGatewayModule, AppEnvModule],
+  imports: [DrizzleModule, StripeGatewayModule, AppConfigModule],
   controllers: [
     AdminSubscriptionPlansController,
     AdminSubscriptionCouponsController,
