@@ -25,16 +25,17 @@ function createErrorExample(
   description: string,
   errorCode?: string,
 ): ErrorResponse {
-  const code =
-    Object.values(ErrorCode).find((value) => value === errorCode) ??
-    statusCodes[status];
+  const requestedCode = Object.values(ErrorCode).find(
+    (value) => String(value) === errorCode,
+  );
+  const code = requestedCode ?? statusCodes[status];
   return {
     success: false,
     statusCode: status,
     message: description,
     error: {
       ...(code ? { code } : {}),
-      ...(errorCode && !Object.values(ErrorCode).some((v) => v === errorCode)
+      ...(errorCode && !requestedCode
         ? { details: errorCode }
         : {}),
     },
@@ -89,7 +90,11 @@ export const ApiUnprocessableResponse = (message: string, errorCode?: string) =>
   ApiErrorResponse(422, message, errorCode);
 
 export const ApiInternalServerErrorResponse = () =>
-  ApiErrorResponse(500, 'Internal server error', ErrorCode.INTERNAL_SERVER_ERROR);
+  ApiErrorResponse(
+    500,
+    'Internal server error',
+    ErrorCode.INTERNAL_SERVER_ERROR,
+  );
 
 export const ApiAuthErrors = () =>
   applyDecorators(ApiUnauthorizedResponse(), ApiForbiddenResponse());

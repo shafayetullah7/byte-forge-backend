@@ -6,7 +6,8 @@ import {
   ApiCreatedResponse,
   getSchemaPath,
 } from '@nestjs/swagger';
-import { PaginatedResponseDto } from '../dto/swagger-response.dto';
+import { z } from 'zod';
+import { PaginatedSuccessResponseSchema } from '../modules/response/dto/paginated.success.response.dto';
 
 /**
  * Standard authentication decorator for protected endpoints
@@ -17,25 +18,29 @@ export const ApiAuth = () => applyDecorators(ApiBearerAuth('JWT-auth'));
  * Decorator for paginated responses
  * @param type The DTO type for items in the data array
  */
-export const ApiPaginatedResponse = <T>(type: Type<T>) =>
-  applyDecorators(
-    ApiExtraModels(PaginatedResponseDto, type),
+export const ApiPaginatedResponse = <T>(type: Type<T>) => {
+  const schema = z.toJSONSchema(
+    PaginatedSuccessResponseSchema.extend({ data: z.array(z.unknown()) }),
+    { target: 'openapi-3.0' },
+  );
+
+  return applyDecorators(
+    ApiExtraModels(type),
     ApiOkResponse({
       schema: {
-        allOf: [
-          { $ref: getSchemaPath(PaginatedResponseDto) },
-          {
-            properties: {
-              data: {
-                type: 'array',
-                items: { $ref: getSchemaPath(type) },
-              },
-            },
+        ...schema,
+        type: 'object',
+        properties: {
+          ...schema.properties,
+          data: {
+            type: 'array',
+            items: { $ref: getSchemaPath(type) },
           },
-        ],
+        },
       },
-    }),
+    } as Parameters<typeof ApiOkResponse>[0]),
   );
+};
 
 /**
  * Decorator for standard OK response with type

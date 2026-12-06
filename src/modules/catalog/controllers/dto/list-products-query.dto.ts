@@ -12,6 +12,4 @@ export const listProductsQuerySchema = PaginationParamsSchema.extend({
 });
 
 export const ListProductsQueryDtoSchema = listProductsQuerySchema;
-export type ListProductsQueryDto = import('zod').output<
-  typeof ListProductsQueryDtoSchema
->;
+export type ListProductsQueryDto = z.output<typeof ListProductsQueryDtoSchema>;

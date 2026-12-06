@@ -1,9 +1,6 @@
 import { z } from 'zod';
-import {
-  createPlantSchema,
-  productVariantSchema,
-  UUIDSchema,
-} from './create-plant.dto';
+import { createPlantSchema, productVariantSchema } from './create-plant.dto';
+import { UUIDSchema } from '@/libs/schemas/uuid.schema';
 
 export const updateVariantSchema = productVariantSchema
   .extend({
@@ -38,7 +35,7 @@ export type UpdatePlantDtoType = z.infer<typeof updatePlantSchema>;
 export type UpdateVariantDtoType = z.infer<typeof updateVariantSchema>;
 
 export const UpdatePlantDtoSchema = updatePlantSchema;
-export type UpdatePlantDto = import('zod').output<typeof UpdatePlantDtoSchema>;
+export type UpdatePlantDto = UpdatePlantDtoType;
 
 const STOCK_FIELD_KEYS = [
   'inventoryCount',

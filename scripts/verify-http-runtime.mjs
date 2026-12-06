@@ -103,6 +103,22 @@ function verifyLocalReferences(value) {
   for (const child of Object.values(value)) verifyLocalReferences(child);
 }
 verifyLocalReferences(document);
+for (const [path, itemName] of [
+  ['/api/v1/user/buyer/addresses', 'AddressResponseDto'],
+  ['/api/v1/user/seller/products', 'ProductListItemResponseDto'],
+  ['/api/v1/user/seller/plants', 'PlantListItemResponseDto'],
+]) {
+  const schema = document.paths?.[path]?.get?.responses?.['200']?.content?.['application/json']?.schema;
+  assert.equal(schema?.type, 'object', 'paginated response must be an object: ' + path);
+  for (const field of ['success', 'message', 'data', 'meta', 'timestamp']) {
+    assert.ok(schema.required?.includes(field), 'required pagination field: ' + field);
+  }
+  assert.equal(schema.properties.data.type, 'array');
+  assert.equal(schema.properties.data.items.$ref, '#/components/schemas/' + itemName);
+  assert.deepEqual([...schema.properties.meta.required].sort(), ['limit', 'page', 'pages', 'total']);
+  assert.equal(schema.properties.warnings.type, 'array');
+  assert.equal(schema.required.includes('warnings'), false);
+}
 
 // Shared error decorators must document the same envelope as the HTTP filter.
 let documentedErrors = 0;

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { UUIDSchema } from '@/libs/schemas/uuid.schema';
 import {
   ProductStatusEnum,
   LightRequirementEnum,
@@ -26,7 +27,7 @@ export const SlugSchema = z
   )
   .optional();
 
-export const UUIDSchema = z.string().uuid({ message: 'Invalid UUID format' });
+export { UUIDSchema };
 
 export const LocaleSchema = z.enum(['en', 'bn']);
 
