@@ -2,7 +2,10 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { SuccessResponse } from './dto/success.response.dto';
 import { ErrorResponse } from './dto/error.response.dto';
 import { ErrorCode } from './dto/error.schema';
-import { PaginatedSuccessResponse } from './dto/paginated.success.response.dto';
+import type {
+  PaginatedSuccessResponse,
+  ResponsePaginationMeta,
+} from './dto/paginated.success.response.dto';
 import { WarningDto } from './dto/response.warning.schema';
 import type { ResponseValidationError } from './dto/response.validation.error.schema';
 
@@ -48,24 +51,23 @@ export class ResponseService {
     message: string;
     data: T[];
     warnings?: WarningDto[];
-    meta: { page: number; limit: number; total: number };
+    meta: Omit<ResponsePaginationMeta, 'pages'>;
   }): PaginatedSuccessResponse<T[]> {
     const {
       meta: { limit, page, total },
     } = payload;
 
+    const { timestamp, ...success } = this.success(payload);
+
     return {
-      success: true,
-      message: payload.message,
-      data: payload.data,
-      warnings: payload.warnings,
+      ...success,
       meta: {
         page,
         limit,
         total,
         pages: Math.ceil(total / limit),
       },
-      timestamp: new Date().toISOString(),
+      timestamp,
     };
   }
 }

@@ -4,6 +4,7 @@ import { PaginatedSuccessResponseSchema } from '../../dto/paginated.success.resp
 import { SuccessResponseSchema } from '../../dto/success.response.dto';
 import { ErrorResponseSchema } from '../../dto/error.response.dto';
 import { ErrorCode } from '../../dto/error.schema';
+import { paginate } from '@/libs/utils/pagination.util';
 
 describe('shared response contracts', () => {
   const service = new ResponseService();
@@ -29,6 +30,52 @@ describe('shared response contracts', () => {
     });
     expect(PaginatedSuccessResponseSchema.safeParse(response).success).toBe(
       true,
+    );
+  });
+
+  it('keeps internal pagination separate from the wire contract', () => {
+    const result = paginate(['item'], 21, 2, 10);
+    expect(result.meta).toEqual({
+      page: 2,
+      limit: 10,
+      total: 21,
+      totalPages: 3,
+      hasNext: true,
+      hasPrevious: true,
+    });
+    const response = wire(service.paginated({ message: 'Listed', ...result }));
+    expect(response).toMatchObject({
+      meta: { page: 2, limit: 10, total: 21, pages: 3 },
+    });
+    expect(response).not.toHaveProperty('meta.totalPages');
+    expect(response).not.toHaveProperty('meta.hasNext');
+    expect(response).not.toHaveProperty('meta.hasPrevious');
+  });
+
+  it('preserves shared warnings on every response variant', () => {
+    const warnings = [{ code: 'FIXTURE', details: 'A warning' }];
+    const responses = [
+      service.success({ message: 'Done', data: null, warnings }),
+      service.paginated({
+        message: 'Listed',
+        data: [],
+        meta: { page: 1, limit: 10, total: 0 },
+        warnings,
+      }),
+      service.error({
+        message: 'Invalid',
+        statusCode: HttpStatus.BAD_REQUEST,
+        warnings,
+      }),
+    ];
+    expect(SuccessResponseSchema.parse(wire(responses[0])).warnings).toEqual(
+      warnings,
+    );
+    expect(
+      PaginatedSuccessResponseSchema.parse(wire(responses[1])).warnings,
+    ).toEqual(warnings);
+    expect(ErrorResponseSchema.parse(wire(responses[2])).warnings).toEqual(
+      warnings,
     );
   });
 

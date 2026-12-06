@@ -6,7 +6,9 @@ import { envSchema } from './env.schema';
 export function validateRuntimeEnvironment(input: Record<string, unknown>) {
   const parsed = envSchema.safeParse(input);
   if (!parsed.success) {
-    const keys = [...new Set(parsed.error.issues.map((issue) => issue.path.join('.')))];
+    const keys = [
+      ...new Set(parsed.error.issues.map((issue) => issue.path.join('.'))),
+    ];
     throw new Error(`Invalid environment keys: ${keys.join(', ')}`);
   }
   return parsed.data;
