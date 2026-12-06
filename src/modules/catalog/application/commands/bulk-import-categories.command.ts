@@ -1,7 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import type { DrizzleTx } from '@/libs/db/types';
-import type { TNewCategory } from '@/_db/drizzle/schema/taxonomy';
 import type { BulkImportCategoriesDto } from '../../controllers/dto/bulk-import-categories.dto';
 import { CategoryAdminRepository } from '../../repositories/category-admin.repository';
 import { CategoryHierarchyRepository } from '../../repositories/category-hierarchy.repository';
@@ -191,7 +190,7 @@ export class BulkImportCategoriesCommand {
     const createdSlugToId = new Map(slugToId);
 
     for (const { node, categoryId } of nodesToUpdate) {
-      const updatePayload: Partial<TNewCategory> = {};
+      const updatePayload: { isActive?: boolean; commissionRate?: string } = {};
       if (node.isActive !== undefined) {
         updatePayload.isActive = node.isActive;
       }
@@ -225,7 +224,7 @@ export class BulkImportCategoriesCommand {
         ? (createdSlugToId.get(node.parentSlug) ?? null)
         : null;
 
-      const payload: TNewCategory = {
+      const payload = {
         slug: node.slug,
         isActive: node.isActive ?? false,
         commissionRate:

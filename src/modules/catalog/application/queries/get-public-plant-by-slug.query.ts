@@ -105,9 +105,7 @@ export type PublicPlantDetail = {
   updatedAt: Date;
 };
 
-type QueryResult = Awaited<
-  ReturnType<typeof findPublicPlantDetail>
->;
+type QueryResult = Awaited<ReturnType<typeof findPublicPlantDetail>>;
 type ProductWithRelations = NonNullable<QueryResult>;
 
 type ShopQueryResult = {

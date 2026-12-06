@@ -125,9 +125,7 @@ export async function lockPlantRecord(
   await tx
     .select({ id: productsTable.id })
     .from(productsTable)
-    .where(
-      and(eq(productsTable.id, plantId), eq(productsTable.shopId, shopId)),
-    )
+    .where(and(eq(productsTable.id, plantId), eq(productsTable.shopId, shopId)))
     .for('update');
 }
 
@@ -188,9 +186,9 @@ export async function insertPlantTags(
   tagIds: string[],
   tx: DrizzleTx,
 ) {
-  await tx.insert(plantDetailsTagsTable).values(
-    tagIds.map((tagId) => ({ plantId: plantDetailsId, tagId })),
-  );
+  await tx
+    .insert(plantDetailsTagsTable)
+    .values(tagIds.map((tagId) => ({ plantId: plantDetailsId, tagId })));
 }
 
 export function findConflictingPlantSlug(

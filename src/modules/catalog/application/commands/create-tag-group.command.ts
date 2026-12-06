@@ -1,6 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import type { TNewTagTranslation } from '@/_db/drizzle/schema/taxonomy';
 import type { CreateTagGroupDto } from '../../controllers/dto/create-tag-group.dto';
 import { TagGroupRepository } from '../../repositories/tag-group.repository';
 import { TagRepository } from '../../repositories/tag.repository';
@@ -66,7 +65,12 @@ export class CreateTagGroupCommand {
             tx,
           );
 
-          const tagTranslationsData: TNewTagTranslation[] = [];
+          const tagTranslationsData: {
+            tagId: string;
+            locale: string;
+            name: string;
+            description?: string | null;
+          }[] = [];
           const tagsBySlug = new Map(
             createTagGroupDto.tags.map((tag) => [tag.slug, tag]),
           );

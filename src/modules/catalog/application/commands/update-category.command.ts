@@ -1,6 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import type { TNewCategory } from '@/_db/drizzle/schema/taxonomy';
 import type { UpdateCategoryDto } from '../../controllers/dto/update-category.dto';
 import { CategoryAdminRepository } from '../../repositories/category-admin.repository';
 import { CategoryHierarchyRepository } from '../../repositories/category-hierarchy.repository';
@@ -24,7 +23,7 @@ export class UpdateCategoryCommand {
   ) {
     const { parentId, translations, ...catData } = updateCategoryDto;
 
-    const payload: Partial<TNewCategory> = {
+    const payload = {
       ...catData,
       commissionRate:
         catData.commissionRate !== undefined

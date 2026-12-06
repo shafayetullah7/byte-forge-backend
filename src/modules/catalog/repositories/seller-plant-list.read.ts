@@ -26,16 +26,8 @@ export async function readSellerPlantPage(
   query: ListPlantsQueryDto,
   lang: string,
 ) {
-  const {
-    page,
-    limit,
-    search,
-    status,
-    categoryId,
-    tagIds,
-    sortBy,
-    sortOrder,
-  } = query;
+  const { page, limit, search, status, categoryId, tagIds, sortBy, sortOrder } =
+    query;
   const offset = (page - 1) * limit;
   const isAsc = sortOrder === 'asc';
 

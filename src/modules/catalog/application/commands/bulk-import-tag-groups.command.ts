@@ -1,7 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import type { DrizzleTx } from '@/libs/db/types';
-import type { TNewTagTranslation } from '@/_db/drizzle/schema/taxonomy';
 import type { BulkImportTagGroupsDto } from '../../controllers/dto/bulk-import-tag-groups.dto';
 import { TagGroupRepository } from '../../repositories/tag-group.repository';
 import { TagRepository } from '../../repositories/tag.repository';
@@ -364,7 +363,12 @@ export class BulkImportTagGroupsCommand {
         tx,
       );
 
-      const tagTranslationsData: TNewTagTranslation[] = [];
+      const tagTranslationsData: {
+        tagId: string;
+        locale: string;
+        name: string;
+        description?: string | null;
+      }[] = [];
       const tagsBySlug = new Map(tagsToCreate.map((tag) => [tag.slug, tag]));
       for (const insertedTag of insertedTags) {
         const tagDto = tagsBySlug.get(insertedTag.slug);

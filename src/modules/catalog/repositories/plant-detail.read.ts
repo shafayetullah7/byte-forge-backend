@@ -10,10 +10,7 @@ export function findSellerPlantDetail(
   tx?: DrizzleTx,
 ) {
   return db.getExecutor(tx).query.productsTable.findFirst({
-    where: and(
-      eq(productsTable.id, plantId),
-      eq(productsTable.shopId, shopId),
-    ),
+    where: and(eq(productsTable.id, plantId), eq(productsTable.shopId, shopId)),
     with: {
       thumbnail: {
         columns: { id: true, url: true },
@@ -106,10 +103,7 @@ export function findSellerPlantDetail(
   });
 }
 
-export function findPublicPlantDetail(
-  db: DrizzleService,
-  slug: string,
-) {
+export function findPublicPlantDetail(db: DrizzleService, slug: string) {
   return db.client.query.productsTable.findFirst({
     where: and(
       eq(productsTable.slug, slug),

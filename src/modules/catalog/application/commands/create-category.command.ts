@@ -1,6 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import type { TNewCategory } from '@/_db/drizzle/schema/taxonomy';
 import type { CreateCategoryDto } from '../../controllers/dto/create-category.dto';
 import { CategoryAdminRepository } from '../../repositories/category-admin.repository';
 import { CategoryHierarchyRepository } from '../../repositories/category-hierarchy.repository';
@@ -65,7 +64,7 @@ export class CreateCategoryCommand {
           );
         }
 
-        const finalPayload: TNewCategory = {
+        const finalPayload = {
           ...categoryPayload,
           isActive: categoryPayload.isActive ?? false,
           commissionRate:
