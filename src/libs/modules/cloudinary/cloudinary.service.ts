@@ -58,10 +58,10 @@ export class CloudinaryService {
   ): Promise<void> {
     try {
       const response: unknown =
-        await this.cloudinaryProvider.client.uploader.destroy(
-          publicId,
-          { resource_type: resourceType, invalidate: true },
-        );
+        await this.cloudinaryProvider.client.uploader.destroy(publicId, {
+          resource_type: resourceType,
+          invalidate: true,
+        });
       if (
         !response ||
         typeof response !== 'object' ||

@@ -29,6 +29,7 @@ export async function verifyCommerceRuntime(db, schema, require) {
   const groupId = randomUUID(), failedOrderId = randomUUID(), guestToken = randomUUID();
   const tag = 'ci-commerce-' + userId;
   const adminId = randomUUID(), bannerId = randomUUID(), foreignBannerId = randomUUID(), foreignUserId = randomUUID();
+  const contestedMediaId = randomUUID();
   const item = { variantId, shopId, quantity: 3, productName: 'Fixture plant' };
   const readStock = async () => {
     const row = await inventory.findByVariantId(variantId);
@@ -238,11 +239,12 @@ export async function verifyCommerceRuntime(db, schema, require) {
     const deleteCampaign = new DeleteCampaignCommand(campaigns, executor, contentMedia);
     await db.insert(schema.adminTable).values({ id: adminId, firstName: 'Content', lastName: 'Fixture', userName: tag });
     await db.insert(schema.userTable).values({ id: foreignUserId, firstName: 'Foreign', lastName: 'Fixture', userName: 'ci-foreign-' + foreignUserId });
-    await db.insert(schema.mediaTable).values([bannerId, foreignBannerId].map(id => ({
+    await db.insert(schema.mediaTable).values([bannerId, foreignBannerId, contestedMediaId].map(id => ({
       id, fileName: id + '.png', mimeType: 'image/png', size: 100, url: 'https://example.invalid/' + id,
     })));
     await db.insert(schema.userUploadMediaTable).values([
       { userId, mediaId: bannerId }, { userId: foreignUserId, mediaId: foreignBannerId },
+      { userId, mediaId: contestedMediaId },
     ]);
     const { MediaService } = require('../dist/modules/media/application/media.service');
     const mediaService = new MediaService(
@@ -273,9 +275,33 @@ export async function verifyCommerceRuntime(db, schema, require) {
     ));
     assert.equal(new Set(createdCampaigns.map(row => row.slug)).size, 3);
     const campaign = createdCampaigns[0];
+    const competingCampaign = createdCampaigns[1];
+    // Both operations acquire the same media row lock. Either winner is valid,
+    // but deletion and attachment must not both succeed.
+    const [attachment, deletion] = await Promise.allSettled([
+      updateCampaign.execute(shopId, competingCampaign.id, { bannerId: contestedMediaId }),
+      mediaService.deleteMedia(contestedMediaId, owner),
+    ]);
+    assert.notEqual(attachment.status, deletion.status);
+    if (attachment.status === 'fulfilled') {
+      assert.equal(deletion.reason.getStatus(), 403);
+      assert.equal(await readUses(contestedMediaId), 1);
+      assert.equal((await campaigns.findByIdForShop(shopId, competingCampaign.id)).bannerId, contestedMediaId);
+      await updateCampaign.execute(shopId, competingCampaign.id, { bannerId: null });
+      assert.equal(await readUses(contestedMediaId), 0);
+      await mediaService.deleteMedia(contestedMediaId, owner);
+    } else {
+      assert.equal(attachment.reason.getStatus(), 404);
+      assert.equal((await campaigns.findByIdForShop(shopId, competingCampaign.id)).bannerId, null);
+    }
+    assert.equal(await mediaRepository.findMediaDetailsById(contestedMediaId), null);
     assert.equal(await campaigns.findApprovedByShopSlug(shopId, campaign.slug), undefined);
     assert.equal((await campaigns.listApprovedByShopId(shopId)).length, 0);
     await updateCampaign.execute(shopId, campaign.id, { bannerId });
+    assert.equal(await readUses(bannerId), 1);
+    await updateCampaign.execute(shopId, competingCampaign.id, { bannerId });
+    assert.equal(await readUses(bannerId), 2);
+    await updateCampaign.execute(shopId, competingCampaign.id, { bannerId: null });
     assert.equal(await readUses(bannerId), 1);
     await updateCampaign.execute(shopId, campaign.id, { bannerId });
     assert.equal(await readUses(bannerId), 1);
@@ -362,6 +388,7 @@ export async function verifyCommerceRuntime(db, schema, require) {
     await db.delete(schema.userTable).where(eq(schema.userTable.id, foreignUserId));
     await db.delete(schema.mediaTable).where(eq(schema.mediaTable.id, bannerId));
     await db.delete(schema.mediaTable).where(eq(schema.mediaTable.id, foreignBannerId));
+    await db.delete(schema.mediaTable).where(eq(schema.mediaTable.id, contestedMediaId));
     await db.delete(schema.adminTable).where(eq(schema.adminTable.id, adminId));
   }
 }

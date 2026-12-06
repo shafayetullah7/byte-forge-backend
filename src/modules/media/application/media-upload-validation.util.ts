@@ -24,7 +24,9 @@ export function validateMediaUpload(
     throw new BadRequestException('Invalid file name');
   }
   if (!matchesKnownSignature(file.buffer, file.mimetype)) {
-    throw new BadRequestException('File content does not match its declared type');
+    throw new BadRequestException(
+      'File content does not match its declared type',
+    );
   }
 }
 

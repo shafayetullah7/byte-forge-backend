@@ -71,10 +71,7 @@ export class UpdatePlantCommand {
         .select({ id: productsTable.id })
         .from(productsTable)
         .where(
-          and(
-            eq(productsTable.id, plantId),
-            eq(productsTable.shopId, shopId),
-          ),
+          and(eq(productsTable.id, plantId), eq(productsTable.shopId, shopId)),
         )
         .for('update');
       const product = await tx.query.productsTable.findFirst({
