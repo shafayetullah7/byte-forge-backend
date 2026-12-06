@@ -482,18 +482,22 @@ export class OrderRepository {
       .select({
         id: orderGroupsTable.id,
         amount: orderGroupsTable.totalAmount,
-        active: sql<boolean>`bool_or(${ordersTable.status} in ('PENDING_PAYMENT', 'PROCESSING', 'CONFIRMED', 'SHIPPED', 'DELIVERED'))`.as(
-          'active',
-        ),
-        delivered: sql<boolean>`bool_or(${ordersTable.status} in ('DELIVERED', 'COMPLETED'))`.as(
-          'delivered',
-        ),
-        cancelled: sql<boolean>`bool_or(${ordersTable.status} = 'CANCELLED')`.as(
-          'cancelled',
-        ),
-        completed: sql<boolean>`bool_or(${ordersTable.status} = 'COMPLETED')`.as(
-          'completed',
-        ),
+        active:
+          sql<boolean>`bool_or(${ordersTable.status} in ('PENDING_PAYMENT', 'PROCESSING', 'CONFIRMED', 'SHIPPED', 'DELIVERED'))`.as(
+            'active',
+          ),
+        delivered:
+          sql<boolean>`bool_or(${ordersTable.status} in ('DELIVERED', 'COMPLETED'))`.as(
+            'delivered',
+          ),
+        cancelled:
+          sql<boolean>`bool_or(${ordersTable.status} = 'CANCELLED')`.as(
+            'cancelled',
+          ),
+        completed:
+          sql<boolean>`bool_or(${ordersTable.status} = 'COMPLETED')`.as(
+            'completed',
+          ),
       })
       .from(orderGroupsTable)
       .leftJoin(ordersTable, eq(ordersTable.groupId, orderGroupsTable.id))

@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ShopContentModerationStatusEnum } from '@/_db/drizzle/enum';
+import { isEditableContentStatus } from '../../domain/content-moderation-policy';
 import { mapSellerCampaign } from '../../mappers/seller-campaigns.mapper';
 import { CampaignRepository } from '../../repositories/campaign.repository';
 
@@ -33,10 +34,7 @@ export class SubmitCampaignCommand {
       );
       if (!existing) throw new NotFoundException('Campaign not found');
 
-      const editable =
-        existing.moderationStatus === ShopContentModerationStatusEnum.DRAFT ||
-        existing.moderationStatus === ShopContentModerationStatusEnum.REJECTED;
-      if (!editable) {
+      if (!isEditableContentStatus(existing.moderationStatus)) {
         throw new BadRequestException('Campaign cannot be submitted');
       }
 

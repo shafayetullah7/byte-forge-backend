@@ -12,6 +12,7 @@ import { InventoryCommandService } from '@/modules/inventory/application/command
 import { OrderDomainError } from '../../domain/order.errors';
 import { OrderPaymentService } from '@/modules/payment/application/order-payment.service';
 import { OrderRepository } from '../../repositories/order.repository';
+import { persistOrderCancellation } from './persist-order-cancellation';
 
 @Injectable()
 export class CancelBuyerOrderCommand {
@@ -51,41 +52,18 @@ export class CancelBuyerOrderCommand {
         throw error;
       }
 
-      const orderItems = await this.orderRepository.getOrderItemsByOrderId(
-        orderId,
-        tx,
-      );
-
-      order.paymentStatus = await this.orderPaymentService.synchronize(
-        order,
-        previousPaymentStatus,
-        'cancel',
-        tx,
-      );
-
-      await this.orderRepository.save(order, { tx });
-
-      await this.inventoryCommandService.releaseOrderReservation(
-        orderItems.map((item) => ({
-          variantId: item.variantId,
-          shopId: order.shopId,
-          quantity: item.quantity,
-          productName: item.productName,
-        })),
-        orderId,
-        userId,
-        tx,
-      );
-
-      await this.orderRepository.createOrderStatusHistory(
+      await persistOrderCancellation(
         {
-          orderId,
-          fromStatus: previousStatus,
-          toStatus: order.status,
+          order,
+          previousStatus,
+          previousPaymentStatus,
+          actorId: userId,
           notes: reason ?? 'Cancelled by buyer',
-          changedBy: userId,
         },
-        { tx },
+        this.orderRepository,
+        this.orderPaymentService,
+        this.inventoryCommandService,
+        tx,
       );
 
       return {

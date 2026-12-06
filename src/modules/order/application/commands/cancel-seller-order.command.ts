@@ -10,6 +10,7 @@ import { InventoryCommandService } from '@/modules/inventory/application/command
 import { assertOrderNotStale } from '../assert-order-not-stale.util';
 import { OrderPaymentService } from '@/modules/payment/application/order-payment.service';
 import { OrderRepository } from '../../repositories/order.repository';
+import { persistOrderCancellation } from './persist-order-cancellation';
 import type { CancelSellerOrderParams } from './command.params';
 import {
   mapSellerOrderResponse,
@@ -73,40 +74,18 @@ export class CancelSellerOrderCommand {
         rethrowOrderDomainError(error);
       }
 
-      const orderItems = await this.orderRepository.getOrderItemsByOrderId(
-        orderId,
-        tx,
-      );
-
-      order.paymentStatus = await this.orderPaymentService.synchronize(
-        order,
-        previousPaymentStatus,
-        'cancel',
-        tx,
-      );
-
-      await this.orderRepository.save(order, { tx });
-
-      await this.inventoryCommandService.releaseOrderReservation(
-        orderItems.map((item) => ({
-          variantId: item.variantId,
-          shopId: order.shopId,
-          quantity: item.quantity,
-        })),
-        orderId,
-        sellerUserId,
-        tx,
-      );
-
-      await this.orderRepository.createOrderStatusHistory(
+      await persistOrderCancellation(
         {
-          orderId,
-          fromStatus: previousStatus,
-          toStatus: order.status,
+          order,
+          previousStatus,
+          previousPaymentStatus,
+          actorId: sellerUserId,
           notes: params.reason,
-          changedBy: sellerUserId,
         },
-        { tx },
+        this.orderRepository,
+        this.orderPaymentService,
+        this.inventoryCommandService,
+        tx,
       );
 
       const updated = requireSellerOrderDetail(
