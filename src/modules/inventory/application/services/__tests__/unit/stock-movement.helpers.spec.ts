@@ -1,3 +1,4 @@
+import { CatalogInventoryQuery } from '@/modules/catalog/application/queries/catalog-inventory.query';
 import { HttpStatus } from '@nestjs/common';
 import { InventoryMovementTypeEnum } from '@/_db/drizzle/enum';
 import { ErrorCode } from '@/libs/modules/response/dto/error.schema';
@@ -35,9 +36,17 @@ describe('shared stock movement execution', () => {
     const from = jest.fn().mockReturnValue({ innerJoin });
     const select = jest.fn().mockReturnValue({ from });
     const db = { client: { select } } as never;
+    const catalogInventory = new CatalogInventoryQuery(db);
 
     await expect(
-      requireOwnedVariant(db, i18n, 'shop', 'product', 'variant', 'en'),
+      requireOwnedVariant(
+        catalogInventory,
+        i18n,
+        'shop',
+        'product',
+        'variant',
+        'en',
+      ),
     ).rejects.toMatchObject({
       statusCode: HttpStatus.NOT_FOUND,
       errorCode: ErrorCode.NOT_FOUND,
@@ -47,7 +56,14 @@ describe('shared stock movement execution', () => {
       { variantId: 'variant', variantSku: 'sku' },
     ]);
     await expect(
-      requireOwnedVariant(db, i18n, 'shop', 'product', 'variant', 'en'),
+      requireOwnedVariant(
+        catalogInventory,
+        i18n,
+        'shop',
+        'product',
+        'variant',
+        'en',
+      ),
     ).resolves.toEqual(variant);
   });
 

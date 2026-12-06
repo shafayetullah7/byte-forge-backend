@@ -1,7 +1,5 @@
 import { HttpStatus } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
-import type { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import { productVariantsTable, productsTable } from '@/_db/drizzle/schema';
+import type { CatalogInventoryQuery } from '@/modules/catalog/application/queries/catalog-inventory.query';
 import type { DrizzleTx } from '@/libs/db/types';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import { ErrorCode } from '@/libs/modules/response/dto/error.schema';
@@ -12,34 +10,18 @@ import type { SyncVariantProjectionService } from './sync-variant-projection.ser
 export const MAX_INT32 = 2147483647;
 
 export async function requireOwnedVariant(
-  db: DrizzleService,
+  catalogInventory: CatalogInventoryQuery,
   i18n: I18nService,
   shopId: string,
   productId: string,
   variantId: string,
   lang: string,
 ) {
-  const [variantRecord] = await db.client
-    .select({
-      variantId: productVariantsTable.id,
-      variantSku: productVariantsTable.sku,
-      productId: productsTable.id,
-      shopId: productsTable.shopId,
-    })
-    .from(productVariantsTable)
-    .innerJoin(
-      productsTable,
-      eq(productVariantsTable.productId, productsTable.id),
-    )
-    .where(
-      and(
-        eq(productsTable.shopId, shopId),
-        eq(productsTable.id, productId),
-        eq(productVariantsTable.id, variantId),
-      ),
-    )
-    .limit(1)
-    .execute();
+  const variantRecord = await catalogInventory.findOwnedVariant(
+    shopId,
+    productId,
+    variantId,
+  );
 
   if (!variantRecord) {
     throw new CustomException({

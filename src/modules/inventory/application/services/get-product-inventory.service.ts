@@ -1,11 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { and, eq, inArray } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import {
-  inventoryTable,
-  productVariantsTable,
-  productsTable,
-} from '@/_db/drizzle/schema';
+import { CatalogInventoryQuery } from '@/modules/catalog/application/queries/catalog-inventory.query';
+import { readInventoryForVariants } from '../../repositories/inventory-read.queries';
 import {
   DEFAULT_LOW_STOCK_THRESHOLD,
   DEFAULT_TRACK_INVENTORY,
@@ -15,49 +11,33 @@ import {
 export class GetProductInventoryService {
   private readonly logger = new Logger(GetProductInventoryService.name);
 
-  constructor(private readonly db: DrizzleService) {}
+  constructor(
+    private readonly db: DrizzleService,
+    private readonly catalogInventory: CatalogInventoryQuery,
+  ) {}
 
   async execute(shopId: string, productId: string) {
     try {
       // First verify the product exists and belongs to the shop
-      const [product] = await this.db.client
-        .select({
-          id: productsTable.id,
-          slug: productsTable.slug,
-        })
-        .from(productsTable)
-        .where(
-          and(
-            eq(productsTable.shopId, shopId),
-            eq(productsTable.id, productId),
-          ),
-        )
-        .limit(1)
-        .execute();
+      const product = await this.catalogInventory.findOwnedProduct(
+        shopId,
+        productId,
+      );
 
       if (!product) {
         return null; // Product doesn't exist or doesn't belong to shop
       }
 
       // Get all variants for this product
-      const variants = await this.db.client
-        .select()
-        .from(productVariantsTable)
-        .where(eq(productVariantsTable.productId, productId))
-        .orderBy(productVariantsTable.displayOrder)
-        .execute();
+      const variants =
+        await this.catalogInventory.listProductVariants(productId);
 
       // Get inventory records for these variants
       const variantIds = variants.map((v) => v.id);
-      let inventoryRecords: (typeof inventoryTable.$inferSelect)[] = [];
-
-      if (variantIds.length > 0) {
-        inventoryRecords = await this.db.client
-          .select()
-          .from(inventoryTable)
-          .where(inArray(inventoryTable.variantId, variantIds))
-          .execute();
-      }
+      const inventoryRecords = await readInventoryForVariants(
+        this.db,
+        variantIds,
+      );
 
       // Create a map of variantId -> inventory record
       const inventoryMap = new Map(

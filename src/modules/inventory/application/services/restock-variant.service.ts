@@ -1,5 +1,6 @@
 import { Injectable, Logger, HttpStatus } from '@nestjs/common';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
+import { CatalogInventoryQuery } from '@/modules/catalog/application/queries/catalog-inventory.query';
 import { InventoryMovementTypeEnum } from '@/_db/drizzle/enum';
 import { InventoryRepository } from '@/modules/inventory/repositories/inventory.repository';
 import { SyncVariantProjectionService } from '@/modules/inventory/application/services/sync-variant-projection.service';
@@ -20,6 +21,7 @@ export class RestockVariantService {
 
   constructor(
     private readonly db: DrizzleService,
+    private readonly catalogInventory: CatalogInventoryQuery,
     private readonly inventoryRepository: InventoryRepository,
     private readonly syncVariantProjection: SyncVariantProjectionService,
     private readonly i18n: I18nService,
@@ -49,7 +51,7 @@ export class RestockVariantService {
     }
 
     const variant = await requireOwnedVariant(
-      this.db,
+      this.catalogInventory,
       this.i18n,
       shopId,
       productId,

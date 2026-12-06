@@ -1,19 +1,20 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { and, count, eq, inArray, gte, lte, desc } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
+import { CatalogInventoryQuery } from '@/modules/catalog/application/queries/catalog-inventory.query';
 import {
-  inventoryMovementsTable,
-  inventoryTable,
-  productVariantsTable,
-  productsTable,
-} from '@/_db/drizzle/schema';
+  readInventoryMovementPage,
+  readProductInventoryRecords,
+} from '../../repositories/inventory-read.queries';
 import { InventoryMovementTypeEnum } from '@/_db/drizzle/enum';
 
 @Injectable()
 export class GetStockMovementsService {
   private readonly logger = new Logger(GetStockMovementsService.name);
 
-  constructor(private readonly db: DrizzleService) {}
+  constructor(
+    private readonly db: DrizzleService,
+    private readonly catalogInventory: CatalogInventoryQuery,
+  ) {}
 
   async execute(
     shopId: string,
@@ -29,40 +30,22 @@ export class GetStockMovementsService {
   ) {
     try {
       // First verify the product belongs to the shop
-      const [product] = await this.db.client
-        .select()
-        .from(productsTable)
-        .where(
-          and(
-            eq(productsTable.shopId, shopId),
-            eq(productsTable.id, productId),
-          ),
-        )
-        .limit(1)
-        .execute();
+      const product = await this.catalogInventory.findOwnedProduct(
+        shopId,
+        productId,
+      );
 
       if (!product) {
         return { movements: [], meta: { total: 0, page, limit, pages: 0 } };
       }
 
       // Get all inventory records for this product's variants
-      const inventoryRecords = await this.db.client
-        .select()
-        .from(inventoryTable)
-        .innerJoin(
-          productVariantsTable,
-          eq(inventoryTable.variantId, productVariantsTable.id),
-        )
-        .where(
-          and(
-            eq(productVariantsTable.productId, productId),
-            eq(inventoryTable.shopId, shopId),
-            filters.variantId
-              ? eq(productVariantsTable.id, filters.variantId)
-              : undefined,
-          ),
-        )
-        .execute();
+      const inventoryRecords = await readProductInventoryRecords(
+        this.db,
+        shopId,
+        productId,
+        filters.variantId,
+      );
 
       if (inventoryRecords.length === 0) {
         return { movements: [], meta: { total: 0, page, limit, pages: 0 } };
@@ -81,52 +64,13 @@ export class GetStockMovementsService {
         ]),
       );
 
-      // Build where conditions
-      const conditions = [
-        inArray(inventoryMovementsTable.inventoryId, inventoryIds),
-      ];
-
-      if (filters.movementType) {
-        conditions.push(
-          eq(inventoryMovementsTable.movementType, filters.movementType),
-        );
-      }
-
-      if (filters.startDate) {
-        conditions.push(
-          gte(inventoryMovementsTable.createdAt, new Date(filters.startDate)),
-        );
-      }
-
-      if (filters.endDate) {
-        conditions.push(
-          lte(inventoryMovementsTable.createdAt, new Date(filters.endDate)),
-        );
-      }
-
-      const whereClause = and(...conditions);
-
-      // Get total count
-      const countResult = await this.db.client
-        .select({ count: count() })
-        .from(inventoryMovementsTable)
-        .where(whereClause)
-        .execute();
-
-      const total = countResult[0]?.count ?? 0;
-
-      // Get paginated movements
-      const movements = await this.db.client
-        .select()
-        .from(inventoryMovementsTable)
-        .where(whereClause)
-        .orderBy(
-          desc(inventoryMovementsTable.createdAt),
-          desc(inventoryMovementsTable.id),
-        )
-        .limit(limit)
-        .offset((page - 1) * limit)
-        .execute();
+      const { total, movements } = await readInventoryMovementPage(
+        this.db,
+        inventoryIds,
+        filters,
+        page,
+        limit,
+      );
 
       const mappedMovements = movements.map((m) => {
         const variantInfo = variantMap.get(m.inventoryId);
