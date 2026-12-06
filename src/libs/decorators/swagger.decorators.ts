@@ -1,6 +1,8 @@
 import { applyDecorators, Type } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiCookieAuth,
+  ApiHeader,
   ApiExtraModels,
   ApiOkResponse,
   ApiCreatedResponse,
@@ -13,6 +15,24 @@ import { PaginatedSuccessResponseSchema } from '../modules/response/dto/paginate
  * Standard authentication decorator for protected endpoints
  */
 export const ApiAuth = () => applyDecorators(ApiBearerAuth('JWT-auth'));
+
+/** AdminAuthGuard accepts an access cookie or a refresh cookie. */
+export const ApiAdminAuth = () =>
+  applyDecorators(
+    ApiCookieAuth('adminAccessCookie'),
+    ApiCookieAuth('adminRefreshCookie'),
+  );
+
+/** The explicit refresh endpoint requires a refresh cookie and CSRF header. */
+export const ApiAdminRefreshAuth = () =>
+  applyDecorators(
+    ApiCookieAuth('adminRefreshCookie'),
+    ApiHeader({
+      name: 'x-xsrf-token',
+      required: true,
+      description: 'Must match the xsrf-token cookie.',
+    }),
+  );
 
 /**
  * Decorator for paginated responses

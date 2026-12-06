@@ -25,6 +25,24 @@ export function setupSwagger(app: INestApplication): void {
       },
       'JWT-auth',
     )
+    .addCookieAuth(
+      'adminAccessToken',
+      {
+        type: 'apiKey',
+        description:
+          'Admin session access cookie; unsafe methods also require the x-xsrf-token header matching the xsrf-token cookie.',
+      },
+      'adminAccessCookie',
+    )
+    .addCookieAuth(
+      'adminRefreshToken',
+      {
+        type: 'apiKey',
+        description:
+          'Admin session refresh cookie; unsafe methods also require the matching CSRF header.',
+      },
+      'adminRefreshCookie',
+    )
     .addTag(
       '🚀 Getting Started',
       'API overview, authentication, and error handling',

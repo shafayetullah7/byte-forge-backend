@@ -35,9 +35,7 @@ function createErrorExample(
     message: description,
     error: {
       ...(code ? { code } : {}),
-      ...(errorCode && !requestedCode
-        ? { details: errorCode }
-        : {}),
+      ...(errorCode && !requestedCode ? { details: errorCode } : {}),
     },
     timestamp: exampleTimestamp,
   };

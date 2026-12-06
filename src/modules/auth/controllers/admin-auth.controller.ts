@@ -17,7 +17,10 @@ import { Request, Response } from 'express';
 import { I18nContext, I18nService } from 'nestjs-i18n';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AuthenticAdminUser } from '@/libs/decorators/authentic-admin.decorator';
-import { ApiAuth } from '@/libs/decorators/swagger.decorators';
+import {
+  ApiAdminAuth,
+  ApiAdminRefreshAuth,
+} from '@/libs/decorators/swagger.decorators';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -59,7 +62,7 @@ export class AdminAuthController {
   @ApiOperation({
     summary: 'Request admin registration OTP',
     description:
-      'Starts admin registration. Sends a one-time code to the gatekeeper email configured in ADMIN_REGISTRATION_OTP_EMAIL (global limit: 1 request per minute).',
+      'Starts admin registration. Sends a one-time code to the gatekeeper email configured in ADMIN_REGISTRATION_OTP_EMAIL.',
   })
   @ApiResponse({
     status: 200,
@@ -169,7 +172,7 @@ export class AdminAuthController {
     });
   }
 
-  @ApiAuth()
+  @ApiAdminAuth()
   @ApiOperation({ summary: 'Check if admin is authenticated' })
   @ApiResponse({ status: 200, description: 'Admin is authenticated' })
   @ApiUnauthorizedResponse()
@@ -191,6 +194,7 @@ export class AdminAuthController {
   })
   @ApiResponse({ status: 200, description: 'Tokens refreshed successfully' })
   @ApiUnauthorizedResponse()
+  @ApiAdminRefreshAuth()
   @UseGuards(AdminCsrfGuard)
   @RateLimit({
     name: 'admin-refresh',
@@ -224,7 +228,7 @@ export class AdminAuthController {
     });
   }
 
-  @ApiAuth()
+  @ApiAdminAuth()
   @ApiOperation({ summary: 'Admin logout' })
   @ApiResponse({ status: 200, description: 'Admin successfully logged out' })
   @ApiUnauthorizedResponse()

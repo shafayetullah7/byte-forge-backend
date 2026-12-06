@@ -13,7 +13,7 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { AdminAuthGuard } from '@/libs/guards/admin-auth-guard/admin-auth.guard';
-import { ApiAuth } from '@/libs/decorators/swagger.decorators';
+import { ApiAdminAuth } from '@/libs/decorators/swagger.decorators';
 import {
   ApiBadRequestResponse,
   ApiUnauthorizedResponse,
@@ -59,7 +59,7 @@ export class AdminShopsController {
     private readonly responseService: ResponseService,
   ) {}
 
-  @ApiAuth()
+  @ApiAdminAuth()
   @ApiOperation({ summary: 'Get all pending shop verifications' })
   @ApiResponse({ status: 200, description: 'Pending verifications retrieved' })
   @ApiPagination()
@@ -76,7 +76,7 @@ export class AdminShopsController {
     });
   }
 
-  @ApiAuth()
+  @ApiAdminAuth()
   @ApiOperation({ summary: 'Approve a shop verification' })
   @ApiResponse({ status: 200, description: 'Shop approved' })
   @ApiBadRequestResponse()
@@ -93,7 +93,7 @@ export class AdminShopsController {
     });
   }
 
-  @ApiAuth()
+  @ApiAdminAuth()
   @ApiOperation({ summary: 'Reject a shop verification' })
   @ApiResponse({ status: 200, description: 'Shop rejected' })
   @ApiBadRequestResponse()
@@ -111,7 +111,7 @@ export class AdminShopsController {
     });
   }
 
-  @ApiAuth()
+  @ApiAdminAuth()
   @ApiOperation({
     summary: 'Get all shops with filtering',
     description: 'Lists all shops with optional filters.',
@@ -132,7 +132,7 @@ export class AdminShopsController {
     });
   }
 
-  @ApiAuth()
+  @ApiAdminAuth()
   @ApiOperation({ summary: 'Get shop statistics' })
   @ApiResponse({ status: 200, description: 'Statistics retrieved' })
   @ApiUnauthorizedResponse()
@@ -146,7 +146,7 @@ export class AdminShopsController {
     });
   }
 
-  @ApiAuth()
+  @ApiAdminAuth()
   @ApiOperation({ summary: 'Get a shop by ID' })
   @ApiResponse({ status: 200, description: 'Shop retrieved' })
   @ApiNotFoundResponse('Shop')
@@ -162,7 +162,7 @@ export class AdminShopsController {
     });
   }
 
-  @ApiAuth()
+  @ApiAdminAuth()
   @ApiOperation({
     summary: 'Get shop verification details',
     description:
@@ -184,7 +184,7 @@ export class AdminShopsController {
     });
   }
 
-  @ApiAuth()
+  @ApiAdminAuth()
   @ApiOperation({ summary: 'Suspend an active shop' })
   @ApiResponse({ status: 200, description: 'Shop suspended' })
   @ApiBadRequestResponse()
@@ -202,7 +202,7 @@ export class AdminShopsController {
     });
   }
 
-  @ApiAuth()
+  @ApiAdminAuth()
   @ApiOperation({
     summary: 'Deactivate a shop permanently',
     description: 'Deactivates a shop. This action is irreversible.',
@@ -223,7 +223,7 @@ export class AdminShopsController {
     });
   }
 
-  @ApiAuth()
+  @ApiAdminAuth()
   @ApiOperation({ summary: 'Reactivate a suspended or deactivated shop' })
   @ApiResponse({ status: 200, description: 'Shop reactivated' })
   @ApiNotFoundResponse('Shop')
