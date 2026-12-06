@@ -343,15 +343,15 @@ export class CampaignRepository {
     tx?: DrizzleTx,
   ) {
     const run = async (executor: DrizzleTx) => {
-      await executor
-        .update(shopCampaignsTable)
-        .set(data)
-        .where(
-          and(
-            eq(shopCampaignsTable.id, campaignId),
-            eq(shopCampaignsTable.shopId, shopId),
-          ),
-        );
+      if (!(await this.lockCampaign(campaignId, executor, shopId))) {
+        return undefined;
+      }
+      if (Object.values(data).some((value) => value !== undefined)) {
+        await executor
+          .update(shopCampaignsTable)
+          .set(data)
+          .where(eq(shopCampaignsTable.id, campaignId));
+      }
 
       if (translations) {
         await this.upsertTranslations(campaignId, translations, executor);

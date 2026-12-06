@@ -24,7 +24,10 @@ export class GetPublicShopCampaignQuery {
     const products =
       campaign.products
         ?.map((link) => link.product)
-        .filter((p) => p && p.status === ProductStatusEnum.ACTIVE)
+        .filter(
+          (p) =>
+            p && p.shopId === shop.id && p.status === ProductStatusEnum.ACTIVE,
+        )
         .map((product) => {
           const translation = resolveTranslation(product.translations, lang);
           const variant = product.variants?.[0];

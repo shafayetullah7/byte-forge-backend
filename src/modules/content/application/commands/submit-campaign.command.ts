@@ -21,7 +21,9 @@ export class SubmitCampaignCommand {
       if (!shop) throw new NotFoundException('Shop not found');
       await this.campaignRepository.lockCampaign(campaignId, tx, shopId);
       if (shopStatus !== 'ACTIVE' || shop.status !== 'ACTIVE') {
-        throw new BadRequestException('Shop must be active to submit campaigns');
+        throw new BadRequestException(
+          'Shop must be active to submit campaigns',
+        );
       }
 
       const existing = await this.campaignRepository.findByIdForShop(

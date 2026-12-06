@@ -33,6 +33,7 @@ export class ArchiveArticleCommand {
       const article = await this.articleRepository.findByIdForShop(
         shopId,
         articleId,
+        tx,
       );
       if (!article) throw new NotFoundException('Article not found');
       return mapSellerArticle(article);

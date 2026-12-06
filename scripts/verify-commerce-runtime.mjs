@@ -28,6 +28,7 @@ export async function verifyCommerceRuntime(db, schema, require) {
   const variantId = randomUUID(), cartId = randomUUID(), cartItemId = randomUUID();
   const groupId = randomUUID(), failedOrderId = randomUUID(), guestToken = randomUUID();
   const tag = 'ci-commerce-' + userId;
+  const adminId = randomUUID(), bannerId = randomUUID(), foreignBannerId = randomUUID(), foreignUserId = randomUUID();
   const item = { variantId, shopId, quantity: 3, productName: 'Fixture plant' };
   const readStock = async () => {
     const row = await inventory.findByVariantId(variantId);
@@ -234,6 +235,18 @@ export async function verifyCommerceRuntime(db, schema, require) {
     const submitCampaign = new SubmitCampaignCommand(campaigns, executor);
     const archiveCampaign = new ArchiveCampaignCommand(campaigns, executor);
     const deleteCampaign = new DeleteCampaignCommand(campaigns, executor, contentMedia);
+    await db.insert(schema.adminTable).values({ id: adminId, firstName: 'Content', lastName: 'Fixture', userName: tag });
+    await db.insert(schema.userTable).values({ id: foreignUserId, firstName: 'Foreign', lastName: 'Fixture', userName: tag + '-foreign' });
+    await db.insert(schema.mediaTable).values([bannerId, foreignBannerId].map(id => ({
+      id, fileName: id + '.png', mimeType: 'image/png', size: 100, url: 'https://example.invalid/' + id,
+    })));
+    await db.insert(schema.userUploadMediaTable).values([
+      { userId, mediaId: bannerId }, { userId: foreignUserId, mediaId: foreignBannerId },
+    ]);
+    const readUses = async id => {
+      const [media] = await db.select().from(schema.mediaTable).where(eq(schema.mediaTable.id, id));
+      return media.usesCount;
+    };
     const campaignInput = {
       type: 'DISCOUNT', startDate: '2030-01-01T00:00:00Z',
       endDate: '2030-02-01T00:00:00Z', productIds: [productId],
@@ -244,6 +257,15 @@ export async function verifyCommerceRuntime(db, schema, require) {
     ));
     assert.equal(new Set(createdCampaigns.map(row => row.slug)).size, 3);
     const campaign = createdCampaigns[0];
+    assert.equal(await campaigns.findApprovedByShopSlug(shopId, campaign.slug), undefined);
+    assert.equal((await campaigns.listApprovedByShopId(shopId)).length, 0);
+    await updateCampaign.execute(shopId, campaign.id, { bannerId });
+    assert.equal(await readUses(bannerId), 1);
+    await updateCampaign.execute(shopId, campaign.id, { bannerId });
+    assert.equal(await readUses(bannerId), 1);
+    await assert.rejects(updateCampaign.execute(shopId, campaign.id, { bannerId: foreignBannerId }), /does not belong/);
+    assert.equal(await readUses(foreignBannerId), 0);
+    assert.equal((await campaigns.findByIdForShop(shopId, campaign.id)).bannerId, bannerId);
     const editedCampaign = await updateCampaign.execute(shopId, campaign.id, {
       translations: { en: { title: 'Updated campaign' } },
     });
@@ -263,10 +285,45 @@ export async function verifyCommerceRuntime(db, schema, require) {
     assert.equal(submissions.filter(result => result.status === 'fulfilled').length, 1);
     assert.match(String(submissions.find(result => result.status === 'rejected').reason), /cannot be submitted/);
     await assert.rejects(updateCampaign.execute(shopId, campaign.id, { discountPercent: 10 }), /cannot be edited/);
+    const { ApproveCampaignCommand } = require('../dist/modules/content/application/commands/approve-campaign.command');
+    const { RejectCampaignCommand } = require('../dist/modules/content/application/commands/reject-campaign.command');
+    const { GetAdminCampaignQuery } = require('../dist/modules/content/application/queries/get-admin-campaign.query');
+    const adminCampaignQuery = new GetAdminCampaignQuery(campaigns);
+    const approveCampaign = new ApproveCampaignCommand(campaigns, adminCampaignQuery, executor);
+    const rejectCampaign = new RejectCampaignCommand(campaigns, adminCampaignQuery, executor);
+    assert.equal(await campaigns.findApprovedByShopSlug(shopId, campaign.slug), undefined);
+    const decisions = await Promise.allSettled([
+      approveCampaign.execute(campaign.id, adminId),
+      rejectCampaign.execute(campaign.id, adminId, { reason: 'Fixture rejection' }),
+    ]);
+    assert.equal(decisions.filter(result => result.status === 'fulfilled').length, 1);
+    assert.match(String(decisions.find(result => result.status === 'rejected').reason), /Only pending campaigns/);
+    const moderation = await campaigns.findByIdForShop(shopId, campaign.id);
+    if (moderation.moderationStatus === 'REJECTED') {
+      assert.equal(await campaigns.findApprovedByShopSlug(shopId, campaign.slug), undefined);
+      await submitCampaign.execute(shopId, campaign.id, 'ACTIVE');
+      await approveCampaign.execute(campaign.id, adminId);
+    }
+    assert.equal((await campaigns.findApprovedByShopSlug(shopId, campaign.slug)).id, campaign.id);
+    assert.equal((await campaigns.listApprovedByShopId(shopId)).length, 1);
+    await assert.rejects(deleteCampaign.execute(shopId, campaign.id), /Approved campaigns cannot be deleted/);
     const archivedCampaign = await archiveCampaign.execute(shopId, campaign.id);
     assert.equal(archivedCampaign.moderationStatus, 'ARCHIVED');
+    assert.equal(await campaigns.findApprovedByShopSlug(shopId, campaign.slug), undefined);
+    assert.equal((await campaigns.listApprovedByShopId(shopId)).length, 0);
     await deleteCampaign.execute(shopId, campaign.id);
+    assert.equal(await readUses(bannerId), 0);
     assert.equal(await campaigns.findByIdForShop(shopId, campaign.id), undefined);
+    const { ApproveArticleCommand } = require('../dist/modules/content/application/commands/approve-article.command');
+    const { GetAdminArticleQuery } = require('../dist/modules/content/application/queries/get-admin-article.query');
+    const { ArchiveArticleCommand } = require('../dist/modules/content/application/commands/archive-article.command');
+    const approveArticle = new ApproveArticleCommand(articles, new GetAdminArticleQuery(articles), executor);
+    const archiveArticle = new ArchiveArticleCommand(articles, executor);
+    assert.equal(await articles.findApprovedByShopSlug(shopId, article.slug), undefined);
+    await approveArticle.execute(article.id, adminId);
+    assert.equal((await articles.findApprovedByShopSlug(shopId, article.slug)).id, article.id);
+    assert.equal((await archiveArticle.execute(shopId, article.id)).moderationStatus, 'ARCHIVED');
+    assert.equal(await articles.findApprovedByShopSlug(shopId, article.slug), undefined);
     console.log('Campaign database regression: concurrent creation/submission, partial translations, date and product validation, archive and delete verified.');
     console.log('Commerce database regression: checkout rollback, competing reservations, stock projection, cancellation, COD settlement, order numbering and guest-cart counts verified.');
   } finally {
@@ -276,5 +333,9 @@ export async function verifyCommerceRuntime(db, schema, require) {
     await db.delete(schema.cartsTable).where(eq(schema.cartsTable.id, cartId));
     await db.delete(schema.shopTable).where(eq(schema.shopTable.id, shopId));
     await db.delete(schema.userTable).where(eq(schema.userTable.id, userId));
+    await db.delete(schema.userTable).where(eq(schema.userTable.id, foreignUserId));
+    await db.delete(schema.mediaTable).where(eq(schema.mediaTable.id, bannerId));
+    await db.delete(schema.mediaTable).where(eq(schema.mediaTable.id, foreignBannerId));
+    await db.delete(schema.adminTable).where(eq(schema.adminTable.id, adminId));
   }
 }
