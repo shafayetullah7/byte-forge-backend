@@ -1,3 +1,4 @@
+import { ApiAdminAuth } from '@/libs/decorators/swagger.decorators';
 import { AdminOrdersQueryDtoSchema } from '@/modules/order/controllers/dto/admin-orders-query.dto';
 import { AdminOrderStatsQueryDtoSchema } from '@/modules/order/controllers/dto/admin-orders-query.dto';
 import { AdminOrderIdParamDtoSchema } from '@/modules/order/controllers/dto/admin-orders-query.dto';
@@ -19,6 +20,7 @@ import {
 
 @ApiTags('📦 Admin Orders')
 @Controller({ path: 'admin/orders', version: '1' })
+@ApiAdminAuth()
 @UseGuards(AdminAuthGuard)
 export class AdminOrdersController {
   constructor(

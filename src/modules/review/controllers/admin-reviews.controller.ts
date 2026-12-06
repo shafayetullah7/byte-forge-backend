@@ -1,3 +1,4 @@
+import { ApiAdminAuth } from '@/libs/decorators/swagger.decorators';
 import { AdminReviewQueryDtoSchema } from '@/modules/review/controllers/dto/admin-review-query.dto';
 import { ReviewReportIdParamDtoSchema } from '@/modules/review/controllers/dto/review-report-id-param.dto';
 import { UpdateReviewReportStatusDtoSchema } from '@/modules/review/controllers/dto/update-review-report-status.dto';
@@ -39,6 +40,7 @@ import {
 
 @ApiTags('⭐ Admin Reviews')
 @Controller({ path: 'admin/reviews', version: '1' })
+@ApiAdminAuth()
 @UseGuards(AdminAuthGuard)
 export class AdminReviewsController {
   constructor(

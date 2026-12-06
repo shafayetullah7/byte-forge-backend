@@ -87,6 +87,19 @@ const document = await swagger.json();
 assert.ok(document.openapi);
 assert.equal(document.servers?.[0]?.url, '/', 'OpenAPI server must not duplicate the API path prefix');
 assert.equal(document.components?.securitySchemes?.['JWT-auth']?.scheme, 'bearer');
+assert.equal(document.components.securitySchemes.adminAccessCookie.name, 'adminAccessToken');
+assert.equal(document.components.securitySchemes.adminAccessCookie.in, 'cookie');
+assert.equal(document.components.securitySchemes.adminRefreshCookie.name, 'adminRefreshToken');
+for (const path of ['/api/v1/admin/users', '/api/v1/admin/auth/check', '/api/v1/admin/products']) {
+  const security = document.paths[path].get.security;
+  assert.ok(security.some(entry => Object.hasOwn(entry, 'adminAccessCookie')));
+  assert.ok(security.some(entry => Object.hasOwn(entry, 'adminRefreshCookie')));
+  assert.ok(!security.some(entry => Object.hasOwn(entry, 'JWT-auth')));
+}
+const refresh = document.paths['/api/v1/admin/auth/refresh'].post;
+assert.deepEqual(refresh.security, [{ adminRefreshCookie: [] }]);
+assert.ok(refresh.parameters.some(p => p.in === 'header' && p.name === 'x-xsrf-token' && p.required));
+assert.ok(!document.paths['/api/v1/admin/auth/login'].post.security?.length);
 
 // Validate every local OpenAPI reference; prevents regression of the pagination
 // response component defect found during the NestJS validation migration.

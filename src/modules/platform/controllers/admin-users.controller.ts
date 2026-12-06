@@ -1,3 +1,4 @@
+import { ApiAdminAuth } from '@/libs/decorators/swagger.decorators';
 import { AdminUsersQueryDtoSchema } from '@/modules/user/controllers/dto/admin-users-query.dto';
 import { AdminUserIdParamDtoSchema } from '@/modules/user/controllers/dto/admin-users-query.dto';
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
@@ -15,6 +16,7 @@ import {
 
 @ApiTags('👤 Admin Users')
 @Controller({ path: 'admin/users', version: '1' })
+@ApiAdminAuth()
 @UseGuards(AdminAuthGuard)
 export class AdminUsersController {
   constructor(

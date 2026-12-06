@@ -13,7 +13,7 @@ import {
 import { ResponseService } from '@/libs/modules/response/response.service';
 import { AdminAuthGuard } from '@/libs/guards/admin-auth-guard/admin-auth.guard';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
-import { ApiAuth } from '@/libs/decorators/swagger.decorators';
+import { ApiAdminAuth } from '@/libs/decorators/swagger.decorators';
 import {
   ApiBadRequestResponse,
   ApiNotFoundResponse,
@@ -29,7 +29,7 @@ import { LanguageCodeParamDto } from './dto/language-code-param.dto';
 
 @ApiTags('🌍 Admin - Languages')
 @UseGuards(AdminAuthGuard)
-@ApiAuth()
+@ApiAdminAuth()
 @Controller('admin/languages')
 export class AdminLanguagesController {
   constructor(

@@ -14,7 +14,7 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { AdminAuthGuard } from '@/libs/guards/admin-auth-guard/admin-auth.guard';
-import { ApiAuth } from '@/libs/decorators/swagger.decorators';
+import { ApiAdminAuth } from '@/libs/decorators/swagger.decorators';
 import {
   ApiBadRequestResponse,
   ApiNotFoundResponse,
@@ -39,7 +39,7 @@ import { PaymentMethodIdParamDto } from './dto/payment-method-id-param.dto';
 
 @ApiTags('💳 Admin - Payment Methods')
 @UseGuards(AdminAuthGuard)
-@ApiAuth()
+@ApiAdminAuth()
 @Controller('admin/payment-methods')
 export class AdminPaymentMethodsController {
   constructor(

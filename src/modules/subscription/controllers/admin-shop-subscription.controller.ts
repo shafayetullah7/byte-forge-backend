@@ -3,7 +3,7 @@ import { ExtendShopSubscriptionDtoSchema } from '@/modules/subscription/controll
 import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AdminAuthGuard } from '@/libs/guards/admin-auth-guard/admin-auth.guard';
-import { ApiAuth } from '@/libs/decorators/swagger.decorators';
+import { ApiAdminAuth } from '@/libs/decorators/swagger.decorators';
 import {
   ApiBadRequestResponse,
   ApiNotFoundResponse,
@@ -16,7 +16,7 @@ import { ExtendShopSubscriptionDto } from './dto/extend-shop-subscription.dto';
 
 @ApiTags('🏪 Admin - Shop Subscription')
 @UseGuards(AdminAuthGuard)
-@ApiAuth()
+@ApiAdminAuth()
 @Controller({ path: 'admin/shops/:shopId/subscription', version: '1' })
 export class AdminShopSubscriptionController {
   constructor(

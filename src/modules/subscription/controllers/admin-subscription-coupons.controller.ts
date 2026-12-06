@@ -14,7 +14,7 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AdminAuthGuard } from '@/libs/guards/admin-auth-guard/admin-auth.guard';
-import { ApiAuth } from '@/libs/decorators/swagger.decorators';
+import { ApiAdminAuth } from '@/libs/decorators/swagger.decorators';
 import {
   ApiBadRequestResponse,
   ApiNotFoundResponse,
@@ -38,7 +38,7 @@ import { UpdateSubscriptionCouponDto } from './dto/update-subscription-coupon.dt
 
 @ApiTags('🎟️ Admin - Subscription Coupons')
 @UseGuards(AdminAuthGuard)
-@ApiAuth()
+@ApiAdminAuth()
 @Controller({ path: 'admin/subscription/coupons', version: '1' })
 export class AdminSubscriptionCouponsController {
   constructor(
