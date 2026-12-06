@@ -72,7 +72,14 @@ describe('shared plant input validation', () => {
     async (mode) => {
       const repository = { findByIds: jest.fn().mockResolvedValue([]) };
       await expect(
-        validatePlantTags(repository as never, i18n, ['missing'], tx, lang, mode),
+        validatePlantTags(
+          repository as never,
+          i18n,
+          ['missing'],
+          tx,
+          lang,
+          mode,
+        ),
       ).rejects.toMatchObject({
         statusCode: HttpStatus.BAD_REQUEST,
         errorCode: ErrorCode.VALIDATION_ERROR,

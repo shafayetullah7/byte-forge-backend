@@ -99,6 +99,7 @@ export class UserOidcController {
   })
   @ApiCartCsrf()
   @UseGuards(UserCsrfGuard)
+  @Post('logout')
   async federatedLogout(
     @Req() req: Request,
     @Res() res: Response,

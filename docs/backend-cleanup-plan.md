@@ -98,3 +98,5 @@ Extract category/tag validation, media ID collection, duplicate detection and me
 ### Phase 4.2 — Shared catalog write payloads
 
 Extract identical pure mappings for product translations, English plant details, Bengali detail translations, care instructions, variant attributes/titles, thumbnail and ordered variant media. Keep actual SQL inserts, deletes, updates, ordering, inventory initialization and transaction boundaries in the existing commands. Preserve null vs undefined and trimmed title semantics, translation locale ordering and media display order. Add regression coverage separately; full combined CI required.
+
+Phase 4.2 follow-up: run 47619790450 passed both compilers, build, unit tests, database and offline integration checks. Full HTTP smoke passed direct contract assertions but historical comparison detected missing POST /api/v1/user/auth/oidc/logout. Restore the @Post decorator accidentally removed by Phase 3.5 and explicitly assert the route exists and rejects missing CSRF credentials. Fix the three reported formatting errors; do not change the historical baseline or suppress lint. Combined CI required.

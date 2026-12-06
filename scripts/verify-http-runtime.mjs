@@ -193,6 +193,8 @@ assert.ok(resolvedLoginSchema?.properties?.password, 'login password must remain
 assert.ok(resolvedLoginSchema.required?.includes('email'));
 assert.ok(resolvedLoginSchema.required?.includes('password'));
 assert.ok(document.paths?.['/api/v1/user/auth/oidc-check']?.get);
+assert.ok(document.paths?.['/api/v1/user/auth/oidc/logout']?.post, 'preserve federated logout POST');
+assert.equal((await request('/api/v1/user/auth/oidc/logout', { method: 'POST', headers: { origin } })).status, 403, 'federated logout must retain CSRF protection');
 for (const path of ['/api/v1/admin/users', '/api/v1/admin/users/{userId}', '/api/v1/admin/users/{userId}/orders']) {
   assert.ok(document.paths?.[path]?.get, 'preserve admin user route ' + path);
 }

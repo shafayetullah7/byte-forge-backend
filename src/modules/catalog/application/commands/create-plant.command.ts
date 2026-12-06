@@ -542,7 +542,6 @@ export class CreatePlantCommand {
       payloads.push(
         ...mapVariantTranslations(variants[i].id, dto.variants[i].translations),
       );
-
     }
 
     if (payloads.length > 0) {

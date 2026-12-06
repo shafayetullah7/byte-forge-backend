@@ -126,7 +126,10 @@ export async function validatePlantMediaOwnership(
 ): Promise<void> {
   if (mediaIds.length === 0) return;
 
-  const existenceCheck = await mediaRepository.checkMediaExistence(mediaIds, tx);
+  const existenceCheck = await mediaRepository.checkMediaExistence(
+    mediaIds,
+    tx,
+  );
   if (!existenceCheck.valid) {
     throw new CustomException({
       message: i18n.t('message.error.mediaNotFound', { lang }),

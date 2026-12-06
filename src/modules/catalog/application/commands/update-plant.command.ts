@@ -414,9 +414,9 @@ export class UpdatePlantCommand {
     }
 
     if (variantDto.mediaIds && variantDto.mediaIds.length > 0) {
-      await tx.insert(productMediaTable).values(
-        mapVariantMedia(productId, created.id, variantDto.mediaIds),
-      );
+      await tx
+        .insert(productMediaTable)
+        .values(mapVariantMedia(productId, created.id, variantDto.mediaIds));
     }
 
     await this.inventoryCommands.seedVariantStock(
@@ -688,5 +688,4 @@ export class UpdatePlantCommand {
       }
     }
   }
-
 }
