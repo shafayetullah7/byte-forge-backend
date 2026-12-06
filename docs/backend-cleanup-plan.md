@@ -252,3 +252,31 @@ Phase 6.5d CI follow-up: correct three unsafe-any lint findings in the previous 
 ### Phase 6.5e — Public shop products and Stripe plan contracts
 
 Move public shop lookup, product count/page reads and batched approved-review aggregation into the shop read repository. Keep inactive-shop errors, entitlement-before-product-query ordering, page-local rating/popularity sorting, exact visibility predicates, base variant join, pagination and response mapping. Infer seller application response from its command. Narrow Stripe price validation and product creation inputs to the fields consumed; retain BDT conversion, interval matching, product identity, idempotency and archive-after-commit behavior. Correct the five lint findings from run 47629661217 (all other 12 jobs passed). Cross-domain shop read-model joins and full localized shop row contracts remain explicit audit items. Combined CI required.
+
+### Phase 6.6 — Architecture verification and bounded residual debt
+
+Verified source snapshot: ee4e6bf659c9e6fd5f3e016833f04cc4df95cf21, [CI run 47630125740](https://github.com/shafayetullah7/byte-forge-backend/actions/runs/47630125740), [inventory artifact 15978859701](https://github.com/shafayetullah7/byte-forge-backend/actions/runs/47630125740/artifacts/15978859701). The actual cleanup-inventory JSON was inspected, not inferred from lint counts.
+
+| Measurement | Phase 6.1 inventory | Verified snapshot |
+| --- | ---: | ---: |
+| Own-schema symbols outside repositories | 143 | 11 |
+| Foreign-schema symbols | 123 | 88 |
+| Own-repository schema symbols | 194 | 274 |
+
+Original cleanup baseline: 108 restricted schema-import warnings; snapshot: 14 (87% reduction). Symbol counts and lint declaration counts are different measurements. The remaining 11 own-schema symbols outside repositories are type-only (3 in tests). Of the 88 foreign-schema symbols, 60 are runtime and 28 type-only; these include deliberate set-based cross-domain read models and ownership-map mismatches. In particular the content campaign/article tables are in the shop schema folder, and the user address and identity declaration ownership requires explicit review. Do not move tables or hide imports simply to improve metrics.
+
+Static Nest graph verified 37 modules, no cycles. No unresolved local imports, nonliteral imports, or unreferenced source-file candidates. There are 247 export-name candidates, which do not establish dead code. Unit tests: 667 passed across 137 suites (baseline 590 across 118). Both compilers, application build, HTTP checks, database runtime/migration, offline integration, production audit, peer checks and inventory passed at inspection. Container verification was still in progress. Lint failed on three formatting findings in the campaign test.
+
+Residual cross-module repository imports (eight symbols at the snapshot):
+
+- Runtime: admin auth guard → SessionRepository; content media, payment logo and shop profile update → MediaRepository; seller analytics → ShopFollowRepository.
+- Type-only: shared review image mapper → ReviewImageWithMedia; order summary loader and admin order mapper → UserSummary.
+
+Remaining work, prioritized by behavior and coupling rather than raw counts:
+
+1. Route the direct catalog detail shop query and shared inventory settings SQL through the owning read boundaries; maintain current queries and executor semantics.
+2. Replace the remaining foreign runtime repository dependencies with narrow owner APIs where doing so improves ownership, preserving lock order, media ownership/validation precedence, guards and analytics aggregation.
+3. Review cart facade insert contracts, full authenticated principal and shop mapper row contracts with their consumers; do not replace real persistence coupling with cosmetic aliases or change serialized response fields.
+4. Retain efficient cross-domain read models where justified (search, public catalog/shop, commerce review/analytics); distinguish those from foreign write and locking dependencies. Keep all caller-managed ACID transactions. No blanket import suppression or new distributed architecture.
+
+This verification batch fixes the three campaign-test formatting findings, moves the shop profile update to the already existing MediaReferenceService (same operations and transaction), narrows the buyer order review input to id/status, and removes unnecessary schema casts from partial admin token fixtures. The inventory above is the pre-change evidence; re-run the combined checks and inventory on the new head before Phase 6 sign-off. Architectural debt remains tracked; no claim of strict isolation, no automatic merge or deployment.

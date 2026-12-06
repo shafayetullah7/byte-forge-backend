@@ -1,4 +1,4 @@
-import type { TReview } from '@/_db/drizzle/schema/review/reviews.schema';
+import type { TReviewStatus } from '@/_db/drizzle/enum/review-status.enum';
 import { OrderStatusEnum } from '@/_db/drizzle/enum';
 import { resolveTranslation } from '@/libs/utils/resolve-translation.util';
 import { mapOrderPaymentMethod } from '@/libs/utils/map-order-payment-method.util';
@@ -13,11 +13,13 @@ import {
   type ProductSummaryMap,
 } from './product-summary.util';
 
+type OrderItemReview = { id: string; status: TReviewStatus };
+
 export function mapBuyerOrderGroupDetail(
   group: BuyerOrderGroupWithDetails,
   lang: string,
   userId: string,
-  reviewByOrderItem: Map<string, TReview>,
+  reviewByOrderItem: ReadonlyMap<string, OrderItemReview>,
   productSummaries?: ProductSummaryMap,
 ) {
   return {
@@ -41,7 +43,7 @@ function mapBuyerOrderGroupOrder(
   order: BuyerOrderGroupOrderDetail,
   lang: string,
   userId: string,
-  reviewByOrderItem: Map<string, TReview>,
+  reviewByOrderItem: ReadonlyMap<string, OrderItemReview>,
   productSummaries?: ProductSummaryMap,
 ) {
   const shopTranslation = resolveTranslation(order.shop?.translations, lang);
@@ -129,7 +131,7 @@ function mapBuyerOrderGroupOrder(
 function mapBuyerOrderGroupItem(
   item: BuyerOrderGroupOrderDetail['items'][number],
   orderStatus: string,
-  reviewByOrderItem: Map<string, TReview>,
+  reviewByOrderItem: ReadonlyMap<string, OrderItemReview>,
   productSummaries?: ProductSummaryMap,
 ) {
   const review = reviewByOrderItem.get(item.id);

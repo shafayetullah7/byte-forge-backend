@@ -1,6 +1,5 @@
 import { JwtService } from '@nestjs/jwt';
 import type { ExecutionContext } from '@nestjs/common';
-import type { TAdmin, TSession } from '@/_db/drizzle/schema';
 import { AdminAuthGuard } from '@/libs/guards/admin-auth-guard/admin-auth.guard';
 import { SessionRepository } from '../../../repositories/session.repository';
 import { AdminAuthService } from '../../admin-auth.service';
@@ -15,13 +14,13 @@ describe('admin token and session binding', () => {
   const claims = { sub: adminId, sessionId, role: 'admin' };
 
   function setup(sharedSecret = false) {
-    const admin = { id: adminId } as TAdmin;
+    const admin = { id: adminId };
     const session = {
       id: sessionId,
       revoked: false,
       logoutAt: null,
       expiresAt: new Date(Date.now() + 60_000),
-    } as TSession;
+    };
     const sessions = {
       getAdminSession: jest.fn().mockResolvedValue({ admin, session }),
     };
@@ -128,7 +127,7 @@ describe('admin token and session binding', () => {
 
   it('rejects a signed token with a different session owner', async () => {
     const { service, session, guard, cookies } = setup();
-    const otherAdmin = { id: otherAdminId } as TAdmin;
+    const otherAdmin = { id: otherAdminId };
     const access = await service.generateAccessToken(otherAdmin, session);
     const refresh = await service.generateRefreshToken(otherAdmin, session);
     await expect(

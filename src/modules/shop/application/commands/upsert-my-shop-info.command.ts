@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { I18nService } from 'nestjs-i18n';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import { MediaRepository } from '@/modules/media/repositories/media.repository';
+import { MediaReferenceService } from '@/modules/media/application/media-reference.service';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import { ErrorCode } from '@/libs/modules/response/dto/error.schema';
 import type { UpdateShopInfoDto } from '../../controllers/dto/update-shop-info.dto';
@@ -16,7 +16,7 @@ export class UpsertMyShopInfoCommand {
   constructor(
     private readonly db: DrizzleService,
     private readonly shopRepository: ShopRepository,
-    private readonly mediaRepository: MediaRepository,
+    private readonly mediaRepository: MediaReferenceService,
     private readonly i18n: I18nService,
   ) {}
 

@@ -27,10 +27,9 @@ describe('ListPublicCampaignsFeedQuery', () => {
     } as unknown as CampaignRepository;
 
     const entitlementSql = Symbol('entitlement') as never;
-    const shopHasActiveEntitlement = jest.fn<
-      typeof entitlementSql,
-      [unknown, Date]
-    >().mockReturnValue(entitlementSql);
+    const shopHasActiveEntitlement = jest
+      .fn<typeof entitlementSql, [unknown, Date]>()
+      .mockReturnValue(entitlementSql);
     const checkSellerSubscription = {
       shopHasActiveEntitlement,
     } as unknown as CheckSellerSubscriptionQuery;
