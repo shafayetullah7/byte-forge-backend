@@ -316,7 +316,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          node -e 'const fs = require("fs"); const p = "src/_db/drizzle/migrations"; const j = require("./"+p+"/meta/_journal.json"); const files = fs.readdirSync(p).filter(x => x.endsWith(".sql")); if (j.entries.length !== files.length || !j.entries.every(e => files.includes(e.tag+".sql"))) throw Error("Migration inventory mismatch"); console.log(j.entries.length+" historical migrations");'
+          node scripts/verify-migration-history.mjs
           git ls-files -z src/_db/drizzle/migrations | xargs -0 sha256sum > "$RUNNER_TEMP/migration-hashes.txt"
       - name: Replay migration history and populate baseline
         shell: bash

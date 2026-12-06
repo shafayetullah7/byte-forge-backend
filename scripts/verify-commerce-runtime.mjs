@@ -64,6 +64,20 @@ export async function verifyCommerceRuntime(db, schema, require) {
       });
     });
     assert.equal((await readStock()).quantity, 5);
+    const rejectsConstraint = (promise, code) => assert.rejects(promise, error =>
+      error?.code === code || error?.cause?.code === code);
+    // Exercise physical constraints, independently of application validation.
+    await rejectsConstraint(db.update(schema.inventoryTable).set({ quantity: -1 }).where(eq(schema.inventoryTable.variantId, variantId)), '23514');
+    await rejectsConstraint(db.update(schema.inventoryTable).set({ reservedQuantity: -1 }).where(eq(schema.inventoryTable.variantId, variantId)), '23514');
+    await rejectsConstraint(db.update(schema.inventoryTable).set({ reservedQuantity: 6 }).where(eq(schema.inventoryTable.variantId, variantId)), '23514');
+    await rejectsConstraint(db.update(schema.inventoryTable).set({ lowStockThreshold: -1 }).where(eq(schema.inventoryTable.variantId, variantId)), '23514');
+    await rejectsConstraint(db.insert(schema.inventoryTable).values({ variantId, shopId }), '23505');
+    await rejectsConstraint(db.update(schema.cartItemsTable).set({ quantity: 0 }).where(eq(schema.cartItemsTable.id, cartItemId)), '23514');
+    await rejectsConstraint(db.insert(schema.cartItemsTable).values({ cartId, variantId, quantity: 1 }), '23505');
+    await rejectsConstraint(db.insert(schema.cartItemsTable).values({ cartId, variantId: randomUUID(), quantity: 1 }), '23503');
+    assert.equal((await readStock()).quantity, 5);
+    assert.equal((await readStock()).reservedQuantity, 0);
+    console.log('Database constraint regression: invalid inventory and cart writes rejected.');
     assert.deepEqual(await carts.getCountForOwner({ guestToken }), { itemsCount: 1, totalQuantity: 3 });
     // Keep the old guest token deliberately to verify the owner predicate.
     await db.update(schema.cartsTable).set({ userId }).where(eq(schema.cartsTable.id, cartId));
@@ -150,6 +164,7 @@ export async function verifyCommerceRuntime(db, schema, require) {
     const settled = await paymentRepository.findRowByOrderId(fulfilled);
     assert.equal(settled.status, 'COMPLETED');
     assert.equal(settled.amount, '3.00');
+    await rejectsConstraint(db.insert(schema.paymentTable).values({ orderId: fulfilled, amount: '3.00', method: 'COD' }), '23505');
     assert.ok(settled.paidAt instanceof Date);
     assert.equal((await orders.getOrderById(fulfilled)).paymentStatus, settled.status);
     // Review creation and reports share the real commerce fixtures.
@@ -173,6 +188,8 @@ export async function verifyCommerceRuntime(db, schema, require) {
     assert.equal(outcomes.filter(result => result.kind === 'CREATED').length, 1);
     assert.equal(outcomes.filter(result => result.kind === 'ALREADY_REVIEWED').length, 3);
     const review = outcomes.find(result => result.kind === 'CREATED').review;
+    await rejectsConstraint(db.update(schema.reviewsTable).set({ rating: 6 }).where(eq(schema.reviewsTable.id, review.id)), '23514');
+    await rejectsConstraint(db.insert(schema.reviewsTable).values({ userId, orderItemId: reviewItemId, productId, rating: 4 }), '23505');
     const reportInput = { reviewId: review.id, reportedBySellerUserId: userId, reason: 'Fixture report' };
     assert.equal(await reviews.createReviewReport({ ...reportInput, reportedBySellerUserId: randomUUID() }), null);
     const reportAttempts = await Promise.allSettled(Array.from({ length: 4 }, () =>

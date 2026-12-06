@@ -1,7 +1,8 @@
 // Run only against the disposable CI databases. Test the actual compiled ORM
 // schema, not a separate approximation of the application's tables.
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { verifyCommerceRuntime } from './verify-commerce-runtime.mjs';
 import { verifySearchRuntime } from './verify-search-runtime.mjs';
 import { verifyPlatformRuntime } from './verify-platform-runtime.mjs';
@@ -18,6 +19,8 @@ const { eq } = require('drizzle-orm');
 const schema = require('../dist/_db/drizzle/schema');
 const { languagesTable, categoriesTable, categoryTranslationsTable, userTable, userIdentityTable } = schema;
 assert.equal(process.env.NODE_ENV, 'test');
+assert.equal(process.env.DB_HOST, '127.0.0.1');
+assert.equal(process.env.DB_USER, 'ci_database');
 assert.ok(['ci_database', 'ci_database_fresh'].includes(process.env.DB_NAME));
 const pool = new Pool({
   host: process.env.DB_HOST,
@@ -43,6 +46,26 @@ const verifiedAt = new Date('2026-01-02T03:04:05.000Z');
 const mode = process.argv[2];
 assert.ok(['seed', 'verify'].includes(mode));
 try {
+  // Verify what PostgreSQL actually recorded, not just the on-disk journal.
+  const migrations = 'src/_db/drizzle/migrations';
+  const journal = JSON.parse(readFileSync(migrations + '/meta/_journal.json', 'utf8'));
+  const ledger = await pool.query('SELECT hash, created_at::text AS created_at FROM drizzle.drizzle_migrations ORDER BY created_at, id');
+  assert.deepEqual(ledger.rows, journal.entries.map(entry => ({
+    hash: createHash('sha256').update(readFileSync(migrations + '/' + entry.tag + '.sql')).digest('hex'),
+    created_at: String(entry.when),
+  })));
+  const invalidConstraints = await pool.query(`
+    SELECT c.conname FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace
+    WHERE n.nspname = 'public' AND NOT c.convalidated
+  `);
+  assert.deepEqual(invalidConstraints.rows, []);
+  const invalidIndexes = await pool.query(`
+    SELECT i.relname FROM pg_index x JOIN pg_class i ON i.oid = x.indexrelid
+    JOIN pg_namespace n ON n.oid = i.relnamespace
+    WHERE n.nspname = 'public' AND (NOT x.indisvalid OR NOT x.indisready)
+  `);
+  assert.deepEqual(invalidIndexes.rows, []);
+  console.log('Applied migration ledger, validated constraints and ready indexes verified.');
   if (mode === 'seed') {
     await db.transaction(async (tx) => {
       await tx.insert(languagesTable).values([
