@@ -115,10 +115,10 @@ export class PlaceOrderCommand {
           tx,
         );
 
-      const address = await this.userQueryService.getAddressById(params.addressId, {
-        tx,
-        lock: true,
-      });
+      const address = await this.userQueryService.getAddressById(
+        params.addressId,
+        { tx, lock: true },
+      );
       if (!address) {
         throw new NotFoundException('Shipping address not found');
       }
