@@ -65,4 +65,10 @@ export class ShopShippingRatesRepository {
       .where(eq(shopShippingRatesTable.shopId, shopId))
       .execute();
   }
+
+  findByShopId(shopId: string) {
+    return this.db.client.query.shopShippingRatesTable.findMany({
+      where: eq(shopShippingRatesTable.shopId, shopId),
+    });
+  }
 }

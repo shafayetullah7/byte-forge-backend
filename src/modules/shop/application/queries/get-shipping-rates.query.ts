@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
-import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import { shopShippingRatesTable } from '@/_db/drizzle/schema';
+import { LocationDirectoryQuery } from '@/modules/location/application/queries/location-directory.query';
+import { ShopShippingRatesRepository } from '../../repositories/shop-shipping-rates.repository';
 import { resolveTranslation } from '@/libs/utils/resolve-translation.util';
 
 export type ShippingRateResponse = {
@@ -14,27 +13,18 @@ export type ShippingRateResponse = {
 
 @Injectable()
 export class GetShippingRatesQuery {
-  constructor(private readonly db: DrizzleService) {}
+  constructor(
+    private readonly locationDirectory: LocationDirectoryQuery,
+    private readonly shopShippingRatesRepository: ShopShippingRatesRepository,
+  ) {}
 
   async execute(
     shopId: string,
     lang: string = 'en',
   ): Promise<ShippingRateResponse[]> {
-    const districts = await this.db.client.query.districtsTable.findMany({
-      with: {
-        translations: true,
-        division: {
-          with: {
-            translations: true,
-          },
-        },
-      },
-      orderBy: (t, { asc }) => asc(t.sortOrder),
-    });
-
-    const rates = await this.db.client.query.shopShippingRatesTable.findMany({
-      where: and(eq(shopShippingRatesTable.shopId, shopId)),
-    });
+    const districts =
+      await this.locationDirectory.listDistrictsWithDivisions();
+    const rates = await this.shopShippingRatesRepository.findByShopId(shopId);
 
     const rateMap = new Map<string, { cost: string; costPerKg: string }>();
     for (const rate of rates) {

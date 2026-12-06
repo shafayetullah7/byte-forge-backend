@@ -54,4 +54,18 @@ export class LocationRepository {
       },
     });
   }
+
+  findAllDistrictsWithDivisions() {
+    return this.db.client.query.districtsTable.findMany({
+      with: {
+        translations: true,
+        division: {
+          with: {
+            translations: true,
+          },
+        },
+      },
+      orderBy: (t, { asc }) => asc(t.sortOrder),
+    });
+  }
 }

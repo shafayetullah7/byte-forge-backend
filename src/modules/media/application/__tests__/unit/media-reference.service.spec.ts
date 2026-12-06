@@ -48,4 +48,36 @@ describe('MediaReferenceService', () => {
     });
     expect(repository.findMediaDetailsById).toHaveBeenCalledWith('media');
   });
+
+  it('projects locked batch references and preserves duplicate-id semantics', async () => {
+    const record = {
+      userUploadMedia: { userId: 'owner' },
+      media: {
+        id: 'media',
+        url: 'url',
+        fileName: 'image.jpg',
+        mimeType: 'image/jpeg',
+        size: 1024,
+      },
+    };
+    const repository = {
+      findMediaDetailsByIds: jest.fn().mockResolvedValue([record]),
+    };
+    const service = new MediaReferenceService(repository as never);
+    const transaction = { tx: {} as never, lock: true };
+    const references = await service.findUserMediaReferences(
+      ['media'],
+      transaction,
+    );
+    expect(repository.findMediaDetailsByIds).toHaveBeenCalledWith(
+      ['media'],
+      transaction,
+    );
+    expect(references).toEqual([{ ...record.media, userId: 'owner' }]);
+    expect(service.hasAllMediaReferences(['media'], references)).toBe(true);
+    expect(service.hasAllMediaReferences(['missing'], references)).toBe(false);
+    expect(service.hasAllMediaReferences(['media', 'media'], references)).toBe(
+      false,
+    );
+  });
 });

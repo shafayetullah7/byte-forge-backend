@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { DrizzleModule } from '@/_db/drizzle/drizzle.module';
+import { LocationModule } from '@/modules/location/location.module';
 import { MediaModule } from '@/modules/media/media.module';
 import { SubscriptionModule } from '@/modules/subscription/subscription.module';
 import {
@@ -64,7 +65,7 @@ import {
 } from './repositories';
 
 @Module({
-  imports: [DrizzleModule, MediaModule, SubscriptionModule],
+  imports: [DrizzleModule, MediaModule, SubscriptionModule, LocationModule],
   controllers: [
     PublicShopController,
     SellerShopProfileController,

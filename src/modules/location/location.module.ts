@@ -6,6 +6,7 @@ import {
   ListDistrictsQuery,
   ListDivisionsQuery,
 } from './application/queries';
+import { LocationDirectoryQuery } from './application/queries/location-directory.query';
 import { PublicLocationController } from './controllers';
 import { LocationRepository } from './repositories';
 
@@ -14,10 +15,12 @@ import { LocationRepository } from './repositories';
   controllers: [PublicLocationController],
   providers: [
     LocationRepository,
+    LocationDirectoryQuery,
     ListDivisionsQuery,
     GetDivisionQuery,
     ListDistrictsQuery,
     GetDistrictQuery,
   ],
+  exports: [LocationDirectoryQuery],
 })
 export class LocationModule {}
