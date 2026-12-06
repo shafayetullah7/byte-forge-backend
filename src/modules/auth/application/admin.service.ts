@@ -6,7 +6,7 @@ import {
   findAdminByUserName,
   insertAdmin,
 } from '../repositories/admin-auth.persistence';
-import { DrizzlePgTransaction } from '@/_db/drizzle/types';
+import type { DrizzleTx } from '@/libs/db/types';
 
 @Injectable()
 export class AdminService {
@@ -18,7 +18,7 @@ export class AdminService {
       firstName: string;
       lastName: string;
     },
-    tx?: DrizzlePgTransaction,
+    tx?: DrizzleTx,
   ) {
     const { userName } = payload;
 

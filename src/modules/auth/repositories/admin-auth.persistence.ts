@@ -119,10 +119,7 @@ export async function readAdminSession(
       session: sessionTable,
     })
     .from(adminTable)
-    .innerJoin(
-      adminSessionTable,
-      eq(adminTable.id, adminSessionTable.adminId),
-    )
+    .innerJoin(adminSessionTable, eq(adminTable.id, adminSessionTable.adminId))
     .innerJoin(sessionTable, eq(sessionTable.id, adminSessionTable.sessionId))
     .where(eq(sessionTable.id, sessionId))
     .execute();

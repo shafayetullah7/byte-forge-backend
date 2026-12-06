@@ -7,7 +7,7 @@ import {
   insertLocalAdminAuth,
   readLocalAdmins,
 } from '../repositories/admin-auth.persistence';
-import { DrizzlePgTransaction } from '@/_db/drizzle/types';
+import type { DrizzleTx } from '@/libs/db/types';
 
 @Injectable()
 export class AdminLocalAuthService {
@@ -15,7 +15,7 @@ export class AdminLocalAuthService {
 
   async createAdminLocalAuth(
     payload: { adminId: string; email: string; password: string },
-    tx?: DrizzlePgTransaction,
+    tx?: DrizzleTx,
   ) {
     const db = tx || this.drizzle.client;
 
