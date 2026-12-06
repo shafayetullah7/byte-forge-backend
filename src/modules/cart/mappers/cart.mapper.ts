@@ -1,6 +1,9 @@
-import type { TInventory } from '@/_db/drizzle/schema';
 import { MAX_CART_ITEM_QUANTITY } from '@/libs/cart/quantity.util';
-import { computeLineTotal, computeStockStatus } from '@/libs/cart/stock.util';
+import {
+  computeLineTotal,
+  computeStockStatus,
+  type InventoryStockSnapshot,
+} from '@/libs/cart/stock.util';
 import { computeCartTotals } from '@/libs/cart/totals.util';
 import type { CartRepository } from '../repositories/cart.repository';
 import type { CartVariantForOperation } from '../repositories/cart.repository.types';
@@ -18,7 +21,7 @@ type CartLineItem = CartWithItems['items'][number];
 export function mapVariantRowToCartItemResult(
   item: { id: string; variantId: string; quantity: number },
   variant: CartVariantForOperation | CartLineItem['variant'],
-  inventory: TInventory | null,
+  inventory: InventoryStockSnapshot | null,
   locale: string,
 ): CartItemResult {
   const product = variant?.product;
@@ -65,7 +68,7 @@ export function mapVariantRowToCartItemResult(
 export function mapCartItemToResult(
   item: CartLineItem,
   locale: string,
-  inventory: TInventory | null,
+  inventory: InventoryStockSnapshot | null,
 ): CartItemResult {
   return mapVariantRowToCartItemResult(item, item.variant, inventory, locale);
 }
@@ -73,7 +76,7 @@ export function mapCartItemToResult(
 export function mapCartWithItemsToResult(
   cart: CartWithItems,
   locale: string,
-  inventories: TInventory[],
+  inventories: (InventoryStockSnapshot & { variantId: string })[],
 ): CartResult {
   const inventoryMap = new Map(inventories.map((inv) => [inv.variantId, inv]));
   const items = cart.items.map((item) =>

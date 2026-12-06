@@ -1,8 +1,13 @@
 import { getCartQuantityError } from '@/libs/cart/quantity.util';
 import { ProductStatusEnum } from '@/_db/drizzle/enum';
-import type { TInventory } from '@/_db/drizzle/schema';
+import type { InventoryStockSnapshot } from '@/libs/cart/stock.util';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import type { CartVariantForOperation } from '../repositories/cart.repository.types';
+
+type CartStock = Pick<
+  InventoryStockSnapshot,
+  'quantity' | 'reservedQuantity' | 'trackInventory'
+> | null;
 
 export function assertVariantExists(
   variant: CartVariantForOperation | null | undefined,
@@ -68,7 +73,7 @@ export function assertCartQuantity(quantity: number): void {
 }
 
 export function assertSufficientStock(
-  inventory: TInventory | null,
+  inventory: CartStock,
   quantity: number,
   options?: { message?: string; details?: string },
 ): void {
@@ -83,9 +88,7 @@ export function assertSufficientStock(
   }
 }
 
-export function getAvailableQuantity(
-  inventory: TInventory | null,
-): number | null {
+export function getAvailableQuantity(inventory: CartStock): number | null {
   if (!inventory?.trackInventory) {
     return null;
   }
@@ -94,7 +97,7 @@ export function getAvailableQuantity(
 
 /** Return the actual available stock on shortage, including zero or negatives. */
 export function getInsufficientStockQuantity(
-  inventory: TInventory | null,
+  inventory: CartStock,
   quantity: number,
 ): number | null {
   const available = getAvailableQuantity(inventory);
@@ -102,7 +105,7 @@ export function getInsufficientStockQuantity(
 }
 
 export function getCartStockError(
-  inventory: TInventory | null,
+  inventory: CartStock,
   quantity: number,
 ): string | null {
   const available = getInsufficientStockQuantity(inventory, quantity);

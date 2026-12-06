@@ -1,7 +1,3 @@
-import type {
-  TProductTranslation,
-  TShopTranslation,
-} from '@/_db/drizzle/schema';
 import { resolveTranslation } from '@/libs/utils/resolve-translation.util';
 import type { WishlistRepository } from '../repositories/wishlist.repository';
 
@@ -13,14 +9,8 @@ export function mapWishlistItem(item: WishlistItemRow, lang: string) {
   const variant = item.variant;
   const product = variant?.product;
   const shop = product?.shop;
-  const productTranslation = resolveTranslation<TProductTranslation>(
-    product?.translations,
-    lang,
-  );
-  const shopTranslation = resolveTranslation<TShopTranslation>(
-    shop?.translations,
-    lang,
-  );
+  const productTranslation = resolveTranslation(product?.translations, lang);
+  const shopTranslation = resolveTranslation(shop?.translations, lang);
 
   return {
     id: item.id,

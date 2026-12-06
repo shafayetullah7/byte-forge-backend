@@ -1,9 +1,8 @@
-import type { TCart } from '@/_db/drizzle/schema';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import { assertCartOwner } from '../../assert-cart-owner';
 
 describe('assertCartOwner', () => {
-  const guestCart: TCart = {
+  const guestCart = {
     id: 'cart',
     userId: null,
     guestToken: 'guest',
@@ -11,7 +10,7 @@ describe('assertCartOwner', () => {
     updatedAt: new Date(),
   };
 
-  const transferredCart: TCart = {
+  const transferredCart = {
     ...guestCart,
     userId: 'user',
     guestToken: null,
@@ -36,6 +35,12 @@ describe('assertCartOwner', () => {
     expect(() => assertCartOwner(transferredCart, { userId: 'other' })).toThrow(
       CustomException,
     );
+  });
+
+  it('preserves the caller row type after validating ownership', () => {
+    const cart = { userId: 'user', guestToken: null, id: 'cart' };
+    assertCartOwner(cart, { userId: 'user' });
+    expect(cart.id).toBe('cart');
   });
 
   it('rejects missing carts', () => {
