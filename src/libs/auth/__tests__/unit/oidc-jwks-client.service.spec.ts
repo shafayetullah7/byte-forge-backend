@@ -1,4 +1,4 @@
-import { jwtVerify } from 'jose';
+import { createRemoteJWKSet, errors, jwtVerify } from 'jose';
 import {
   OidcJwksClientService,
   OIDC_JWT_ALGORITHMS,
@@ -43,6 +43,24 @@ describe('OidcJwksClientService', () => {
     await expect(
       service.verifyIdToken('token', 'nonce', 'access'),
     ).rejects.toThrow('id_token azp mismatch');
+  });
+
+  it('reuses the verifier after signature failures', async () => {
+    service.invalidateCache();
+    const createVerifier = jest.mocked(createRemoteJWKSet);
+    createVerifier.mockClear();
+    jwtVerifyMock.mockRejectedValue(
+      new errors.JWSSignatureVerificationFailed(),
+    );
+
+    await expect(service.verifyAccessToken('invalid-one')).rejects.toThrow();
+    await expect(service.verifyAccessToken('invalid-two')).rejects.toThrow();
+    expect(jwtVerifyMock).toHaveBeenCalledTimes(2);
+    expect(createVerifier).toHaveBeenCalledTimes(1);
+    expect(createVerifier).toHaveBeenCalledWith(
+      expect.any(URL),
+      expect.objectContaining({ cooldownDuration: 30_000 }),
+    );
   });
 
   it('verifies access tokens with RS256 only', async () => {

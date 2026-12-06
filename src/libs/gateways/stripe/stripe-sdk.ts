@@ -25,7 +25,11 @@ function loadStripeConstructor(): StripeConstructor {
 const StripeConstructor = loadStripeConstructor();
 
 export function createStripeClient(apiKey: string): Stripe {
-  return new StripeConstructor(apiKey, { typescript: true });
+  return new StripeConstructor(apiKey, {
+    typescript: true,
+    timeout: 15_000,
+    maxNetworkRetries: 1,
+  });
 }
 
 export function constructStripeWebhookEvent(

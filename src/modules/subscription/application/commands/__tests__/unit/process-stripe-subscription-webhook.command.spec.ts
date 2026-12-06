@@ -30,7 +30,10 @@ describe('ProcessStripeSubscriptionWebhookCommand', () => {
   let db: { transaction: jest.Mock };
   let stripeWebhookVerifier: { verify: jest.Mock };
   let contextService: { resolveShopId: jest.Mock };
-  let webhookEventRepository: { tryInsertEvent: jest.Mock };
+  let webhookEventRepository: {
+    tryInsertEvent: jest.Mock;
+    findByStripeEventId: jest.Mock;
+  };
   let shopSubscriptionRepository: { acquireShopLock: jest.Mock };
   let checkoutSessionCompletedHandler: { handle: jest.Mock };
   let command: ProcessStripeSubscriptionWebhookCommand;
@@ -49,6 +52,7 @@ describe('ProcessStripeSubscriptionWebhookCommand', () => {
     };
     webhookEventRepository = {
       tryInsertEvent: jest.fn().mockResolvedValue(true),
+      findByStripeEventId: jest.fn().mockResolvedValue(null),
     };
     shopSubscriptionRepository = {
       acquireShopLock: jest.fn().mockResolvedValue(undefined),
@@ -97,6 +101,29 @@ describe('ProcessStripeSubscriptionWebhookCommand', () => {
 
     expect(result.duplicate).toBe(true);
     expect(checkoutSessionCompletedHandler.handle).not.toHaveBeenCalled();
+  });
+
+  it('acknowledges committed replays without contacting Stripe', async () => {
+    webhookEventRepository.findByStripeEventId.mockResolvedValue({
+      stripeEventId: event.id,
+    });
+    contextService.resolveShopId.mockRejectedValue(new Error('offline'));
+
+    const result = await command.execute(payload, 'sig');
+
+    expect(result.duplicate).toBe(true);
+    expect(contextService.resolveShopId).not.toHaveBeenCalled();
+    expect(db.transaction).not.toHaveBeenCalled();
+  });
+
+  it('propagates handler failures instead of acknowledging them', async () => {
+    checkoutSessionCompletedHandler.handle.mockRejectedValue(
+      new Error('provider offline'),
+    );
+
+    await expect(command.execute(payload, 'sig')).rejects.toThrow(
+      'provider offline',
+    );
   });
 
   it('ignores events outside subscription domain', async () => {

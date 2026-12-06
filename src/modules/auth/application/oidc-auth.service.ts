@@ -316,15 +316,19 @@ export class OidcAuthService {
     });
 
     try {
-      await this.oidcFetch(`${issuer}/token/revocation`, {
+      const response = await this.oidcFetch(`${issuer}/token/revocation`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body,
       });
-    } catch (error) {
+      if (!response.ok) {
+        this.logger.warn(
+          `OIDC refresh token revocation failed (${response.status}); continuing end_session`,
+        );
+      }
+    } catch {
       this.logger.warn(
         'OIDC refresh token revocation failed; continuing end_session',
-        error instanceof Error ? error.stack : error,
       );
     }
   }
@@ -336,6 +340,7 @@ export class OidcAuthService {
     try {
       return await fetch(url, {
         ...init,
+        redirect: 'error',
         signal: AbortSignal.timeout(this.appConfig.oidcHttpTimeoutMs),
       });
     } catch (error) {

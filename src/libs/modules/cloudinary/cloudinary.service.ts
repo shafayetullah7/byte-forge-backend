@@ -8,6 +8,8 @@ import {
   type CloudinaryResourceType,
 } from './cloudinary-upload.options';
 
+const CLOUDINARY_TIMEOUT_MS = 30_000;
+
 @Injectable()
 export class CloudinaryService {
   constructor(private readonly cloudinaryProvider: CloudinaryProvider) {}
@@ -61,6 +63,7 @@ export class CloudinaryService {
         await this.cloudinaryProvider.client.uploader.destroy(publicId, {
           resource_type: resourceType,
           invalidate: true,
+          timeout: CLOUDINARY_TIMEOUT_MS,
         });
       if (
         !response ||
@@ -93,7 +96,7 @@ export class CloudinaryService {
     return new Promise((resolve, reject) => {
       const cloudinaryClient = this.cloudinaryProvider.client;
       const uploadStream = cloudinaryClient.uploader.upload_stream(
-        options,
+        { ...options, timeout: CLOUDINARY_TIMEOUT_MS },
         (error: unknown, result) => {
           if (error) {
             // wrap unknown error safely

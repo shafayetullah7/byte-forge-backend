@@ -11,6 +11,7 @@ describe('CloudinaryService deletion', () => {
     expect(destroy).toHaveBeenCalledWith('fixture', {
       resource_type: 'raw',
       invalidate: true,
+      timeout: 30_000,
     });
   });
 

@@ -87,7 +87,10 @@ export class RequestRateLimitGuard implements CanActivate {
           ),
         ),
       );
-      throw new HttpException('Too many requests', HttpStatus.TOO_MANY_REQUESTS);
+      throw new HttpException(
+        'Too many requests',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
     for (const { key, bucket } of entries) {
       bucket.count++;

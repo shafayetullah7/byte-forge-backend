@@ -1,4 +1,4 @@
-import { createRemoteJWKSet, errors, jwtVerify } from 'jose';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { AppConfigService } from '@/libs/modules/app-config/app-config.service';
 import { assertOidcAtHash } from '@/libs/auth/oidc/oidc-id-token-hash.util';
@@ -83,16 +83,9 @@ export class OidcJwksClientService {
       requiredClaims: ['sub', 'exp'],
     };
 
-    try {
-      return await jwtVerify(token, this.getVerifier(), options);
-    } catch (error) {
-      if (this.shouldRetryAfterJwksRefresh(error)) {
-        this.invalidateCache();
-        return jwtVerify(token, this.getVerifier(), options);
-      }
-
-      throw error;
-    }
+    // jose handles unknown-key rotation using its own cooldown. Invalid
+    // signatures must not trigger an unconditional remote key-set reload.
+    return jwtVerify(token, this.getVerifier(), options);
   }
 
   private getVerifier(): ReturnType<typeof createRemoteJWKSet> {
@@ -100,12 +93,12 @@ export class OidcJwksClientService {
       return this.cachedJwks;
     }
 
-    this.cachedJwks = createRemoteJWKSet(new URL(this.jwksUrl));
+    this.cachedJwks = createRemoteJWKSet(new URL(this.jwksUrl), {
+      timeoutDuration: this.appConfig.oidcHttpTimeoutMs ?? 10_000,
+      cooldownDuration: 30_000,
+      cacheMaxAge: DEFAULT_CACHE_TTL_MS,
+    });
     this.cacheExpiresAt = Date.now() + DEFAULT_CACHE_TTL_MS;
     return this.cachedJwks;
-  }
-
-  private shouldRetryAfterJwksRefresh(error: unknown): boolean {
-    return error instanceof errors.JWSSignatureVerificationFailed;
   }
 }

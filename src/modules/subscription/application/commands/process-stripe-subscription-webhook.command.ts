@@ -49,6 +49,12 @@ export class ProcessStripeSubscriptionWebhookCommand {
       return { received: true, ignored: true, eventType: event.type };
     }
 
+    // A committed event can be acknowledged even when Stripe is unavailable.
+    // The insert inside the transaction still guards against concurrent delivery.
+    if (await this.webhookEventRepository.findByStripeEventId(event.id)) {
+      return { received: true, duplicate: true, eventType: event.type };
+    }
+
     const shopId = await this.contextService.resolveShopId(event);
     if (!shopId) {
       this.logger.debug(`Ignoring Stripe event ${event.id} (${event.type})`);
