@@ -548,11 +548,8 @@ export class OrderRepository {
 
     const offset = (page - 1) * limit;
 
-    // Build base where for user
     const userWhere = eq(orderGroupsTable.userId, userId);
-
-    // If filtering by order status or payment status, we need to find groupIds that match
-    let filteredGroupIds: string[] | undefined;
+    let groupWhere: SQL | undefined = userWhere;
 
     if (orderStatus || paymentStatus || search) {
       const orderConditions: SQL[] = [eq(ordersTable.userId, userId)];
@@ -586,25 +583,17 @@ export class OrderRepository {
         );
       }
 
-      const matchingOrders = await this.db.client
+      // Keep matching IDs in PostgreSQL, including duplicate/null group IDs:
+      // IN has the intended membership semantics without a JS array of IDs.
+      const matchingGroups = this.db.client
         .select({ groupId: ordersTable.groupId })
         .from(ordersTable)
-        .where(and(...orderConditions))
-        .execute();
-
-      filteredGroupIds = matchingOrders
-        .map((o) => o.groupId)
-        .filter((id): id is string => id !== null);
-
-      if (filteredGroupIds.length === 0) {
-        return { groups: [], total: 0 };
-      }
+        .where(and(...orderConditions));
+      groupWhere = and(
+        userWhere,
+        inArray(orderGroupsTable.id, matchingGroups),
+      );
     }
-
-    // Build group where
-    const groupWhere = filteredGroupIds
-      ? and(userWhere, inArray(orderGroupsTable.id, filteredGroupIds))
-      : userWhere;
 
     // Count total matching groups
     const totalResult = await this.db.client
@@ -646,7 +635,10 @@ export class OrderRepository {
           },
         },
       },
-      ...(sortOrder === 'desc' ? { orderBy: desc(orderByField) } : {}),
+      orderBy:
+        sortOrder === 'desc'
+          ? [desc(orderByField), desc(orderGroupsTable.id)]
+          : [asc(orderByField), asc(orderGroupsTable.id)],
       limit,
       offset,
     });
@@ -797,9 +789,10 @@ export class OrderRepository {
           },
         },
       },
-      ...(sortOrder === 'desc'
-        ? { orderBy: desc(orderByField) }
-        : { orderBy: asc(orderByField) }),
+      orderBy:
+        sortOrder === 'desc'
+          ? [desc(orderByField), desc(ordersTable.id)]
+          : [asc(orderByField), asc(ordersTable.id)],
       limit,
       offset,
     });
@@ -997,9 +990,10 @@ export class OrderRepository {
           },
         },
       },
-      ...(sortOrder === 'desc'
-        ? { orderBy: desc(orderByField) }
-        : { orderBy: asc(orderByField) }),
+      orderBy:
+        sortOrder === 'desc'
+          ? [desc(orderByField), desc(ordersTable.id)]
+          : [asc(orderByField), asc(ordersTable.id)],
       limit,
       offset,
     });

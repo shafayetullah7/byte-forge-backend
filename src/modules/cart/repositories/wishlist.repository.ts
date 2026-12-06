@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { wishlistItemsTable, wishlistsTable } from '@/_db/drizzle/schema/cart';
 import { productVariantsTable } from '@/_db/drizzle/schema';
@@ -38,12 +38,9 @@ export class WishlistRepository {
   }
 
   async listItems(userId: string) {
-    const wishlist = await this.findWishlist(userId);
-    if (!wishlist) return [];
-
     return this.db.client.query.wishlistItemsTable.findMany({
-      where: eq(wishlistItemsTable.wishlistId, wishlist.id),
-      orderBy: desc(wishlistItemsTable.createdAt),
+      where: inArray(wishlistItemsTable.wishlistId, this.ownedWishlist(userId)),
+      orderBy: [desc(wishlistItemsTable.createdAt), desc(wishlistItemsTable.id)],
       with: {
         variant: {
           with: {
@@ -119,13 +116,17 @@ export class WishlistRepository {
     });
   }
 
-  async hasItem(userId: string, variantId: string) {
-    const wishlist = await this.findWishlist(userId);
-    if (!wishlist) return false;
+  private ownedWishlist(userId: string) {
+    return this.db.client
+      .select({ id: wishlistsTable.id })
+      .from(wishlistsTable)
+      .where(eq(wishlistsTable.userId, userId));
+  }
 
+  async hasItem(userId: string, variantId: string) {
     const row = await this.db.client.query.wishlistItemsTable.findFirst({
       where: and(
-        eq(wishlistItemsTable.wishlistId, wishlist.id),
+        inArray(wishlistItemsTable.wishlistId, this.ownedWishlist(userId)),
         eq(wishlistItemsTable.variantId, variantId),
       ),
       columns: { id: true },
