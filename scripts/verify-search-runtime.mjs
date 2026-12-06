@@ -37,7 +37,7 @@ export async function verifySearchRuntime(db, schema, require) {
         id: s.ownerId, firstName: 'Search', lastName: 'Fixture', userName: tag + '-' + s.suffix,
       })));
       await tx.insert(schema.shopTable).values(shops.map(s => ({
-        id: s.id, ownerId: s.ownerId, status: s.status, slug: tag + '-' + s.suffix,
+        id: s.id, ownerId: s.ownerId, status: s.status, slug: 'nursery-' + tag + '-' + s.suffix,
       })));
       await tx.insert(schema.shopSubscriptionsTable).values(shops.slice(0, 3).map(s => ({
         shopId: s.id, currentPeriodEnd: new Date(now + (s.suffix === 'expired' ? -86400000 : 86400000)),
@@ -69,7 +69,7 @@ export async function verifySearchRuntime(db, schema, require) {
     assert.equal(all.length, 20);
     assert.equal(all[0].slug, plants[0].slug);
     assert.ok(all.every(item => !item.slug.includes('-hidden-')));
-    assert.ok(all.every(item => !shops.slice(1).some(shop => item.slug === tag + '-' + shop.suffix)));
+    assert.ok(all.every(item => !shops.slice(1).some(shop => item.slug === 'nursery-' + tag + '-' + shop.suffix)));
     assert.deepEqual((await query.execute({ q: tag, limit: 20 }, 'en')).items, all);
     const onlyPlants = (await query.execute({ q: tag + ' plants', limit: 20 }, 'en')).items;
     assert.equal(onlyPlants.length, 20);
