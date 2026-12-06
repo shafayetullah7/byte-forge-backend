@@ -153,6 +153,23 @@ describe('envSchema OIDC', () => {
     expect(parsed.ALLOWED_ORIGINS).toBe('https://shop.example.com');
   });
 
+  it('rejects identical admin signing keys in production', () => {
+    const parsed = envSchema.safeParse({
+      ...baseEnv,
+      NODE_ENV: 'production',
+      COOKIE_DOMAIN: 'example.com',
+      ALLOWED_ORIGINS: 'https://shop.example.com',
+      ...productionOidc,
+      JWT_ADMIN_REFRESH_SECRET: baseEnv.JWT_ADMIN_ACCESS_SECRET,
+    });
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) {
+      expect(parsed.error.issues.map((issue) => issue.path[0])).toContain(
+        'JWT_ADMIN_REFRESH_SECRET',
+      );
+    }
+  });
+
   it('requires ALLOWED_ORIGINS in production', () => {
     const parsed = envSchema.safeParse({
       ...baseEnv,

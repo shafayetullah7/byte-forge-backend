@@ -66,7 +66,10 @@ export class CloudinaryService {
         timeout: CLOUDINARY_TIMEOUT_MS,
       };
       const response: unknown =
-        await this.cloudinaryProvider.client.uploader.destroy(publicId, options);
+        await this.cloudinaryProvider.client.uploader.destroy(
+          publicId,
+          options,
+        );
       if (
         !response ||
         typeof response !== 'object' ||

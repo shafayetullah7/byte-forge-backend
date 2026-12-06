@@ -13,7 +13,10 @@ export default () => {
   const parsed = envSchema.safeParse(process.env);
 
   if (!parsed.success) {
-    console.error('❌ Invalid environment:', parsed.error.format());
+    console.error(
+      'Invalid environment keys:',
+      [...new Set(parsed.error.issues.map((issue) => issue.path.join('.')))],
+    );
     process.exit(1);
   }
 

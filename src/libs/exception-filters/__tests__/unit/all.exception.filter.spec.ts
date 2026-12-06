@@ -123,6 +123,24 @@ describe('AllExceptionsFilter', () => {
     );
   });
 
+  it('does not log database query parameters or raw exception stacks', () => {
+    const sensitive = 'fixture-secret-value';
+    capture(
+      new Error('query params: ' + sensitive, { cause: { code: '23505' } }),
+      true,
+    );
+    capture(new Error(sensitive), true);
+    expect(Logger.prototype.error).toHaveBeenCalledWith(
+      'Database error [23505]',
+    );
+    expect(Logger.prototype.error).toHaveBeenCalledWith(
+      'Unexpected application error',
+    );
+    expect(
+      JSON.stringify(jest.mocked(Logger.prototype.error).mock.calls),
+    ).not.toContain(sensitive);
+  });
+
   it('hides unexpected error details in production', () => {
     const { json } = capture(new Error('private detail'), true);
     expect(json).toHaveBeenCalledWith(

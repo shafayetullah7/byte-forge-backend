@@ -41,7 +41,7 @@ export class AppLoggerService implements LoggerService {
   }
 
   log(message: unknown, ...optionalParams: unknown[]) {
-    const { context } = this.extractContext(optionalParams);
+    const context = this.extractContext(optionalParams);
     // Suppress internal NestJS logs that are too verbose during startup
     const internalContexts = [
       'RoutesResolver',
@@ -59,7 +59,7 @@ export class AppLoggerService implements LoggerService {
   }
 
   error(message: unknown, ...optionalParams: unknown[]) {
-    const { context } = this.extractContext(optionalParams);
+    const context = this.extractContext(optionalParams);
 
     this.logger.error(
       typeof message === 'string' ? message : 'Application error',
@@ -68,7 +68,7 @@ export class AppLoggerService implements LoggerService {
   }
 
   warn(message: unknown, ...optionalParams: unknown[]) {
-    const { context } = this.extractContext(optionalParams);
+    const context = this.extractContext(optionalParams);
     this.logger.warn(
       typeof message === 'string' ? message : 'Application event',
       { context },
@@ -76,7 +76,7 @@ export class AppLoggerService implements LoggerService {
   }
 
   debug?(message: unknown, ...optionalParams: unknown[]) {
-    const { context } = this.extractContext(optionalParams);
+    const context = this.extractContext(optionalParams);
     this.logger.debug(
       typeof message === 'string' ? message : 'Application event',
       { context },
@@ -84,29 +84,19 @@ export class AppLoggerService implements LoggerService {
   }
 
   verbose?(message: unknown, ...optionalParams: unknown[]) {
-    const { context } = this.extractContext(optionalParams);
+    const context = this.extractContext(optionalParams);
     this.logger.verbose(
       typeof message === 'string' ? message : 'Application event',
       { context },
     );
   }
 
-  private extractContext(params: unknown[]): {
-    context: string | undefined;
-    messages: unknown[];
-  } {
-    if (params.length === 0) {
-      return { context: undefined, messages: [] };
-    }
-
-    const last = params[params.length - 1];
-    if (typeof last === 'string') {
-      return {
-        context: last,
-        messages: params.slice(0, params.length - 1),
-      };
-    }
-
-    return { context: undefined, messages: params };
+  private extractContext(params: unknown[]): string | undefined {
+    const last = params.at(-1);
+    // A trailing stack or arbitrary diagnostic is not a logger context.
+    return typeof last === 'string' &&
+      /^[A-Za-z][A-Za-z0-9_.:-]{0,79}$/.test(last)
+      ? last
+      : undefined;
   }
 }

@@ -164,6 +164,14 @@ export const envSchema = z
       return;
     }
 
+    if (data.JWT_ADMIN_ACCESS_SECRET === data.JWT_ADMIN_REFRESH_SECRET) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['JWT_ADMIN_REFRESH_SECRET'],
+        message: 'Production admin JWT signing keys must differ',
+      });
+    }
+
     if (!data.COOKIE_DOMAIN.trim()) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
