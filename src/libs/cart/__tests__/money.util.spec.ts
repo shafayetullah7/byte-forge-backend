@@ -12,6 +12,10 @@ describe('exact monetary arithmetic', () => {
     expect(formatMoney(0n)).toBe('0.00');
   });
 
+  it('rejects negative minor units instead of formatting an invalid amount', () => {
+    expect(() => formatMoney(-1n)).toThrow('Invalid monetary amount');
+  });
+
   it('calculates exact line totals', () => {
     expect(formatMoney(lineTotalMinor('0.29', 7))).toBe('2.03');
     expect(formatMoney(lineTotalMinor('99999999.99', 999))).toBe(

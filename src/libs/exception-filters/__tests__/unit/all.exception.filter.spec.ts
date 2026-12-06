@@ -1,4 +1,10 @@
-import { ArgumentsHost, HttpStatus, Logger } from '@nestjs/common';
+import {
+  ArgumentsHost,
+  HttpStatus,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { CustomException } from '../../../exceptions/custom.exception';
 import { AppEnvService } from '@/_config/app-env/app-env.service';
 import { I18nService } from 'nestjs-i18n';
 import { AllExceptionsFilter } from '../../all.exception.filter';
@@ -66,6 +72,55 @@ describe('AllExceptionsFilter', () => {
       }),
     );
     expect(status).toHaveBeenCalledWith(HttpStatus.CONFLICT);
+  });
+
+  it('preserves structured custom validation errors', () => {
+    const validationErrors = [
+      { field: 'email', message: 'Invalid email', code: 'invalid_format' },
+    ];
+    const { json } = capture(
+      CustomException.validationFailed({ validationErrors }),
+    );
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        error: expect.objectContaining({ validationErrors }) as unknown,
+      }),
+    );
+  });
+
+  it('hides custom server error details but retains the public message', () => {
+    const { json } = capture(
+      CustomException.databaseError({
+        message: 'Operation failed',
+        details: 'private connection details',
+      }),
+      true,
+    );
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'Operation failed',
+        error: expect.objectContaining({
+          details: 'message.error.internal',
+        }) as unknown,
+      }),
+    );
+  });
+
+  it('maps HTTP 503 and masks internal exception messages in production', () => {
+    const { status, json } = capture(
+      new ServiceUnavailableException('private provider detail'),
+      true,
+    );
+    expect(status).toHaveBeenCalledWith(HttpStatus.SERVICE_UNAVAILABLE);
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'message.error.internal',
+        error: expect.objectContaining({
+          code: ErrorCode.SERVICE_UNAVAILABLE,
+          details: 'message.error.internal',
+        }) as unknown,
+      }),
+    );
   });
 
   it('hides unexpected error details in production', () => {
