@@ -236,7 +236,7 @@ export async function verifyCommerceRuntime(db, schema, require) {
     const archiveCampaign = new ArchiveCampaignCommand(campaigns, executor);
     const deleteCampaign = new DeleteCampaignCommand(campaigns, executor, contentMedia);
     await db.insert(schema.adminTable).values({ id: adminId, firstName: 'Content', lastName: 'Fixture', userName: tag });
-    await db.insert(schema.userTable).values({ id: foreignUserId, firstName: 'Foreign', lastName: 'Fixture', userName: tag + '-foreign' });
+    await db.insert(schema.userTable).values({ id: foreignUserId, firstName: 'Foreign', lastName: 'Fixture', userName: 'ci-foreign-' + foreignUserId });
     await db.insert(schema.mediaTable).values([bannerId, foreignBannerId].map(id => ({
       id, fileName: id + '.png', mimeType: 'image/png', size: 100, url: 'https://example.invalid/' + id,
     })));
