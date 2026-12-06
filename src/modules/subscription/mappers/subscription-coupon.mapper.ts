@@ -1,4 +1,3 @@
-import type { TSubscriptionCoupon } from '@/_db/drizzle/schema/subscription/subscription-coupons.schema';
 import { SubscriptionDurationUnitEnum } from '@/_db/drizzle/enum/subscription-duration-unit.enum';
 
 export type SubscriptionCouponResponse = {
@@ -17,7 +16,19 @@ export type SubscriptionCouponResponse = {
 };
 
 export function toSubscriptionCouponResponse(
-  row: TSubscriptionCoupon,
+  row: Omit<
+    SubscriptionCouponResponse,
+    | 'redemptionsRemaining'
+    | 'validFrom'
+    | 'validUntil'
+    | 'createdAt'
+    | 'updatedAt'
+  > & {
+    validFrom: Date | null;
+    validUntil: Date | null;
+    createdAt: Date;
+    updatedAt: Date;
+  },
 ): SubscriptionCouponResponse {
   const redemptionsRemaining =
     row.maxRedemptions === null

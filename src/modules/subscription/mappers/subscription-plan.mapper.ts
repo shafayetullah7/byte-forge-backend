@@ -1,5 +1,4 @@
 import { SubscriptionIntervalEnum } from '@/_db/drizzle/enum/subscription-interval.enum';
-import type { TSubscriptionPlan } from '@/_db/drizzle/schema/subscription/subscription-plans.schema';
 
 export type SubscriptionPlanResponse = {
   id: string;
@@ -18,7 +17,14 @@ export type SubscriptionPlanResponse = {
 };
 
 export function toSubscriptionPlanResponse(
-  row: TSubscriptionPlan,
+  row: Omit<
+    SubscriptionPlanResponse,
+    'createdAt' | 'updatedAt' | 'previousStripePriceIds'
+  > & {
+    createdAt: Date;
+    updatedAt: Date;
+    previousStripePriceIds: string[] | null;
+  },
 ): SubscriptionPlanResponse {
   return {
     id: row.id,

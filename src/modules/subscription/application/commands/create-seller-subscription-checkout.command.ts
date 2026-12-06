@@ -24,12 +24,17 @@ import {
 import { ShopSubscriptionRepository } from '../../repositories/shop-subscription.repository';
 import { SubscriptionInvoiceRepository } from '../../repositories/subscription-invoice.repository';
 import { SubscriptionPlanRepository } from '../../repositories/subscription-plan.repository';
-import type { TSubscriptionPlan } from '@/_db/drizzle/schema/subscription/subscription-plans.schema';
-import type { TSubscriptionInvoice } from '@/_db/drizzle/schema/subscription/subscription-invoices.schema';
 import type { DrizzleTx } from '@/libs/db/types';
 
 // Keep retries inside Stripe's minimum idempotency-key retention window.
 const CHECKOUT_RETRY_LIMIT_MS = 23 * 60 * 60 * 1000;
+
+type CheckoutPlan = NonNullable<
+  Awaited<ReturnType<SubscriptionPlanRepository['findById']>>
+>;
+type CheckoutInvoice = NonNullable<
+  Awaited<ReturnType<SubscriptionInvoiceRepository['findById']>>
+>;
 
 type CheckoutReady = { checkout: SellerSubscriptionCheckoutResponse };
 type CheckoutIntent = { invoiceId: string };
@@ -154,9 +159,9 @@ export class CreateSellerSubscriptionCheckoutCommand {
   }
 
   private assertPlanAvailableForCheckout(
-    plan: TSubscriptionPlan | null,
+    plan: CheckoutPlan | null,
     planId: string,
-  ): asserts plan is TSubscriptionPlan & { stripePriceId: string } {
+  ): asserts plan is CheckoutPlan & { stripePriceId: string } {
     if (!plan) {
       throw new NotFoundException('Subscription plan not found');
     }
@@ -201,7 +206,7 @@ export class CreateSellerSubscriptionCheckoutCommand {
 
   private checkoutInput(
     shopId: string,
-    plan: TSubscriptionPlan & { stripePriceId: string },
+    plan: CheckoutPlan & { stripePriceId: string },
     existing: Awaited<ReturnType<ShopSubscriptionRepository['findByShopId']>>,
     sellerEmail: string | null,
   ) {
@@ -223,7 +228,7 @@ export class CreateSellerSubscriptionCheckoutCommand {
 
   private async resolvePendingCheckout(
     shopId: string,
-    plan: TSubscriptionPlan & { stripePriceId: string },
+    plan: CheckoutPlan & { stripePriceId: string },
     tx: DrizzleTx,
   ): Promise<PreparedCheckout | null> {
     const pending =
@@ -277,8 +282,8 @@ export class CreateSellerSubscriptionCheckoutCommand {
   }
 
   private async requireOpenCheckout(
-    invoice: TSubscriptionInvoice,
-    plan: TSubscriptionPlan & { stripePriceId: string },
+    invoice: CheckoutInvoice,
+    plan: CheckoutPlan & { stripePriceId: string },
   ): Promise<SellerSubscriptionCheckoutResponse> {
     const session =
       await this.stripeSubscriptionProvider.retrieveCheckoutSession(
@@ -292,8 +297,8 @@ export class CreateSellerSubscriptionCheckoutCommand {
   }
 
   private assertSessionReusable(
-    invoice: TSubscriptionInvoice,
-    plan: TSubscriptionPlan & { stripePriceId: string },
+    invoice: CheckoutInvoice,
+    plan: CheckoutPlan & { stripePriceId: string },
     session: Awaited<
       ReturnType<StripeSubscriptionProvider['retrieveCheckoutSession']>
     >,

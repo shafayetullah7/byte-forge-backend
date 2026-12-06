@@ -1,4 +1,3 @@
-import type { TShopSubscription } from '@/_db/drizzle/schema/subscription/shop-subscriptions.schema';
 import { SubscriptionBillingProviderEnum } from '@/_db/drizzle/enum/subscription-billing-provider.enum';
 import { computeStatus, SubscriptionStatus } from '../domain';
 import type { SubscriptionPlanResponse } from './subscription-plan.mapper';
@@ -13,7 +12,11 @@ export type SellerSubscriptionResponse = {
 };
 
 export function toSellerSubscriptionResponse(
-  subscription: TShopSubscription | null,
+  subscription: {
+    currentPeriodEnd: Date | null;
+    billingProvider: string;
+    cancelAtPeriodEnd: boolean;
+  } | null,
   availablePlans: SubscriptionPlanResponse[],
   now: Date = new Date(),
 ): SellerSubscriptionResponse {

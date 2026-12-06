@@ -1,5 +1,3 @@
-import type { TShopSubscription } from '@/_db/drizzle/schema/subscription/shop-subscriptions.schema';
-import type { TSubscriptionInvoice } from '@/_db/drizzle/schema/subscription/subscription-invoices.schema';
 import { SubscriptionBillingProviderEnum } from '@/_db/drizzle/enum/subscription-billing-provider.enum';
 import { computeStatus, SubscriptionStatus } from '../domain';
 
@@ -31,8 +29,32 @@ export type AdminShopSubscriptionResponse = {
   recentInvoices: SubscriptionInvoiceSummary[];
 };
 
+type InvoiceSummaryInput = Omit<
+  SubscriptionInvoiceSummary,
+  'periodStart' | 'periodEnd' | 'paidAt' | 'createdAt'
+> & {
+  periodStart: Date | null;
+  periodEnd: Date | null;
+  paidAt: Date | null;
+  createdAt: Date;
+};
+
+type AdminSubscriptionInput = Omit<
+  AdminShopSubscriptionResponse,
+  | 'shopId'
+  | 'status'
+  | 'recentInvoices'
+  | 'currentPeriodEnd'
+  | 'createdAt'
+  | 'updatedAt'
+> & {
+  currentPeriodEnd: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
 export function toSubscriptionInvoiceSummary(
-  row: TSubscriptionInvoice,
+  row: InvoiceSummaryInput,
 ): SubscriptionInvoiceSummary {
   return {
     id: row.id,
@@ -51,8 +73,8 @@ export function toSubscriptionInvoiceSummary(
 
 export function toAdminShopSubscriptionResponse(
   shopId: string,
-  subscription: TShopSubscription | null,
-  invoices: TSubscriptionInvoice[],
+  subscription: AdminSubscriptionInput | null,
+  invoices: InvoiceSummaryInput[],
   now: Date = new Date(),
 ): AdminShopSubscriptionResponse {
   if (!subscription) {
