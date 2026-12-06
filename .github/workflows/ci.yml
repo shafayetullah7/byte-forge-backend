@@ -44,6 +44,8 @@ jobs:
 
       - name: Setup backend toolchain
         uses: ./.github/actions/setup-backend
+        with:
+          cache-mode: ${{ matrix.check == 'Build' && 'restore' || 'off' }}
 
       - name: Verify compiler identities
         run: |
@@ -64,6 +66,8 @@ jobs:
           persist-credentials: false
       - name: Setup backend toolchain
         uses: ./.github/actions/setup-backend
+        with:
+          cache-mode: restore-and-save
       - name: Verify static Nest module dependency graph
         run: node scripts/verify-module-graph.mjs
       - name: Test Compose command selection

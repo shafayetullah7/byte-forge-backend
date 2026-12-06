@@ -1,5 +1,9 @@
 name: Setup backend toolchain
 description: Install and verify the pinned Node.js and pnpm versions and frozen dependencies
+inputs:
+  cache-mode:
+    description: "Pilot pnpm store caching: off, restore, or restore-and-save"
+    default: "off"
 runs:
   using: composite
   steps:
@@ -14,9 +18,41 @@ runs:
         npm install --global --allow-scripts=pnpm pnpm@12.27.0
         test "$(node --version)" = "v26.14.0"
         test "$(pnpm --version)" = "12.27.0"
+    - name: Resolve pnpm store
+      if: inputs.cache-mode != 'off'
+      id: store
+      shell: bash
+      run: |
+        set -euo pipefail
+        store="$(pnpm store path)"
+        test -n "$store"
+        printf 'path=%s\n' "$store" >> "$GITHUB_OUTPUT"
+    - name: Restore pnpm store
+      if: inputs.cache-mode != 'off'
+      id: pnpm-cache
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      with:
+        path: ${{ steps.store.outputs.path }}
+        key: pnpm-store-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.nvmrc', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', '.github/actions/setup-backend/action.yml') }}
     - name: Install frozen dependencies
       shell: bash
       run: |
         set -euo pipefail
         pnpm install --frozen-lockfile
         git diff --exit-code -- package.json pnpm-lock.yaml pnpm-workspace.yaml
+    - name: Record store cache evidence
+      if: inputs.cache-mode != 'off'
+      shell: bash
+      env:
+        CACHE_HIT: ${{ steps.pnpm-cache.outputs.cache-hit }}
+        STORE_PATH: ${{ steps.store.outputs.path }}
+      run: |
+        set -euo pipefail
+        printf 'Exact pnpm cache hit: %s\n' "${CACHE_HIT:-false}"
+        du -sh "$STORE_PATH"
+    - name: Save pnpm store
+      if: inputs.cache-mode == 'restore-and-save' && github.event_name != 'pull_request' && steps.pnpm-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      with:
+        path: ${{ steps.store.outputs.path }}
+        key: ${{ steps.pnpm-cache.outputs.cache-primary-key }}
