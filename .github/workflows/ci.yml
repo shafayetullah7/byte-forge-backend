@@ -301,6 +301,30 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Reject high and critical production dependency advisories
         run: pnpm audit --prod --audit-level high
+      # Retain advisory details at every severity without weakening the high/critical gate.
+      - name: Record complete production advisory report
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          pnpm audit --prod --audit-level low --json > "$RUNNER_TEMP/production-audit.json" 2> "$RUNNER_TEMP/production-audit.stderr"
+          status=$?
+          set -e
+          printf '%s\n' "$status" > "$RUNNER_TEMP/production-audit-exit.txt"
+          cat "$RUNNER_TEMP/production-audit.json"
+          cat "$RUNNER_TEMP/production-audit.stderr" >&2
+          node -e 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"))' "$RUNNER_TEMP/production-audit.json"
+      - name: Preserve production advisory report
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: backend-production-audit-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/production-audit.json
+            ${{ runner.temp }}/production-audit.stderr
+            ${{ runner.temp }}/production-audit-exit.txt
+          if-no-files-found: error
+          retention-days: 30
 
   database-regression:
     name: Database migration and runtime regression
