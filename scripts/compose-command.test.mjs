@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { composeInvocation, resolveComposeMode } from './compose-command.mjs';
+import { assertLifecycleAllowed, composeInvocation, markerAction, resolveComposeMode } from './compose-command.mjs';
 
 test('active marker takes precedence over NODE_ENV and defaults to development', () => {
   assert.equal(resolveComposeMode('active', { NODE_ENV: 'test' }, 'production\n'), 'production');
@@ -45,4 +45,52 @@ test('logs use the same Compose environment without executing a database command
     'compose', '-f', 'docker-compose.yml', '--env-file', '.env.test', 'logs', '-f', 'app',
   ]);
   assert.throws(() => composeInvocation('test', 'purge', {}), /Invalid Compose/);
+});
+
+test('all lifecycle commands retain the original Compose flags', () => {
+  const cases = [
+    ['development', 'up', ['up']],
+    ['test', 'up', ['up', '--abort-on-container-exit', '--exit-code-from', 'app']],
+    ['production', 'up', ['up', '-d', '--build', '--remove-orphans']],
+    ['development', 'build', ['build', '--no-cache']],
+    ['test', 'build', ['build']],
+    ['production', 'build', ['build', '--no-cache']],
+    ['development', 'down', ['down']],
+    ['test', 'down', ['down']],
+    ['production', 'down', ['down']],
+    ['development', 'purge', ['down', '-v', '--remove-orphans', '--rmi', 'local']],
+  ];
+  for (const [mode, command, operation] of cases) {
+    const { args } = composeInvocation(mode, command, {});
+    const files = mode === 'production'
+      ? ['-f', 'docker-compose.yml', '-f', 'docker-compose.prod.yml']
+      : ['-f', 'docker-compose.yml'];
+    assert.deepEqual(args, ['compose', ...files, '--env-file', `.env.${mode}`, ...operation]);
+  }
+});
+
+test('lifecycle operations cannot replace a different active environment', () => {
+  for (const command of ['up', 'down', 'purge']) {
+    assert.throws(() => assertLifecycleAllowed('development', command, 'production\n', {}), /marked active/);
+  }
+  assert.doesNotThrow(() => assertLifecycleAllowed('test', 'up', undefined, {}));
+  assert.doesNotThrow(() => assertLifecycleAllowed('production', 'down', 'production\n', {}));
+  assert.doesNotThrow(() => assertLifecycleAllowed('development', 'build', 'production\n', {}));
+});
+
+test('purge requires explicit confirmation and a development marker', () => {
+  const confirmed = { CONFIRM_DEVELOPMENT_PURGE: '1' };
+  assert.throws(() => assertLifecycleAllowed('development', 'purge', 'development', {}), /CONFIRM_DEVELOPMENT_PURGE/);
+  assert.throws(() => assertLifecycleAllowed('development', 'purge', undefined, confirmed), /development marker/);
+  assert.throws(() => assertLifecycleAllowed('production', 'purge', 'production', confirmed), /development marker/);
+  assert.throws(() => composeInvocation('production', 'purge', {}), /restricted to development/);
+  assert.doesNotThrow(() => assertLifecycleAllowed('development', 'purge', 'development\n', confirmed));
+});
+
+test('only successful matching shutdowns remove the marker', () => {
+  assert.equal(markerAction('down', 0, 'development\n', 'development'), 'remove');
+  assert.equal(markerAction('purge', 0, 'development', 'development'), 'remove');
+  assert.equal(markerAction('down', 1, 'development', 'development'), 'keep');
+  assert.equal(markerAction('down', 0, 'production', 'development'), 'keep');
+  assert.equal(markerAction('up', 0, 'development', 'development'), 'keep');
 });
