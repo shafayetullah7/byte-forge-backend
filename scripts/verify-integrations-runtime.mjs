@@ -24,6 +24,8 @@ const stripe = createStripeClient('sk_test_offline_fixture');
 // Compare the actual default API version, not merely the package version.
 // A changed default requires an explicit API compatibility decision.
 const stripeApiVersion = stripe.getApiField('version');
+assert.equal(stripe.getApiField('timeout'), 15_000);
+assert.equal(stripe.getApiField('maxNetworkRetries'), 1);
 assert.equal(typeof stripeApiVersion, 'string');
 assert.equal(stripeApiVersion, '2026-11-18.endive', 'Preserve the reviewed Stripe API version');
 const fixture = mode === 'capture'

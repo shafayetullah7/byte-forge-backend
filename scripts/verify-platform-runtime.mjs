@@ -175,6 +175,24 @@ export async function verifyPlatformRuntime(db, schema, require) {
       await db.delete(schema.adminRegistrationRateLimitTable).where(eq(schema.adminRegistrationRateLimitTable.id, 'global'));
     }
     console.log('OTP cooldown regression: first-use requests serialize on singleton row.');
+    const { SubscriptionStripeWebhookEventRepository } = require('../dist/modules/subscription/repositories/subscription-stripe-webhook-event.repository');
+    const events = new SubscriptionStripeWebhookEventRepository(executor);
+    const eventId = 'evt_fixture_' + randomUUID();
+    try {
+      await assert.rejects(db.transaction(async tx => {
+        assert.equal(await events.tryInsertEvent(eventId, 'invoice.paid', tx), true);
+        throw new Error('simulated handler failure');
+      }), /simulated handler failure/);
+      assert.equal(await events.findByStripeEventId(eventId), null);
+      const outcomes = await Promise.all(Array.from({ length: 6 }, () => db.transaction(
+        tx => events.tryInsertEvent(eventId, 'invoice.paid', tx),
+      )));
+      assert.equal(outcomes.filter(Boolean).length, 1);
+      assert.equal((await events.findByStripeEventId(eventId)).stripeEventId, eventId);
+    } finally {
+      await db.delete(schema.subscriptionStripeWebhookEventsTable).where(eq(schema.subscriptionStripeWebhookEventsTable.stripeEventId, eventId));
+    }
+    console.log('Webhook regression: rollback permits retry and concurrent event claims deduplicate.');
     console.log('Address mutation regression: owner lock compatibility, concurrent defaults and deletes, owner isolation and default replacement verified.');
     console.log('Domain quality regression: SQL order statistics, grouped spending, address pagination and ownership verified.');
     console.log('Platform database regression: atomic language creation, empty updates, analytics window, status policy, renamed product aggregation, decimal revenue and shop isolation verified.');
