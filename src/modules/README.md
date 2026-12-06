@@ -1,8 +1,8 @@
 # Domain modules (`src/modules/`)
 
-Business domains live here as the modular monolith layout. Each folder is a NestJS domain module (e.g. `order/`, `shop/`, `catalog/`) with `controllers/`, `application/`, `domain/`, `repositories/`, and `dto`.
+Business domains live here as the modular monolith layout. Each folder is a NestJS business domain (e.g. `order/`, `shop/`, `catalog/`). Use controllers, application commands/queries, repositories, DTOs, and domain objects only where needed; do not create empty or ceremonial layers.
 
-**Do not add features outside `src/modules/`** (shared infrastructure: `src/libs/`). Refactor complete — [REFACTOR_COMPLETE.md](../../docs/REFACTOR_COMPLETE.md).
+**Do not add features outside `src/modules/`** (shared infrastructure: `src/libs/`). See [active documentation](../../docs/README.md) and [historical migration record](../../docs/REFACTOR_COMPLETE.md).
 
 Full architecture and layer rules: [architecture.md](../../docs/architecture.md).
 
@@ -19,4 +19,6 @@ All guard modules under `src/libs/guards/**` are **`@Global()`** and registered 
 
 Re-importing a guard module that depends on `AuthModule` inside a deep import graph (`UserModule` → `OrderModule` → `ShopModule` → …) causes `UndefinedModuleException` (module at index N is `undefined`) because `AuthModule` is still resolving when Nest hits the cycle.
 
-Use `forwardRef()` only for **real** bidirectional domain dependencies (e.g. `UserModule` ↔ `OrderModule`), not for guards.
+Keep the module graph acyclic. Platform now composes User and Order reads, so the former User ↔ Order dependency is not a pattern to copy. Do not use `forwardRef()` to mask avoidable cycles. Prefer narrow exported owner APIs, retain the same transaction for coupled writes, and add regression tests for behavioral changes.
+
+Module `exports` arrays and runtime OpenAPI are authoritative; an exported legacy repository is not an invitation to add new foreign repository consumers. See [API conventions](../../docs/api-contract-conventions.md) and [testing](../../docs/testing-and-validation.md). Route examples in module READMEs may omit the global `/api/v1` prefix; health endpoints are version-neutral.

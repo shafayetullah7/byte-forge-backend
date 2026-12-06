@@ -13,9 +13,10 @@ User and admin file uploads (Cloudinary-backed).
 
 | Consumer | API |
 |----------|-----|
-| Shop, catalog, payment | `MediaRepository` (import `MediaModule`) |
+| Shop, catalog and other attachment consumers | `MediaReferenceService` for ownership, existence, reference reads and usage updates |
+| Existing content/payment consumers | `MediaRepository` (legacy boundary debt) |
 
-Exports `MediaRepository` and `MediaService`.
+Exports `MediaReferenceService`, `MediaService` and `MediaRepository`. Prefer the reference service for new integration code. Usage mutations and validation take the caller's transaction; preserve lock and ownership semantics.
 
 ## Operational recovery
 

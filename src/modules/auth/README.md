@@ -49,11 +49,13 @@ Authorize `nonce` is stored in an httpOnly cookie and checked against the `id_to
 | `POST` | `v1/admin/auth/login` | Email/password login |
 | `POST` | `v1/admin/auth/register/request-otp` | Gatekeeper OTP flow |
 | `POST` | `v1/admin/auth/register` | Complete admin registration |
+| `GET` | `v1/admin/auth/check` | Check authenticated admin session |
+| `POST` | `v1/admin/auth/refresh` | Refresh admin cookies; CSRF required |
 | `POST` | `v1/admin/auth/logout` | End admin session |
 
 **Services:** `AdminAuthService`, `AdminLocalAuthService`, `AdminSessionService`, `AdminRegistrationService`
 
-**Guard:** `AdminAuthGuard` (session cookie)
+**Guard:** `AdminAuthGuard` (purpose-bound JWT and session checks). Login and refresh return the admin object, not JSON token fields; credentials are delivered through cookies. Preserve the admin origin/CSRF protections.
 
 ## Cross-module access
 
@@ -61,7 +63,7 @@ Authorize `nonce` is stored in an httpOnly cookie and checked against the `id_to
 |----------|-----|
 | `UserAuthGuard`, `CartAccessGuard` | `OidcIdentityProvisionerService`, `JwtResourceGuard` |
 | `AdminAuthGuard` | `AdminAuthService`, `AdminSessionService`, `SessionRepository` |
-| `UserModule` | `CreateUserCommand`, `UserQueryService` (via `UserModule` import) |
+| Auth → `UserModule` | `CreateUserCommand`, `UserQueryService` (via `UserModule` import) |
 | `NotificationModule` | `UserQueryService` (buyer/owner email from `users.email`) |
 
 ## Repositories
@@ -69,7 +71,7 @@ Authorize `nonce` is stored in an httpOnly cookie and checked against the `id_to
 | Repository | Location | Notes |
 |------------|----------|-------|
 | `UserIdentityRepository` | `repositories/user-identity.repository.ts` | Aponika `sub` → `users.id` |
-| `SessionRepository` | `repositories/session.repository.ts` | Shared `sessions` table (admin) |
+| `SessionRepository` | `repositories/session.repository.ts` | Shared `sessions` table (admin); existing guard dependency is tracked boundary debt |
 | `AdminSessionRepository` | `repositories/admin-session.repository.ts` | Admin session links |
 | `AdminLocalAuthRepository` | `repositories/admin-local-auth.repository.ts` | Admin credentials |
 

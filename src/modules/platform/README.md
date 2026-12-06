@@ -6,7 +6,7 @@ Cross-cutting platform endpoints: health check, admin i18n languages, seller ana
 
 | Routes | Controller |
 |--------|------------|
-| `health` (no `/api` prefix) | `HealthController` |
+| `/health`, `/health/ready` (no `/api` prefix) | `HealthController` |
 | `v1/admin/languages` | `AdminLanguagesController` |
 | `v1/admin/users` and detail/orders | `AdminUsersController` |
 | `v1/user/seller/analytics/overview` | `SellerAnalyticsController` |
@@ -29,6 +29,6 @@ The overview uses a single captured time for a rolling 30-day order-created-at w
 
 Language creation uses the database primary key for concurrency-safe duplicate detection. An empty language PATCH is an idempotent read; unknown codes still return 404.
 
-The health route remains a lightweight liveness check, not a database readiness probe.
+`GET /health` is lightweight liveness. `GET /health/ready` probes PostgreSQL with `SELECT 1` and returns 503 when the database is unavailable; it does not verify external providers. This is an intentional infrastructure probe.
 
 Admin user support composes exported User and Order reads in Platform, rather than introducing a reverse User-to-Order dependency. All existing HTTP paths and guards are unchanged.

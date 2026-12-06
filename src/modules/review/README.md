@@ -24,7 +24,7 @@ Product reviews and seller reports. All review HTTP surfaces live here.
 
 ## Debt
 
-- Repository joins `orderItems`, `products` for eligibility and list enrichment — refactor to order/catalog query services later.
+- Review uses set-based cross-domain reads and transaction-bound eligibility checks. Preserve locking and query efficiency; reassess ownership with evidence rather than replacing joins with unnecessary round trips.
 
 ## Consistency guarantees
 

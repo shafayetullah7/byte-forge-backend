@@ -17,6 +17,7 @@ Platform payment methods catalog and order payment records (COD-first).
 | `GetPaymentMethodQuery` | Admin get by id |
 | `ListActivePaymentMethodsQuery` | Public active catalog |
 | `PaymentQueryService` | Checkout: `resolveActivePaymentMethod` |
+| `OrderPaymentService` | Order payment record lifecycle within caller transaction |
 | `CreatePaymentMethodCommand` | Admin create |
 | `UpdatePaymentMethodCommand` | Admin update |
 | `ActivatePaymentMethodCommand` | Admin activate |

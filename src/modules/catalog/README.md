@@ -23,4 +23,5 @@ Prefer `CatalogQueryService` over repositories (`getProductSummaries` for order/
 ## Notes
 
 - Admin/public taxonomy SQL lives in `*AdminRepository` classes — application commands/queries should not use `db.client` directly where avoidable.
-- Plant write commands still contain persistence SQL (hardening debt); reads use query classes.
+- Plant persistence and taxonomy lookups are delegated to catalog repositories; application commands retain validation and transaction orchestration.
+- Inventory uses `CatalogInventoryQuery` through the narrow catalog stock projection module rather than importing the full Catalog module. Remaining direct schema/read dependencies are tracked in the cleanup evidence.

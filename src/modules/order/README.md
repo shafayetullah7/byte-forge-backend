@@ -26,15 +26,15 @@ Buyer checkout, buyer/seller/admin order reads, and order lifecycle commands.
 
 ## Cross-module dependencies
 
-| Need | Current bridge | Replaced by (phase) |
+| Need | Current bridge | Owning domain |
 |------|----------------|---------------------|
-| Cart reads/writes at checkout | `OrderCartIntegration` → `CartQueryService` / `CartCommandService` | Cart module (12+, HTTP cutover 15) |
-| Shipping address | `OrderUserAddressIntegration` | User/address module (48+) |
-| Payment method catalog | `PaymentQueryService` (`PaymentModule`) | Payment module (18) |
-| Review status on order items | `OrderReviewIntegration` | Review module (38+) |
-| Inventory reserve/release/fulfill | `InventoryCommandService` | Inventory module (done) |
-| Admin list buyer names | `UserQueryService.getUserSummaries` | Done (Phase 49) |
-| Order item product name/thumbnail | `CatalogQueryService.getProductSummaries` | Catalog module (37) |
+| Cart reads/writes at checkout | `OrderCartIntegration` → `CartQueryService` / `CartCommandService` | Cart |
+| Shipping address | `OrderUserAddressIntegration` | User |
+| Payment method catalog | `PaymentQueryService` (`PaymentModule`) | Payment |
+| Review status on order items | `OrderReviewIntegration` | Review |
+| Inventory reserve/release/fulfill | `InventoryCommandService` | Inventory |
+| Admin list buyer names | `UserQueryService.getUserSummaries` | User |
+| Order item product name/thumbnail | `CatalogQueryService.getProductSummaries` | Catalog |
 
 Integrations in `libs/integrations/order/` wrap cross-module reads so `OrderModule` does not import other domains' repositories directly.
 
@@ -51,8 +51,8 @@ repositories/      Order persistence (owns order schema imports)
 ## Rules
 
 - Services/commands own transactions; repositories accept optional `{ tx }`.
-- Only `repositories/` imports order Drizzle schema tables.
-- API routes and response shapes are unchanged from pre-refactor.
+- Prefer repository-owned persistence; existing schema-derived mapping contracts and cross-domain read models are tracked in cleanup evidence.
+- Preserve routes and response contracts; review actual OpenAPI differences rather than assuming all historical response shapes are unchanged.
 
 ## Checkout retries
 

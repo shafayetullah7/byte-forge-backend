@@ -21,4 +21,4 @@ Use `ShopQueryService` (exported) from catalog, guards, notifications, and order
 
 - Do **not** import `*GuardModule` into `ShopModule`. Guards are `@Global()` via `AppModule`.
 - Legacy fragment repos (`shop.address`, `shop.contact`, `shop.business`, `shop.manager`) removed — consolidated in `ShopRepository`.
-- Campaign/article repos remain legacy until those domains migrate.
+- Campaign/article persistence belongs to Content. Public shop product reads are composed in a shop-owned read repository; use owner APIs for foreign writes. Existing exported shop repositories are compatibility/boundary debt, not a new integration pattern.
