@@ -14,6 +14,8 @@ APP_UID="$(id -u)" APP_GID="$(id -g)" pnpm docker:dev
 pnpm db:migrate:docker
 ```
 
+Database container commands (`pnpm db:migrate:docker`, `pnpm db:studio:docker`, `pnpm db:seed:docker`) and `pnpm docker:logs` use the active Compose environment marker, then NODE_ENV, then development. Invalid or empty markers fail rather than guessing. `pnpm docker:logs:prod` explicitly selects production. Check the selected environment before running database mutations; these commands do not migrate or seed automatically on startup.
+
 The example API port is 3005; the storefront is 3000 and Aponika Auth issuer is 3010. For a host-run API, set DB_HOST=localhost and DB_PORT to the local published PostgreSQL port, then use pnpm start:dev. For Docker development, use DB_HOST=db and DB_PORT=5432. Auth must be available for OIDC flows. External integrations require your own credentials; placeholders are not operational credentials.
 
 Docker development uses the host UID/GID (default 1000:1000); export APP_UID and APP_GID for non-default identities. If an earlier root-run container created root-owned dist files, stop the development container and, from the repository root, repair only the affected generated directories, e.g. `sudo chown -R "$(id -u):$(id -g)" dist` if dist exists. Do not recursively change ownership of the entire repository or database volumes.
