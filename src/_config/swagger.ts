@@ -29,10 +29,7 @@ export function setupSwagger(app: INestApplication): void {
       '🚀 Getting Started',
       'API overview, authentication, and error handling',
     )
-    .addTag(
-      '👤 User Auth',
-      'OIDC sign-in, session checks, refresh and logout',
-    )
+    .addTag('👤 User Auth', 'OIDC sign-in, session checks, refresh and logout')
     .addTag('👤 User Profile', 'Get and update user profile')
     .addTag(
       '🏪 Seller - Shop Setup',
@@ -51,5 +48,9 @@ export function setupSwagger(app: INestApplication): void {
     .addTag('📂 Public - Categories', 'Browse category tree and details')
     .build();
 
-  SwaggerModule.setup('swagger', app, SwaggerModule.createDocument(app, config));
+  SwaggerModule.setup(
+    'swagger',
+    app,
+    SwaggerModule.createDocument(app, config),
+  );
 }

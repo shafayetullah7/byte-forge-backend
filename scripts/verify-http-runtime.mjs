@@ -103,6 +103,32 @@ function verifyLocalReferences(value) {
   for (const child of Object.values(value)) verifyLocalReferences(child);
 }
 verifyLocalReferences(document);
+
+// Shared error decorators must document the same envelope as the HTTP filter.
+let documentedErrors = 0;
+for (const methods of Object.values(document.paths ?? {})) {
+  for (const operation of Object.values(methods)) {
+    for (const [status, response] of Object.entries(operation.responses ?? {})) {
+      if (!/^[45]\d\d$/.test(status)) continue;
+      const schema = response.content?.['application/json']?.schema;
+      const example = schema?.example;
+      if (!example || typeof example !== 'object') continue;
+      assert.equal('errorCode' in example, false, 'obsolete flat error example');
+      if (example.success !== false) continue;
+      documentedErrors++;
+      assert.equal(example.statusCode, Number(status));
+      assert.equal(typeof example.message, 'string');
+      assert.equal(typeof example.timestamp, 'string');
+      assert.ok(example.error && typeof example.error === 'object');
+      assert.ok(schema.properties?.error, 'document nested error schema');
+      assert.ok(schema.required?.includes('statusCode'));
+      if (example.error.code !== undefined) {
+        assert.ok(schema.properties.error.properties.code.enum.includes(example.error.code));
+      }
+    }
+  }
+}
+assert.ok(documentedErrors > 0, 'shared error documentation must be exercised');
 const login = document.paths?.['/api/v1/admin/auth/login']?.post;
 assert.ok(login);
 const loginSchema = login.requestBody?.content?.['application/json']?.schema;

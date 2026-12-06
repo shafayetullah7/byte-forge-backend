@@ -1,114 +1,99 @@
 import { applyDecorators } from '@nestjs/common';
 import { ApiResponse } from '@nestjs/swagger';
+import { z } from 'zod';
+import {
+  ErrorResponseSchema,
+  type ErrorResponse,
+} from '../modules/response/dto/error.response.dto';
+import { ErrorCode } from '../modules/response/dto/error.schema';
 
-/**
- * Generic error response decorator
- */
+const exampleTimestamp = '2026-01-01T00:00:00.000Z';
+const statusCodes: Partial<Record<number, ErrorCode>> = {
+  400: ErrorCode.VALIDATION_ERROR,
+  401: ErrorCode.UNAUTHORIZED,
+  403: ErrorCode.FORBIDDEN,
+  404: ErrorCode.NOT_FOUND,
+  405: ErrorCode.METHOD_NOT_ALLOWED,
+  409: ErrorCode.CONFLICT,
+  429: ErrorCode.TOO_MANY_REQUESTS,
+  500: ErrorCode.INTERNAL_SERVER_ERROR,
+  503: ErrorCode.SERVICE_UNAVAILABLE,
+};
+
+function createErrorExample(
+  status: number,
+  description: string,
+  errorCode?: string,
+): ErrorResponse {
+  const code =
+    Object.values(ErrorCode).find((value) => value === errorCode) ??
+    statusCodes[status];
+  return {
+    success: false,
+    statusCode: status,
+    message: description,
+    error: {
+      ...(code ? { code } : {}),
+      ...(errorCode && !Object.values(ErrorCode).some((v) => v === errorCode)
+        ? { details: errorCode }
+        : {}),
+    },
+    timestamp: exampleTimestamp,
+  };
+}
+
+/** Derive documentation from the canonical runtime response schema. */
 export const ApiErrorResponse = (
   status: number,
   description: string,
   errorCode?: string,
-  example?: Record<string, any>,
+  example?: ErrorResponse,
 ) => {
-  const defaultExample = {
-    statusCode: status,
-    message: description,
-    errorCode: errorCode || `${status}_ERROR`,
-    timestamp: new Date().toISOString(),
-  };
-
+  const schema = z.toJSONSchema(ErrorResponseSchema, {
+    target: 'openapi-3.0',
+  });
   return ApiResponse({
     status,
     description,
     schema: {
-      example: example || defaultExample,
+      ...schema,
+      type: 'object',
+      example: ErrorResponseSchema.parse(
+        example ?? createErrorExample(status, description, errorCode),
+      ),
     },
-  });
+  } as Parameters<typeof ApiResponse>[0]);
 };
 
-/**
- * 400 Bad Request - Validation failed
- */
 export const ApiBadRequestResponse = (errorCode?: string) =>
-  ApiErrorResponse(400, 'Validation failed', errorCode || 'VALIDATION_ERROR', {
-    statusCode: 400,
-    message: 'Validation failed',
-    errorCode: errorCode || 'VALIDATION_ERROR',
-    details: [
-      { field: 'email', message: 'Invalid email format' },
-      { field: 'password', message: 'Password must be at least 8 characters' },
-    ],
-  });
+  ApiErrorResponse(
+    400,
+    'Validation failed',
+    errorCode,
+    createErrorExample(400, 'Validation failed', errorCode),
+  );
 
-/**
- * 401 Unauthorized - Authentication required
- */
 export const ApiUnauthorizedResponse = () =>
-  ApiErrorResponse(401, 'Authentication required', 'UNAUTHORIZED', {
-    statusCode: 401,
-    message: 'Authentication required',
-    errorCode: 'UNAUTHORIZED',
-  });
+  ApiErrorResponse(401, 'Authentication required', ErrorCode.UNAUTHORIZED);
 
-/**
- * 403 Forbidden - Access denied
- */
 export const ApiForbiddenResponse = (message = 'Access denied') =>
-  ApiErrorResponse(403, message, 'FORBIDDEN', {
-    statusCode: 403,
-    message,
-    errorCode: 'FORBIDDEN',
-  });
+  ApiErrorResponse(403, message, ErrorCode.FORBIDDEN);
 
-/**
- * 404 Not Found - Resource not found
- */
 export const ApiNotFoundResponse = (resource = 'Resource') =>
-  ApiErrorResponse(404, `${resource} not found`, 'NOT_FOUND', {
-    statusCode: 404,
-    message: `${resource} not found`,
-    errorCode: 'NOT_FOUND',
-  });
+  ApiErrorResponse(404, `${resource} not found`, ErrorCode.NOT_FOUND);
 
-/**
- * 409 Conflict - Resource already exists
- */
 export const ApiConflictResponse = (message: string, errorCode?: string) =>
-  ApiErrorResponse(409, message, errorCode || 'CONFLICT', {
-    statusCode: 409,
-    message,
-    errorCode: errorCode || 'CONFLICT',
-  });
+  ApiErrorResponse(409, message, errorCode ?? ErrorCode.CONFLICT);
 
-/**
- * 422 Unprocessable Entity - Business logic validation failed
- */
 export const ApiUnprocessableResponse = (message: string, errorCode?: string) =>
-  ApiErrorResponse(422, message, errorCode || 'UNPROCESSABLE_ENTITY', {
-    statusCode: 422,
-    message,
-    errorCode: errorCode || 'UNPROCESSABLE_ENTITY',
-  });
+  ApiErrorResponse(422, message, errorCode);
 
-/**
- * 500 Internal Server Error
- */
 export const ApiInternalServerErrorResponse = () =>
-  ApiErrorResponse(500, 'Internal server error', 'INTERNAL_ERROR', {
-    statusCode: 500,
-    message: 'Internal server error',
-    errorCode: 'INTERNAL_ERROR',
-  });
+  ApiErrorResponse(500, 'Internal server error', ErrorCode.INTERNAL_SERVER_ERROR);
 
-/**
- * Combined auth error responses (401, 403)
- */
 export const ApiAuthErrors = () =>
   applyDecorators(ApiUnauthorizedResponse(), ApiForbiddenResponse());
 
-/**
- * Combined common error responses (400, 401, 404, 500)
- */
 export const ApiCommonErrors = (resource?: string) =>
   applyDecorators(
     ApiBadRequestResponse(),
