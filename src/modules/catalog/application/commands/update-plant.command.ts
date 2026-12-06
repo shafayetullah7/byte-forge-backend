@@ -42,6 +42,13 @@ import {
   TNewPlantVariantAttributes,
 } from '@/_db/drizzle/schema';
 import { PlantPublishValidator } from '../plant-publish.validator';
+import {
+  collectPlantMediaIds,
+  validatePlantCategory,
+  validatePlantMediaDuplicates,
+  validatePlantMediaOwnership,
+  validatePlantTags,
+} from '../utils/plant-input-validation';
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -104,14 +111,40 @@ export class UpdatePlantCommand {
         );
       }
 
-      this.validateMediaDuplicates(dto, lang);
-      const allMediaIds = this.collectAllMediaIds(dto);
-      await this.validateMediaOwnership(allMediaIds, userId, tx, lang);
+      validatePlantMediaDuplicates(
+        collectPlantMediaIds(dto),
+        this.i18n,
+        lang,
+        'update',
+      );
+      const allMediaIds = collectPlantMediaIds(dto);
+      await validatePlantMediaOwnership(
+        this.mediaRepository,
+        this.i18n,
+        allMediaIds,
+        userId,
+        tx,
+        lang,
+        'update',
+      );
 
       await Promise.all([
-        this.validateCategory(dto.plantDetails.categoryId, tx, lang),
+        validatePlantCategory(
+          this.categoryRepository,
+          this.i18n,
+          dto.plantDetails.categoryId,
+          tx,
+          lang,
+        ),
         dto.plantDetails.tagIds && dto.plantDetails.tagIds.length > 0
-          ? this.validateTags(dto.plantDetails.tagIds, tx, lang)
+          ? validatePlantTags(
+              this.tagRepository,
+              this.i18n,
+              dto.plantDetails.tagIds,
+              tx,
+              lang,
+              'update',
+            )
           : Promise.resolve(),
       ]);
 
@@ -757,104 +790,4 @@ export class UpdatePlantCommand {
     }
   }
 
-  private validateMediaDuplicates(dto: UpdatePlantDto, lang: string) {
-    const allMediaIds = this.collectAllMediaIds(dto);
-    const uniqueMediaIds = new Set(allMediaIds);
-    if (allMediaIds.length !== uniqueMediaIds.size) {
-      throw new CustomException({
-        message: this.i18n.t('message.error.duplicateMediaIds', { lang }),
-        statusCode: HttpStatus.BAD_REQUEST,
-        errorCode: ErrorCode.VALIDATION_ERROR,
-      });
-    }
-  }
-
-  private collectAllMediaIds(dto: UpdatePlantDto): string[] {
-    return [
-      dto.thumbnailId,
-      ...dto.variants.flatMap((v) => v.mediaIds ?? []),
-    ].filter((id): id is string => Boolean(id));
-  }
-
-  private async validateCategory(
-    categoryId: string,
-    tx: DrizzleTx,
-    lang: string,
-  ) {
-    const category = await this.categoryRepository.findOne(categoryId, {
-      tx,
-      lock: false,
-    });
-
-    if (!category) {
-      throw new CustomException({
-        message: this.i18n.t('message.error.invalidCategory', { lang }),
-        statusCode: HttpStatus.BAD_REQUEST,
-        errorCode: ErrorCode.VALIDATION_ERROR,
-      });
-    }
-
-    if (!category.isActive) {
-      throw new CustomException({
-        message: this.i18n.t('message.error.categoryInactive', { lang }),
-        statusCode: HttpStatus.BAD_REQUEST,
-        errorCode: ErrorCode.VALIDATION_ERROR,
-      });
-    }
-  }
-
-  private async validateTags(tagIds: string[], tx: DrizzleTx, lang: string) {
-    const tags = await this.tagRepository.findByIds(tagIds, { tx, lock: true });
-
-    if (tags.length !== tagIds.length) {
-      throw new CustomException({
-        message: this.i18n.t('message.error.invalidTags', { lang }),
-        statusCode: HttpStatus.BAD_REQUEST,
-        errorCode: ErrorCode.VALIDATION_ERROR,
-      });
-    }
-
-    const inactiveTags = tags.filter((t) => !t.isActive);
-    if (inactiveTags.length > 0) {
-      throw new CustomException({
-        message: this.i18n.t('message.error.inactiveTags', { lang }),
-        statusCode: HttpStatus.BAD_REQUEST,
-        errorCode: ErrorCode.VALIDATION_ERROR,
-      });
-    }
-  }
-
-  private async validateMediaOwnership(
-    mediaIds: string[],
-    userId: string,
-    tx: DrizzleTx,
-    lang: string,
-  ) {
-    if (mediaIds.length === 0) return;
-
-    const existenceCheck = await this.mediaRepository.checkMediaExistence(
-      mediaIds,
-      tx,
-    );
-    if (!existenceCheck.valid) {
-      throw new CustomException({
-        message: this.i18n.t('message.error.mediaNotFound', { lang }),
-        statusCode: HttpStatus.BAD_REQUEST,
-        errorCode: ErrorCode.VALIDATION_ERROR,
-      });
-    }
-
-    const isOwner = await this.mediaRepository.verifyMediaOwnership(
-      mediaIds,
-      userId,
-      tx,
-    );
-    if (!isOwner) {
-      throw new CustomException({
-        message: this.i18n.t('message.error.mediaNotOwned', { lang }),
-        statusCode: HttpStatus.FORBIDDEN,
-        errorCode: ErrorCode.FORBIDDEN,
-      });
-    }
-  }
 }

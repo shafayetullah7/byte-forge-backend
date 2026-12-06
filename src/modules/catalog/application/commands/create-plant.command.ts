@@ -47,6 +47,13 @@ import { and, count, eq, like } from 'drizzle-orm';
 import { ShopQueryService } from '@/modules/shop/application/queries';
 import { PRE_VERIFICATION_DRAFT_CAP } from '../../catalog.constants';
 import { PlantPublishValidator } from '../plant-publish.validator';
+import {
+  collectPlantMediaIds,
+  validatePlantCategory,
+  validatePlantMediaDuplicates,
+  validatePlantMediaOwnership,
+  validatePlantTags,
+} from '../utils/plant-input-validation';
 import { orderInsertedVariants } from './order-inserted-variants';
 
 @Injectable()
@@ -95,7 +102,12 @@ export class CreatePlantCommand {
       }
 
       // === 1. Validate media duplicates FIRST (fail fast) ===
-      this.validateMediaDuplicates(dto, lang);
+      validatePlantMediaDuplicates(
+        collectPlantMediaIds(dto),
+        this.i18n,
+        lang,
+        'create',
+      );
 
       // === 2. Pre-verification draft cap (trust gate; independent of subscription) ===
       await this.assertPreVerificationDraftCap(
@@ -107,17 +119,38 @@ export class CreatePlantCommand {
       );
 
       // === 3. Collect and validate ALL media IDs ===
-      const allMediaIds = this.collectAllMediaIds(dto);
-      await this.validateMediaOwnership(allMediaIds, userId, tx, lang);
+      const allMediaIds = collectPlantMediaIds(dto);
+      await validatePlantMediaOwnership(
+        this.mediaRepository,
+        this.i18n,
+        allMediaIds,
+        userId,
+        tx,
+        lang,
+        'create',
+      );
 
       // === 4. Validate variant SKUs ===
       this.validateVariantSkus(dto.variants, lang);
 
       // === 5. Run independent validations in parallel ===
       await Promise.all([
-        this.validateCategory(dto.plantDetails.categoryId, tx, lang),
+        validatePlantCategory(
+          this.categoryRepository,
+          this.i18n,
+          dto.plantDetails.categoryId,
+          tx,
+          lang,
+        ),
         dto.plantDetails.tagIds && dto.plantDetails.tagIds.length > 0
-          ? this.validateTags(dto.plantDetails.tagIds, tx, lang)
+          ? validatePlantTags(
+              this.tagRepository,
+              this.i18n,
+              dto.plantDetails.tagIds,
+              tx,
+              lang,
+              'create',
+            )
           : Promise.resolve(),
       ]);
 
@@ -270,60 +303,6 @@ export class CreatePlantCommand {
     }
   }
 
-  private async validateCategory(
-    categoryId: string,
-    tx: DrizzleTx,
-    lang: string,
-  ) {
-    const category = await this.categoryRepository.findOne(categoryId, {
-      tx,
-      lock: false,
-    });
-
-    if (!category) {
-      throw new CustomException({
-        message: this.i18n.t('message.error.invalidCategory', { lang }),
-        statusCode: HttpStatus.BAD_REQUEST,
-        errorCode: ErrorCode.VALIDATION_ERROR,
-      });
-    }
-
-    if (!category.isActive) {
-      throw new CustomException({
-        message: this.i18n.t('message.error.categoryInactive', { lang }),
-        statusCode: HttpStatus.BAD_REQUEST,
-        errorCode: ErrorCode.VALIDATION_ERROR,
-      });
-    }
-  }
-
-  private async validateTags(tagIds: string[], tx: DrizzleTx, lang: string) {
-    const tags = await this.tagRepository.findByIds(tagIds, { tx, lock: true });
-
-    if (tags.length !== tagIds.length) {
-      const foundIds = new Set(tags.map((t) => t.id));
-      const invalidIds = tagIds.filter((id) => !foundIds.has(id));
-      throw new CustomException({
-        message: this.i18n.t('message.error.invalidTags', { lang }),
-        statusCode: HttpStatus.BAD_REQUEST,
-        errorCode: ErrorCode.VALIDATION_ERROR,
-        validationErrors: invalidIds.map((id) => ({
-          field: 'tagIds',
-          message: `Tag ${id} does not exist`,
-        })),
-      });
-    }
-
-    const inactiveTags = tags.filter((t) => !t.isActive);
-    if (inactiveTags.length > 0) {
-      throw new CustomException({
-        message: this.i18n.t('message.error.inactiveTags', { lang }),
-        statusCode: HttpStatus.BAD_REQUEST,
-        errorCode: ErrorCode.VALIDATION_ERROR,
-      });
-    }
-  }
-
   private async validateAndReturnSlug(
     slug: string,
     tx: DrizzleTx,
@@ -364,70 +343,6 @@ export class CreatePlantCommand {
             }),
           },
         ],
-      });
-    }
-  }
-
-  private validateMediaDuplicates(dto: CreatePlantDto, lang: string) {
-    const allMediaIds = this.collectAllMediaIds(dto);
-
-    const uniqueMediaIds = new Set(allMediaIds);
-    if (allMediaIds.length !== uniqueMediaIds.size) {
-      throw new CustomException({
-        message: this.i18n.t('message.error.duplicateMediaIds', { lang }),
-        statusCode: HttpStatus.BAD_REQUEST,
-        errorCode: ErrorCode.VALIDATION_ERROR,
-        validationErrors: [
-          {
-            field: 'mediaIds',
-            message: this.i18n.t('message.error.duplicateMediaIds', { lang }),
-          },
-        ],
-      });
-    }
-  }
-
-  private collectAllMediaIds(dto: CreatePlantDto): string[] {
-    return [
-      dto.thumbnailId,
-      ...dto.variants.flatMap((v) => v.mediaIds ?? []),
-    ].filter(Boolean);
-  }
-
-  private async validateMediaOwnership(
-    mediaIds: string[],
-    userId: string,
-    tx: DrizzleTx,
-    lang: string,
-  ) {
-    if (mediaIds.length === 0) return;
-
-    const existenceCheck = await this.mediaRepository.checkMediaExistence(
-      mediaIds,
-      tx,
-    );
-    if (!existenceCheck.valid) {
-      throw new CustomException({
-        message: this.i18n.t('message.error.mediaNotFound', { lang }),
-        statusCode: HttpStatus.BAD_REQUEST,
-        errorCode: ErrorCode.VALIDATION_ERROR,
-        validationErrors: existenceCheck.invalidIds.map((id) => ({
-          field: 'mediaIds',
-          message: `Media ${id} does not exist`,
-        })),
-      });
-    }
-
-    const isOwner = await this.mediaRepository.verifyMediaOwnership(
-      mediaIds,
-      userId,
-      tx,
-    );
-    if (!isOwner) {
-      throw new CustomException({
-        message: this.i18n.t('message.error.mediaNotOwned', { lang }),
-        statusCode: HttpStatus.FORBIDDEN,
-        errorCode: ErrorCode.FORBIDDEN,
       });
     }
   }
