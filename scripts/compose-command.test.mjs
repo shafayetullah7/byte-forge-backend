@@ -135,8 +135,10 @@ function fixture(t) {
   mkdirSync(bin);
   const calls = join(cwd, 'calls.jsonl');
   const marker = join(cwd, '.compose-active-env');
-  writeFileSync(join(bin, 'docker'), `#!/usr/bin/env node
-const fs = require('node:fs');
+  writeFileSync(join(bin, 'docker'), `#!/bin/sh
+exec node -- "$(dirname "$0")/fake-docker.cjs" "$@"
+`, { mode: 0o700 });
+  writeFileSync(join(bin, 'fake-docker.cjs'), `const fs = require('node:fs');
 const args = process.argv.slice(2);
 fs.appendFileSync(process.env.FAKE_DOCKER_LOG, JSON.stringify({ args, mode: process.env.NODE_ENV }) + '\\n');
 if (args.includes('config')) {
