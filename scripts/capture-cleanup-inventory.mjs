@@ -1,0 +1,107 @@
+// Read-only candidate inventory; no application bootstrap or database access.
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { relative, resolve } from 'node:path';
+import ts from 'typescript';
+
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+const root = git('rev-parse', '--show-toplevel').trim();
+const files = git('ls-files', '-z').split('\0').filter(p => p && existsSync(resolve(root, p))).sort();
+const read = p => readFileSync(resolve(root, p), 'utf8');
+const pkg = JSON.parse(read('package.json'));
+const config = ts.readConfigFile(resolve(root, 'tsconfig.json'), ts.sys.readFile);
+if (config.error) throw Error(ts.flattenDiagnosticMessageText(config.error.messageText, '\n'));
+const options = ts.parseJsonConfigFileContent(config.config, ts.sys, root).options;
+const cache = ts.createModuleResolutionCache(root, p => p, options);
+const codeFiles = files.filter(p => /\.(?:[cm]?[jt]sx?)$/.test(p));
+const codeSet = new Set(codeFiles);
+const isTest = p => /(?:^tests\/|\/__tests__\/|\.(?:spec|test|e2e-spec)\.[jt]sx?$)/.test(p);
+const incoming = new Map(), packages = new Map(), identifiers = new Map();
+const namedExports = [], nonliteralImports = [], unresolvedLocalImports = [], sizes = [];
+const add = (map, key, value) => {
+  if (!map.has(key)) map.set(key, new Set());
+  map.get(key).add(value);
+};
+function reference(path, specifier) {
+  if (specifier.startsWith('.') || specifier.startsWith('@/')) {
+    const found = ts.resolveModuleName(specifier, resolve(root, path), options, ts.sys, cache).resolvedModule;
+    const target = found && relative(root, found.resolvedFileName).split('\\').join('/');
+    if (target && codeSet.has(target)) add(incoming, target, path);
+    else if (!found) unresolvedLocalImports.push({ path, specifier });
+  } else if (!specifier.startsWith('node:')) {
+    const name = specifier.startsWith('@') ? specifier.split('/').slice(0, 2).join('/') : specifier.split('/')[0];
+    add(packages, name, path);
+  }
+}
+for (const path of codeFiles) {
+  const content = read(path);
+  sizes.push({ path, lines: content.split('\n').length });
+  const source = ts.createSourceFile(path, content, ts.ScriptTarget.Latest, true);
+  const recordExport = name => {
+    if (name && ts.isIdentifier(name)) namedExports.push({ path, name: name.text });
+  };
+  for (const node of source.statements) {
+    if (!node.modifiers?.some(m => m.kind === ts.SyntaxKind.ExportKeyword) ||
+        node.modifiers?.some(m => m.kind === ts.SyntaxKind.DefaultKeyword)) continue;
+    if (ts.isVariableStatement(node)) {
+      for (const declaration of node.declarationList.declarations) recordExport(declaration.name);
+    } else recordExport(node.name);
+  }
+  function visit(node) {
+    if (ts.isIdentifier(node)) add(identifiers, node.text, path);
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      if (node.moduleSpecifier && ts.isStringLiteralLike(node.moduleSpecifier)) reference(path, node.moduleSpecifier.text);
+    } else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
+      const arg = node.moduleReference.expression;
+      if (arg && ts.isStringLiteralLike(arg)) reference(path, arg.text);
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteralLike(node.argument.literal)) {
+      reference(path, node.argument.literal.text);
+    } else if (ts.isCallExpression(node)) {
+      const target = node.expression;
+      const loader = target.kind === ts.SyntaxKind.ImportKeyword ||
+        (ts.isIdentifier(target) && target.text === 'require') ||
+        (ts.isPropertyAccessExpression(target) && ts.isIdentifier(target.expression) &&
+          target.expression.text === 'require' && target.name.text === 'resolve');
+      if (loader) {
+        const arg = node.arguments[0];
+        if (arg && ts.isStringLiteralLike(arg)) reference(path, arg.text);
+        else nonliteralImports.push({ path, line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1 });
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
+}
+// Exclude explicit runtime entrypoints, seed discovery and migration schemas.
+const entrypoints = new Set(['src/main.ts', 'src/app.module.ts', 'src/_db/seeds/main.ts']);
+const candidate = p => p.startsWith('src/') && !isTest(p) && !p.endsWith('.d.ts') &&
+  !entrypoints.has(p) && !p.startsWith('src/_db/seeds/') && !p.startsWith('src/_db/drizzle/schema/');
+const tooling = [
+  ...Object.values(pkg.scripts ?? {}),
+  ...files.filter(p => /^(?:Dockerfile|\.github\/.*\.ya?ml|docker-compose.*\.ya?ml|nest-cli\.json|tsconfig.*\.json|pnpm-workspace\.yaml|tests\/jest-e2e\.json)$/.test(p)).map(read),
+].join('\n');
+const dependencies = Object.entries({ ...pkg.dependencies, ...pkg.devDependencies }).map(([name, version]) => {
+  const imports = [...(packages.get(name) ?? [])].sort();
+  const manifestPath = resolve(root, 'node_modules', name, 'package.json');
+  const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : {};
+  const binaries = typeof manifest.bin === 'string' ? [name.split('/').at(-1)] : Object.keys(manifest.bin ?? {});
+  // A textual mention is only a conservative reason not to auto-classify a package.
+  const mentionedByTooling = [name, ...binaries].some(token => tooling.includes(token));
+  return { name, version, section: Object.hasOwn(pkg.dependencies ?? {}, name) ? 'dependencies' : 'devDependencies',
+    imports, binaries, mentionedByTooling, candidate: !imports.length && !mentionedByTooling };
+});
+const report = {
+  formatVersion: 1, commit: git('rev-parse', 'HEAD').trim(), trackedFiles: files.length, codeFiles: codeFiles.length,
+  limitations: [
+    'Static string imports and identifiers only; dynamic registration, reflection, peer dependencies and tooling entrypoints require manual review.',
+    'Candidates are not proof of dead code. Re-export chains, namespace access and common identifier names can mask unused declarations.',
+    'No environment values, database or external providers were accessed.',
+  ],
+  noStaticImporters: codeFiles.filter(p => candidate(p) && !incoming.get(p)?.size),
+  testOnlyImporters: codeFiles.filter(p => candidate(p) && incoming.get(p)?.size && [...incoming.get(p)].every(isTest)),
+  exportedNameOnlyInDeclaringFile: namedExports.filter(({ path, name }) => candidate(path) &&
+    ![...(identifiers.get(name) ?? [])].some(other => other !== path)),
+  nonliteralImports, unresolvedLocalImports, dependencies,
+  largestSourceFiles: sizes.filter(x => candidate(x.path)).sort((a, b) => b.lines - a.lines || a.path.localeCompare(b.path)).slice(0, 30),
+};
+process.stdout.write(JSON.stringify(report, null, 2) + '\n');
