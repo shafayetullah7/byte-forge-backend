@@ -24,6 +24,15 @@ const add = (map, key, value) => {
 };
 function reference(path, specifier) {
   if (specifier.startsWith('.') || specifier.startsWith('@/')) {
+    // Runtime regression scripts import compiled dist files; map those back to source.
+    const absolute = resolve(root, path, '..', specifier);
+    const relativePath = relative(root, absolute).split('\\').join('/');
+    const sourcePath = relativePath.startsWith('dist/') ? 'src/' + relativePath.slice(5).replace(/\.js$/, '') : undefined;
+    const sourceTarget = sourcePath && [sourcePath, sourcePath + '.ts', sourcePath + '/index.ts'].find(p => codeSet.has(p));
+    if (sourceTarget) {
+      add(incoming, sourceTarget, path);
+      return;
+    }
     const found = ts.resolveModuleName(specifier, resolve(root, path), options, ts.sys, cache).resolvedModule;
     const target = found && relative(root, found.resolvedFileName).split('\\').join('/');
     if (target && codeSet.has(target)) add(incoming, target, path);
