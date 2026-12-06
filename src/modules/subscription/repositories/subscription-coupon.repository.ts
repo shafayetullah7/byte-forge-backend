@@ -1,3 +1,4 @@
+import { normalizeCouponCode } from '../domain/normalize-coupon-code';
 import { Injectable } from '@nestjs/common';
 import { SQL, and, asc, eq, ilike, isNull, or, sql } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
@@ -77,7 +78,7 @@ export class SubscriptionCouponRepository {
     tx?: DrizzleTx,
   ): Promise<TSubscriptionCoupon | null> {
     const executor = this.db.getExecutor(tx);
-    const normalized = code.trim().toUpperCase();
+    const normalized = normalizeCouponCode(code);
     const [row] = await executor
       .select()
       .from(subscriptionCouponsTable)
@@ -93,7 +94,7 @@ export class SubscriptionCouponRepository {
     tx: DrizzleTx,
   ): Promise<TSubscriptionCoupon | null> {
     const executor = this.db.getExecutor(tx);
-    const normalized = code.trim().toUpperCase();
+    const normalized = normalizeCouponCode(code);
     const [row] = await executor
       .select()
       .from(subscriptionCouponsTable)
@@ -139,7 +140,7 @@ export class SubscriptionCouponRepository {
       .insert(subscriptionCouponsTable)
       .values({
         ...data,
-        code: data.code.trim().toUpperCase(),
+        code: normalizeCouponCode(data.code),
       })
       .returning()
       .execute();
@@ -155,7 +156,7 @@ export class SubscriptionCouponRepository {
     const executor = this.db.getExecutor(tx);
     const patch = {
       ...data,
-      ...(data.code ? { code: data.code.trim().toUpperCase() } : {}),
+      ...(data.code ? { code: normalizeCouponCode(data.code) } : {}),
     };
 
     const [row] = await executor

@@ -112,3 +112,5 @@ Use one purchase-eligibility decision (inactive variant before unavailable produ
 ### Phase 4.5 — Shared order and subscription policies
 
 Reuse the seller-owned order lookup, write lock and optimistic timestamp validation in cancellation, shipping and status updates. Keep entitlement checks in their original positions; cancellation does not gain a new entitlement gate. Preserve domain transitions, payment/inventory changes, event dispatch after commit and separate return shapes. Existing cancellation persistence and grant calculation helpers already consolidate their respective policies. Avoid a generalized transaction runner. Combined CI required.
+
+Subscription follow-up: centralize exact coupon normalization for creation, updates, lookups and persistence, while retaining normalization at the repository boundary for callers outside HTTP. Share the existing shop-existence query between manual extension and admin detail; retain its original timing and error. No changes to Stripe reconciliation, coupon redemption limits or billing grant semantics. Targeted tests and combined CI required.

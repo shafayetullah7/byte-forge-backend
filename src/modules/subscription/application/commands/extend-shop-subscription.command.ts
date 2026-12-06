@@ -1,15 +1,9 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { StripeSubscriptionProvider } from '../../infrastructure/providers/stripe-subscription.provider';
 import { assertLocalGrantAllowed } from '../utils/assert-local-grant-allowed';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { SubscriptionBillingProviderEnum } from '@/_db/drizzle/enum/subscription-billing-provider.enum';
 import { SubscriptionInvoiceStatusEnum } from '@/_db/drizzle/enum/subscription-invoice-status.enum';
-import { shopTable } from '@/_db/drizzle/schema';
 import {
   calculateGrantPeriod,
   SubscriptionDurationUnit,
@@ -24,6 +18,7 @@ import { ShopSubscriptionRepository } from '../../repositories/shop-subscription
 import { SubscriptionInvoiceRepository } from '../../repositories/subscription-invoice.repository';
 
 import { RECENT_SUBSCRIPTION_INVOICE_LIMIT } from '../subscription.constants';
+import { assertShopExists } from '../utils/assert-shop-exists';
 
 @Injectable()
 export class ExtendShopSubscriptionCommand {
@@ -38,7 +33,7 @@ export class ExtendShopSubscriptionCommand {
     shopId: string,
     dto: ExtendShopSubscriptionDto,
   ): Promise<AdminShopSubscriptionResponse> {
-    await this.assertShopExists(shopId);
+    await assertShopExists(this.db, shopId);
 
     if ((dto.days !== undefined) === (dto.months !== undefined)) {
       throw new BadRequestException('Provide exactly one of days or months');
@@ -129,19 +124,6 @@ export class ExtendShopSubscriptionCommand {
         throw new BadRequestException(error.message);
       }
       throw error;
-    }
-  }
-
-  private async assertShopExists(shopId: string): Promise<void> {
-    const [shop] = await this.db.client
-      .select({ id: shopTable.id })
-      .from(shopTable)
-      .where(eq(shopTable.id, shopId))
-      .limit(1)
-      .execute();
-
-    if (!shop) {
-      throw new NotFoundException('Shop not found');
     }
   }
 }

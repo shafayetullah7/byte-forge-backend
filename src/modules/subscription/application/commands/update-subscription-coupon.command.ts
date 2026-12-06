@@ -1,3 +1,4 @@
+import { normalizeCouponCode } from '../../domain/normalize-coupon-code';
 import {
   BadRequestException,
   Injectable,
@@ -36,7 +37,7 @@ export class UpdateSubscriptionCouponCommand {
       }
 
       if (dto.code) {
-        const normalizedCode = dto.code.trim().toUpperCase();
+        const normalizedCode = normalizeCouponCode(dto.code);
         const duplicate = await this.subscriptionCouponRepository.findByCode(
           normalizedCode,
           tx,
@@ -49,7 +50,7 @@ export class UpdateSubscriptionCouponCommand {
       }
 
       const patch: SubscriptionCouponUpdateInput = {};
-      if (dto.code !== undefined) patch.code = dto.code.trim().toUpperCase();
+      if (dto.code !== undefined) patch.code = normalizeCouponCode(dto.code);
       if (dto.durationValue !== undefined) {
         patch.durationValue = dto.durationValue;
       }

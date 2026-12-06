@@ -1,3 +1,4 @@
+import { normalizeCouponCode } from '../../domain/normalize-coupon-code';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { validateCouponConfiguration } from '../utils/validate-coupon-configuration';
@@ -20,7 +21,7 @@ export class CreateSubscriptionCouponCommand {
   ): Promise<SubscriptionCouponResponse> {
     return this.db.transaction(async (tx) => {
       await this.subscriptionCouponRepository.lockCatalog(tx);
-      const normalizedCode = dto.code.trim().toUpperCase();
+      const normalizedCode = normalizeCouponCode(dto.code);
       const existing = await this.subscriptionCouponRepository.findByCode(
         normalizedCode,
         tx,
