@@ -10,7 +10,7 @@ import {
 import {
   readPublicPlantDetails,
   readPublicPlantPage,
-} from './public-plant-list.read';
+} from '../../repositories/public-plant-list.read';
 
 export type { PublicPlantListItem } from '../../mappers/public-plant-list.mapper';
 

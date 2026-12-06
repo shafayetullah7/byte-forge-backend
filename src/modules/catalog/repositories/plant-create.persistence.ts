@@ -1,5 +1,5 @@
 import type { DrizzleTx } from '@/libs/db/types';
-import type { CreatePlantDto } from '../../controllers/dto/create-plant.dto';
+import type { CreatePlantDto } from '../controllers/dto/create-plant.dto';
 import {
   productsTable,
   productTranslationsTable,
@@ -28,7 +28,7 @@ import {
   mapVariantAttributes,
   mapVariantMedia,
   mapVariantTranslations,
-} from '../utils/plant-write-payloads';
+} from './plant-write-payloads';
 import { orderInsertedVariants } from './order-inserted-variants';
 
 export async function createProductRecord(payload: TNewProduct, tx: DrizzleTx) {

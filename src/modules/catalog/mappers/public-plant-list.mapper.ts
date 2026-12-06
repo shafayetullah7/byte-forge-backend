@@ -1,7 +1,7 @@
 import type {
   readPublicPlantDetails,
   readPublicPlantPage,
-} from '../application/queries/public-plant-list.read';
+} from '../repositories/public-plant-list.read';
 import { mapVariantStockToApi } from './variant-stock.mapper';
 
 export type PublicPlantListItem = {

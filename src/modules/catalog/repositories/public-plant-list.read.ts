@@ -24,7 +24,7 @@ import {
   mediaTable,
 } from '@/_db/drizzle/schema';
 import { shopTable, shopTranslationsTable } from '@/_db/drizzle/schema/shop';
-import type { ListPublicPlantsQueryDto } from '../../controllers/dto/list-public-plants-query.dto';
+import type { ListPublicPlantsQueryDto } from '../controllers/dto/list-public-plants-query.dto';
 import type { CheckSellerSubscriptionQuery } from '@/modules/subscription/application/queries/check-seller-subscription.query';
 import {
   CareDifficultyEnum,

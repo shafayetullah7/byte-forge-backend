@@ -1,5 +1,5 @@
 import type { DrizzleTx } from '@/libs/db/types';
-import type { UpdatePlantDto } from '../../controllers/dto/update-plant.dto';
+import type { UpdatePlantDto } from '../controllers/dto/update-plant.dto';
 import { and, eq, isNull } from 'drizzle-orm';
 import {
   productTranslationsTable,
@@ -21,7 +21,7 @@ import {
   mapVariantAttributes,
   mapVariantMedia,
   mapVariantTranslations,
-} from '../utils/plant-write-payloads';
+} from './plant-write-payloads';
 
 export async function updateExistingVariant(
   productId: string,

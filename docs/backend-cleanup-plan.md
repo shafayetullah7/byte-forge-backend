@@ -182,3 +182,7 @@ Remediation sequence:
 - 6.6 Verify: compare actual inventory and lint counts, inspect residual cross-domain joins and module graph; document explicit unresolved debt. Do not turn warnings into errors until ownership rules and compatibility are verified.
 
 Treat same-owner runtime queries, foreign runtime dependencies, persistence type coupling and test fixtures separately. Do not replace efficient set-based reads with N+1 calls or introduce circular dependencies. Retain existing SQL semantics, migrations and API contracts throughout. Combined CI required.
+
+### Phase 6.2a — Catalog persistence placement
+
+The first ownership inventory artifact (run 47621953222, artifact 15975459089) reports 143 own-schema symbols outside repositories, 123 foreign-schema symbols and 194 own-repository schema symbols across the backend. These are symbol counts, not lint warning counts. Catalog has five foreign repository symbol imports (all MediaRepository). Relocate the previously extracted plant write functions, their database payload mappers, variant insert ordering helper and their tests, plus public plant list SQL, into catalog repositories. Update consumers and keep functions and query bodies unchanged. Preserve public read model's existing shop/media joins and entitlement SQL; these remain explicitly tracked cross-domain dependencies, not resolved ownership violations. No provider or transaction changes. Continue with remaining command/query direct SQL and taxonomy type coupling in the next catalog batch.

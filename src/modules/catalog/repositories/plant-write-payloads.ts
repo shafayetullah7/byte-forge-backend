@@ -1,4 +1,4 @@
-import type { CreatePlantDto } from '../../controllers/dto/create-plant.dto';
+import type { CreatePlantDto } from '../controllers/dto/create-plant.dto';
 import type {
   TNewProductTranslation,
   TNewPlantDetails,

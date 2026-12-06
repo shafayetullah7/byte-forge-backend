@@ -35,7 +35,7 @@ import {
   createProductMedia,
   createVariantTranslations,
   createPlantDetailTags,
-} from './plant-create.persistence';
+} from '../../repositories/plant-create.persistence';
 
 @Injectable()
 export class CreatePlantCommand {
