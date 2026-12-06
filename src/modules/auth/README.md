@@ -94,3 +94,9 @@ Two-step flow. Full design: `plans/ADMIN_REGISTRATION_OTP_PLAN.md`.
 ## Future work
 
 **BF-MIG-7:** Admin OIDC client (`byte-forge-admin`) — same IdP, separate cookie namespace from marketplace web.
+
+## Authentication hardening
+
+Admin JWTs use HS256, require UUID subject/session claims, role, expiry and explicit access/refresh purpose. Both access and refresh paths require the session owner to match the token subject and reject revoked, logged-out or expired sessions. Legacy purpose-less tokens remain accepted only when access and refresh signing keys differ; deployments using the same key must reauthenticate existing admins. New tokens are purpose-bound even if keys are mistakenly identical. Refresh tokens remain reusable until expiry or session revocation; rotation and reuse detection are not introduced in this phase.
+
+OIDC requires signed tokens with issuer, audience, subject and expiry; login additionally matches the ID/access token subjects. Multiple ID-token audiences require the correct authorized party. Token endpoint responses are validated before cookies are written, including refreshed access-token verification. A refresh response that omits a replacement refresh token retains the existing token. Provider-side revocation and browser security configuration remain separate concerns.

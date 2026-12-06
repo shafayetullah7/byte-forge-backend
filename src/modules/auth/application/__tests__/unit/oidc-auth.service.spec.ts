@@ -259,6 +259,22 @@ describe('OidcAuthService', () => {
       expect(cookieService.setOidcSessionCookies).not.toHaveBeenCalled();
     });
 
+    it('rejects a mismatch between ID and access token subjects', async () => {
+      mockSuccessfulTokenExchange();
+      jwksClient.verifyIdToken.mockResolvedValue({
+        payload: { sub: 'different-user', nonce: 'nonce-1' },
+      });
+      const redirectUrl = await service.completeCallback(req, res, {
+        code: 'auth-code',
+        state: 'state-1',
+      });
+      expect(redirectUrl).toBe(
+        'http://localhost:3000/login?oidc_error=token_exchange_failed',
+      );
+      expect(oidcProvisioner.provisionFromToken).not.toHaveBeenCalled();
+      expect(cookieService.setOidcSessionCookies).not.toHaveBeenCalled();
+    });
+
     it('redirects when id_token verification fails', async () => {
       (global.fetch as jest.Mock).mockResolvedValue({
         ok: true,
@@ -295,6 +311,57 @@ describe('OidcAuthService', () => {
       expect(redirectUrl).toBe(
         'http://localhost:3000/login?oidc_error=token_exchange_failed',
       );
+      expect(cookieService.setOidcSessionCookies).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('refreshSession', () => {
+    const req = {
+      cookies: { bfRefreshToken: 'existing-refresh' },
+    } as unknown as Request;
+    const res = {} as Response;
+
+    it('keeps the existing refresh token when no replacement is issued', async () => {
+      (global.fetch as jest.Mock).mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ access_token: 'new-access' }),
+      });
+      jwksClient.verifyAccessToken.mockResolvedValue({
+        payload: { sub: 'user-sub' },
+      });
+      await service.refreshSession(req, res);
+      expect(jwksClient.verifyAccessToken).toHaveBeenCalledWith('new-access');
+      expect(cookieService.setOidcSessionCookies).toHaveBeenCalledWith(res, {
+        access_token: 'new-access',
+        refresh_token: 'existing-refresh',
+      });
+      expect(oidcProvisioner.provisionFromToken).not.toHaveBeenCalled();
+    });
+
+    it('rejects malformed token responses without setting cookies', async () => {
+      (global.fetch as jest.Mock).mockResolvedValue({
+        ok: true,
+        json: () =>
+          Promise.resolve({ access_token: 'new-access', expires_in: -1 }),
+      });
+      await expect(service.refreshSession(req, res)).rejects.toThrow();
+      expect(cookieService.setOidcSessionCookies).not.toHaveBeenCalled();
+      expect(cookieService.clearOidcSessionCookies).toHaveBeenCalledWith(res);
+    });
+
+    it('rejects an invalid refreshed access token', async () => {
+      (global.fetch as jest.Mock).mockResolvedValue({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            access_token: 'invalid-access',
+            refresh_token: 'new-refresh',
+          }),
+      });
+      jwksClient.verifyAccessToken.mockRejectedValue(
+        new Error('invalid signature'),
+      );
+      await expect(service.refreshSession(req, res)).rejects.toThrow();
       expect(cookieService.setOidcSessionCookies).not.toHaveBeenCalled();
     });
   });

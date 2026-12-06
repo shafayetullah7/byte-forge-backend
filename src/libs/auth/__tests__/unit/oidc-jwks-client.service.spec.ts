@@ -31,6 +31,20 @@ describe('OidcJwksClientService', () => {
     });
   });
 
+  it('requires authorized party for ID tokens with multiple audiences', async () => {
+    jwtVerifyMock.mockResolvedValue({
+      payload: {
+        sub: 'user-1',
+        nonce: 'nonce',
+        aud: ['byte-forge-web', 'other-client'],
+      },
+      protectedHeader: { alg: 'RS256' },
+    });
+    await expect(
+      service.verifyIdToken('token', 'nonce', 'access'),
+    ).rejects.toThrow('id_token azp mismatch');
+  });
+
   it('verifies access tokens with RS256 only', async () => {
     await service.verifyAccessToken('token');
 
