@@ -9,6 +9,10 @@ import { OidcAccessToken } from '@/libs/decorators/oidc-access-token.decorator';
 import { OidcAccessTokenContext } from '@/libs/types/oidc-access-token.type';
 import { OidcIdentityProvisionerService } from '../application/oidc-identity-provisioner.service';
 import { OidcAuthService } from '../application/oidc-auth.service';
+import {
+  ApiAuth,
+  ApiCartCsrf,
+} from '@/libs/decorators/swagger.decorators';
 import { ApiUnauthorizedResponse } from '@/libs/decorators/api-error.decorator';
 
 @ApiTags('👤 User Auth')
@@ -21,7 +25,8 @@ export class UserAuthController {
     private readonly oidcAuthService: OidcAuthService,
   ) {}
 
-  @ApiOperation({ summary: 'Check OIDC Bearer authentication' })
+  @ApiAuth()
+  @ApiOperation({ summary: 'Check OIDC authentication' })
   @ApiResponse({ status: 200, description: 'OIDC user authenticated' })
   @ApiUnauthorizedResponse()
   @UseGuards(JwtResourceGuard)
@@ -50,6 +55,7 @@ export class UserAuthController {
       'Clears Byte Forge OIDC cookies on this app. Aponika session may remain for fast re-login.',
   })
   @ApiResponse({ status: 200, description: 'User successfully logged out' })
+  @ApiCartCsrf()
   @UseGuards(UserCsrfGuard)
   @Post('logout')
   logout(@Res({ passthrough: true }) res: Response) {

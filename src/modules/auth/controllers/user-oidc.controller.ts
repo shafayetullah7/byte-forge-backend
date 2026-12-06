@@ -10,6 +10,10 @@ import {
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
+import {
+  ApiCartCsrf,
+  ApiUserRefreshAuth,
+} from '@/libs/decorators/swagger.decorators';
 import { UserCsrfGuard } from '@/libs/security/user-csrf.guard';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
@@ -55,6 +59,7 @@ export class UserOidcController {
     res.redirect(redirectUrl);
   }
 
+  @ApiUserRefreshAuth()
   @ApiOperation({ summary: 'Refresh OIDC access token using refresh cookie' })
   @ApiResponse({ status: 200, description: 'OIDC tokens refreshed' })
   @UseGuards(UserCsrfGuard)
@@ -92,8 +97,8 @@ export class UserOidcController {
     status: 200,
     description: 'HTML that auto-submits to the identity provider end_session',
   })
+  @ApiCartCsrf()
   @UseGuards(UserCsrfGuard)
-  @Post('logout')
   async federatedLogout(
     @Req() req: Request,
     @Res() res: Response,

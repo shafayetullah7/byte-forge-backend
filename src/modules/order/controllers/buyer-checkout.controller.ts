@@ -16,6 +16,8 @@ import { ResponseService } from '@/libs/modules/response/response.service';
 import { OrderCartIntegration } from '@/libs/integrations/order';
 import {
   ApiAuth,
+  ApiCartAuth,
+  ApiCartCsrf,
   ApiOkResponseTyped,
 } from '@/libs/decorators/swagger.decorators';
 import {
@@ -42,7 +44,8 @@ export class BuyerCheckoutController {
     private readonly cartIntegration: OrderCartIntegration,
   ) {}
 
-  @ApiAuth()
+  @ApiCartAuth()
+  @ApiCartCsrf()
   @ApiOperation({
     summary: 'Calculate price breakdown',
     description:
@@ -82,6 +85,7 @@ export class BuyerCheckoutController {
   }
 
   @ApiAuth()
+  @ApiCartCsrf()
   @ApiOperation({
     summary: 'Place order',
     description:

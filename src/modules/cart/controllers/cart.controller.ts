@@ -21,7 +21,8 @@ import { CartContextParam } from '@/libs/decorators/cart-context.decorator';
 import { CartContext as CartContextType } from '@/libs/types/cart-context.type';
 import { ResponseService } from '@/libs/modules/response/response.service';
 import {
-  ApiAuth,
+  ApiCartAuth,
+  ApiCartCsrf,
   ApiOkResponseTyped,
 } from '@/libs/decorators/swagger.decorators';
 import {
@@ -56,7 +57,7 @@ export class CartController {
     private readonly i18n: I18nService,
   ) {}
 
-  @ApiAuth()
+  @ApiCartAuth()
   @ApiOperation({
     summary: 'Get current cart',
     description:
@@ -85,7 +86,7 @@ export class CartController {
     });
   }
 
-  @ApiAuth()
+  @ApiCartAuth()
   @ApiOperation({
     summary: 'Get cart count',
     description:
@@ -107,7 +108,8 @@ export class CartController {
     });
   }
 
-  @ApiAuth()
+  @ApiCartAuth()
+  @ApiCartCsrf()
   @ApiOperation({
     summary: 'Add item to cart',
     description:
@@ -138,7 +140,8 @@ export class CartController {
     });
   }
 
-  @ApiAuth()
+  @ApiCartAuth()
+  @ApiCartCsrf()
   @ApiOperation({
     summary: 'Update cart item quantity',
     description: 'Updates the quantity of an existing cart item',
@@ -175,7 +178,8 @@ export class CartController {
     });
   }
 
-  @ApiAuth()
+  @ApiCartAuth()
+  @ApiCartCsrf()
   @ApiOperation({
     summary: 'Remove item from cart',
     description: "Removes a specific item from the user's cart",
@@ -202,7 +206,8 @@ export class CartController {
     });
   }
 
-  @ApiAuth()
+  @ApiCartAuth()
+  @ApiCartCsrf()
   @ApiOperation({
     summary: 'Clear entire cart',
     description: "Removes all items from the user's cart",
@@ -227,7 +232,8 @@ export class CartController {
     });
   }
 
-  @ApiAuth()
+  @ApiCartAuth()
+  @ApiCartCsrf()
   @ApiOperation({
     summary: 'Validate cart',
     description:
@@ -249,7 +255,8 @@ export class CartController {
     });
   }
 
-  @ApiAuth()
+  @ApiCartAuth()
+  @ApiCartCsrf()
   @ApiOperation({
     summary: 'Bulk update cart items',
     description:
@@ -277,7 +284,8 @@ export class CartController {
     });
   }
 
-  @ApiAuth()
+  @ApiCartAuth()
+  @ApiCartCsrf()
   @ApiOperation({
     summary: 'Bulk remove cart items',
     description: 'Removes multiple items from the cart in a single request',
@@ -300,7 +308,8 @@ export class CartController {
     });
   }
 
-  @ApiAuth()
+  @ApiCartAuth()
+  @ApiCartCsrf()
   @ApiOperation({
     summary: 'Merge guest cart items',
     description:

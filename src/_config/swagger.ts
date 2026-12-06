@@ -26,6 +26,29 @@ export function setupSwagger(app: INestApplication): void {
       'JWT-auth',
     )
     .addCookieAuth(
+      'bfAccessToken',
+      {
+        type: 'apiKey',
+        description:
+          'OIDC access cookie. Unsafe methods require a matching x-xsrf-token header.',
+      },
+      'userAccessCookie',
+    )
+    .addCookieAuth(
+      'bfRefreshToken',
+      { type: 'apiKey', description: 'OIDC session refresh cookie.' },
+      'userRefreshCookie',
+    )
+    .addCookieAuth(
+      'guestToken',
+      {
+        type: 'apiKey',
+        description:
+          'Guest cart identifier; issued by middleware if absent. Cart mutations require CSRF.',
+      },
+      'guestCookie',
+    )
+    .addCookieAuth(
       'adminAccessToken',
       {
         type: 'apiKey',

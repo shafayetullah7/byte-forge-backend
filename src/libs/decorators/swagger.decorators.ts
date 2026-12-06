@@ -3,6 +3,7 @@ import {
   ApiBearerAuth,
   ApiCookieAuth,
   ApiHeader,
+  ApiSecurity,
   ApiExtraModels,
   ApiOkResponse,
   ApiCreatedResponse,
@@ -11,10 +12,30 @@ import {
 import { z } from 'zod';
 import { PaginatedSuccessResponseSchema } from '../modules/response/dto/paginated.success.response.dto';
 
-/**
- * Standard authentication decorator for protected endpoints
- */
-export const ApiAuth = () => applyDecorators(ApiBearerAuth('JWT-auth'));
+/** OIDC access via a bearer header or the application access cookie. */
+export const ApiAuth = () =>
+  applyDecorators(ApiBearerAuth('JWT-auth'), ApiCookieAuth('userAccessCookie'));
+
+/** Guest carts can start without an existing cookie; middleware issues one. */
+export const ApiCartAuth = () =>
+  applyDecorators(
+    ApiAuth(),
+    ApiCookieAuth('guestCookie'),
+    ApiSecurity({}),
+  );
+
+/** Cart mutations require CSRF even when a bearer token is supplied. */
+export const ApiCartCsrf = () =>
+  ApiHeader({
+    name: 'x-xsrf-token',
+    required: false,
+    description:
+      'Must match the bf-xsrf-token cookie; alternatively submit xsrf or _csrf in the request body.',
+  });
+
+/** OIDC refresh requires the refresh cookie and matching CSRF token. */
+export const ApiUserRefreshAuth = () =>
+  applyDecorators(ApiCookieAuth('userRefreshCookie'), ApiCartCsrf());
 
 /** AdminAuthGuard accepts an access cookie or a refresh cookie. */
 export const ApiAdminAuth = () =>

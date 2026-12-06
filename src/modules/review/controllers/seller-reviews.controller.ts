@@ -1,3 +1,4 @@
+import { ApiAuth } from '@/libs/decorators/swagger.decorators';
 import { ProductIdParamDtoSchema } from '@/modules/review/controllers/dto/product-id-param.dto';
 import { SellerReviewQueryDtoSchema } from '@/modules/review/controllers/dto/seller-review-query.dto';
 import { ReviewIdParamDtoSchema } from '@/modules/review/controllers/dto/review-id-param.dto';
@@ -27,6 +28,7 @@ import {
 
 @ApiTags('⭐ Seller Reviews')
 @Controller({ path: 'user/seller', version: '1' })
+@ApiAuth()
 @UseGuards(VerifiedUserAuthGuard)
 export class SellerReviewsController {
   constructor(
