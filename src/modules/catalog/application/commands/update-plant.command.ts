@@ -1,7 +1,7 @@
 import { CheckSellerSubscriptionQuery } from '@/modules/subscription/application/queries/check-seller-subscription.query';
 import { assertPlantPublishEntitlement } from '../utils/assert-plant-publish-entitlement';
 import { Injectable, HttpStatus } from '@nestjs/common';
-import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { DrizzleTx } from '@/libs/db/types';
 import { MediaRepository } from '@/modules/media/repositories/media.repository';
@@ -13,17 +13,7 @@ import { CustomException } from '@/libs/exceptions/custom.exception';
 import { ErrorCode } from '@/libs/modules/response/dto/error.schema';
 import { UpdatePlantDto } from '../../controllers/dto/update-plant.dto';
 import { ProductStatusEnum, TProductStatus } from '@/_db/drizzle/enum';
-import {
-  productsTable,
-  plantDetailsTable,
-  plantDetailsTagsTable,
-  productVariantsTable,
-  plantVariantAttributesTable,
-  productMediaTable,
-  productVariantTranslationsTable,
-  orderItemsTable,
-  TNewPlantDetailsTags,
-} from '@/_db/drizzle/schema';
+import { orderItemsTable } from '@/_db/drizzle/schema/order';
 import { PlantPublishValidator } from '../plant-publish.validator';
 import {
   collectPlantMediaIds,
@@ -33,12 +23,22 @@ import {
   validatePlantTags,
 } from '../utils/plant-input-validation';
 import {
-  mapVariantAttributes,
-  mapVariantMedia,
-  mapVariantTranslations,
-} from '../../repositories/plant-write-payloads';
+  findPlantForShop,
+  findPlantDetails,
+  lockPlantRecord,
+  updatePlantRecord,
+  findPlantVariants,
+  findConflictingPlantSlug,
+  findConflictingVariantSku,
+  deactivatePlantVariant,
+  deletePlantVariant,
+  findPlantTagIds,
+  deletePlantTags,
+  insertPlantTags,
+} from '../../repositories/plant-record.persistence';
 import {
   updateExistingVariant,
+  insertPlantVariant,
   syncThumbnailMedia,
   getProductMediaIds,
   replaceProductTranslations,
@@ -70,20 +70,8 @@ export class UpdatePlantCommand {
     lang: string,
   ): Promise<void> {
     await this.db.transaction(async (tx) => {
-      await tx
-        .select({ id: productsTable.id })
-        .from(productsTable)
-        .where(
-          and(eq(productsTable.id, plantId), eq(productsTable.shopId, shopId)),
-        )
-        .for('update');
-      const product = await tx.query.productsTable.findFirst({
-        where: and(
-          eq(productsTable.id, plantId),
-          eq(productsTable.shopId, shopId),
-          eq(productsTable.productType, 'plant'),
-        ),
-      });
+      await lockPlantRecord(plantId, shopId, tx);
+      const product = await findPlantForShop(plantId, shopId, tx);
 
       if (!product) {
         throw new CustomException({
@@ -152,26 +140,21 @@ export class UpdatePlantCommand {
       await this.validateSkusGlobally(dto.variants, tx, lang);
 
       const previousMediaIds = await getProductMediaIds(plantId, tx);
-      const plantDetailsRow = await tx.query.plantDetailsTable.findFirst({
-        where: eq(plantDetailsTable.productId, plantId),
-      });
+      const plantDetailsRow = await findPlantDetails(plantId, tx);
       const previousCategoryId = plantDetailsRow?.categoryId ?? null;
       const previousTagIds = plantDetailsRow
-        ? (
-            await tx.query.plantDetailsTagsTable.findMany({
-              where: eq(plantDetailsTagsTable.plantId, plantDetailsRow.id),
-            })
-          ).map((t) => t.tagId)
+        ? await findPlantTagIds(plantDetailsRow.id, tx)
         : [];
 
-      await tx
-        .update(productsTable)
-        .set({
+      await updatePlantRecord(
+        plantId,
+        {
           slug: resolvedSlug,
           thumbnailId: resolvedThumbnailId,
           status: nextStatus,
-        })
-        .where(eq(productsTable.id, plantId));
+        },
+        tx,
+      );
 
       await replaceProductTranslations(plantId, dto.translations, tx);
       const detailsId = await updatePlantDetails(
@@ -243,9 +226,7 @@ export class UpdatePlantCommand {
     tx: DrizzleTx,
     lang: string,
   ) {
-    const existingVariants = await tx.query.productVariantsTable.findMany({
-      where: eq(productVariantsTable.productId, productId),
-    });
+    const existingVariants = await findPlantVariants(productId, tx);
     const existingById = new Map(existingVariants.map((v) => [v.id, v]));
     const payloadServerIds = new Set(
       dto.variants
@@ -292,14 +273,9 @@ export class UpdatePlantCommand {
         .where(eq(orderItemsTable.variantId, existing.id));
 
       if ((orderRow?.count ?? 0) > 0) {
-        await tx
-          .update(productVariantsTable)
-          .set({ isActive: false })
-          .where(eq(productVariantsTable.id, existing.id));
+        await deactivatePlantVariant(existing.id, tx);
       } else {
-        await tx
-          .delete(productVariantsTable)
-          .where(eq(productVariantsTable.id, existing.id));
+        await deletePlantVariant(existing.id, tx);
       }
     }
   }
@@ -312,39 +288,12 @@ export class UpdatePlantCommand {
     userId: string,
     tx: DrizzleTx,
   ) {
-    const [created] = await tx
-      .insert(productVariantsTable)
-      .values({
-        productId,
-        sku: variantDto.sku || null,
-        price: variantDto.price.toString(),
-        displayOrder,
-        isBase: variantDto.isBase ?? false,
-        isActive: variantDto.isActive ?? true,
-      })
-      .returning();
-
-    if (variantDto.plantAttributes) {
-      await tx
-        .insert(plantVariantAttributesTable)
-        .values(mapVariantAttributes(created.id, variantDto.plantAttributes));
-    }
-
-    const translationPayloads = mapVariantTranslations(
-      created.id,
-      variantDto.translations,
+    const created = await insertPlantVariant(
+      productId,
+      variantDto,
+      displayOrder,
+      tx,
     );
-    if (translationPayloads.length > 0) {
-      await tx
-        .insert(productVariantTranslationsTable)
-        .values(translationPayloads);
-    }
-
-    if (variantDto.mediaIds && variantDto.mediaIds.length > 0) {
-      await tx
-        .insert(productMediaTable)
-        .values(mapVariantMedia(productId, created.id, variantDto.mediaIds));
-    }
 
     await this.inventoryCommands.seedVariantStock(
       {
@@ -390,25 +339,14 @@ export class UpdatePlantCommand {
     const toAdd = nextTagIds.filter((id) => !prevSet.has(id));
 
     if (toRemove.length > 0) {
-      await tx
-        .delete(plantDetailsTagsTable)
-        .where(
-          and(
-            eq(plantDetailsTagsTable.plantId, plantDetailsId),
-            inArray(plantDetailsTagsTable.tagId, toRemove),
-          ),
-        );
+      await deletePlantTags(plantDetailsId, toRemove, tx);
       for (const tagId of toRemove) {
         await this.tagRepository.decrementUsageCount(tagId, 1, tx);
       }
     }
 
     if (toAdd.length > 0) {
-      const payloads: TNewPlantDetailsTags[] = toAdd.map((tagId) => ({
-        plantId: plantDetailsId,
-        tagId,
-      }));
-      await tx.insert(plantDetailsTagsTable).values(payloads);
+      await insertPlantTags(plantDetailsId, toAdd, tx);
       await this.tagRepository.incrementUsageCountBatch(toAdd, 1, tx);
     }
   }
@@ -419,9 +357,7 @@ export class UpdatePlantCommand {
     tx: DrizzleTx,
     lang: string,
   ) {
-    const existing = await tx.query.productsTable.findFirst({
-      where: and(eq(productsTable.slug, slug), ne(productsTable.id, productId)),
-    });
+    const existing = await findConflictingPlantSlug(slug, productId, tx);
 
     if (existing) {
       throw new CustomException({
@@ -455,14 +391,11 @@ export class UpdatePlantCommand {
     for (const variant of variants) {
       if (!variant.sku) continue;
 
-      const conditions = [eq(productVariantsTable.sku, variant.sku)];
-      if (this.isServerVariantId(variant.id)) {
-        conditions.push(ne(productVariantsTable.id, variant.id));
-      }
-
-      const existing = await tx.query.productVariantsTable.findFirst({
-        where: and(...conditions),
-      });
+      const existing = await findConflictingVariantSku(
+        variant.sku,
+        this.isServerVariantId(variant.id) ? variant.id : undefined,
+        tx,
+      );
 
       if (existing) {
         throw new CustomException({

@@ -236,3 +236,46 @@ export async function upsertCareGuide(
     await tx.insert(plantCareTranslationsTable).values(bnPayload);
   }
 }
+
+export async function insertPlantVariant(
+  productId: string,
+  variantDto: UpdatePlantDto['variants'][number],
+  displayOrder: number,
+  tx: DrizzleTx,
+) {
+  const [created] = await tx
+    .insert(productVariantsTable)
+    .values({
+      productId,
+      sku: variantDto.sku || null,
+      price: variantDto.price.toString(),
+      displayOrder,
+      isBase: variantDto.isBase ?? false,
+      isActive: variantDto.isActive ?? true,
+    })
+    .returning();
+
+  if (variantDto.plantAttributes) {
+    await tx
+      .insert(plantVariantAttributesTable)
+      .values(mapVariantAttributes(created.id, variantDto.plantAttributes));
+  }
+
+  const translationPayloads = mapVariantTranslations(
+    created.id,
+    variantDto.translations,
+  );
+  if (translationPayloads.length > 0) {
+    await tx
+      .insert(productVariantTranslationsTable)
+      .values(translationPayloads);
+  }
+
+  if (variantDto.mediaIds && variantDto.mediaIds.length > 0) {
+    await tx
+      .insert(productMediaTable)
+      .values(mapVariantMedia(productId, created.id, variantDto.mediaIds));
+  }
+
+  return created;
+}
