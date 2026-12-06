@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { AppEnvService } from '@/_config/app-env/app-env.service';
+import { AppConfigService } from '@/libs/modules/app-config/app-config.service';
 import { EmailService } from '@/libs/modules/email/email.service';
 import {
   LEGACY_TRANSACTIONAL_TEMPLATE_KEY_MAP,
@@ -20,11 +20,11 @@ import type { ResolvedRecipient } from './notification-recipient.service';
 export class TransactionalEmailService {
   constructor(
     private readonly emailService: EmailService,
-    private readonly appEnv: AppEnvService,
+    private readonly appConfig: AppConfigService,
   ) {}
 
   get frontendUrl(): string {
-    return this.appEnv.FRONTEND_URL.replace(/\/$/, '');
+    return this.appConfig.frontendUrl.replace(/\/$/, '');
   }
 
   async sendOrderPlacedBuyer(

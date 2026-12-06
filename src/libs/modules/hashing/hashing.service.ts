@@ -1,12 +1,12 @@
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { AppConfigService } from '@/libs/modules/app-config/app-config.service';
 import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class HashingService {
-  private saltRounds: number;
-  constructor(private readonly configService: ConfigService) {
-    const saltRounds = this.configService.get<number>('SALT_ROUNDS');
+  private readonly saltRounds: number;
+  constructor(config: AppConfigService) {
+    const saltRounds = config.saltRounds;
     if (!saltRounds) {
       throw new InternalServerErrorException('Salt round not provided');
     }

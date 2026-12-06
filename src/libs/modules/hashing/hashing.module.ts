@@ -1,9 +1,10 @@
 import { Global, Module } from '@nestjs/common';
+import { AppConfigModule } from '@/libs/modules/app-config/app-config.module';
 import { HashingService } from './hashing.service';
 
 @Global()
 @Module({
-  controllers: [],
+  imports: [AppConfigModule],
   providers: [HashingService],
   exports: [HashingService],
 })

@@ -6,7 +6,6 @@ import { AppLoggerService } from './libs/modules/logger/app.logger.service';
 import { VersioningType } from '@nestjs/common';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 import cookieParser = require('cookie-parser');
-import { AppEnvService } from './_config/app-env/app-env.service';
 import { AppConfigService } from './libs/modules/app-config/app-config.service';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 function logOidcContract(
@@ -52,7 +51,6 @@ async function bootstrap() {
 
   app.setGlobalPrefix('api', { exclude: ['health', 'health/ready'] });
 
-  const appEnv = app.get(AppEnvService);
   const appConfig = app.get(AppConfigService);
   const trustedProxies = appConfig.trustedProxies;
   app.set('trust proxy', trustedProxies.length ? trustedProxies : false);
@@ -74,14 +72,6 @@ async function bootstrap() {
     origin: appConfig.allowedOrigins,
     credentials: true,
   });
-
-  // app.useGlobalPipes(
-  //   new ValidationPipe({
-  //     whitelist: true, // strips unknown properties
-  //     forbidNonWhitelisted: true, // errors on extra props
-  //     transform: true, // transforms to DTO classes
-  //   }),
-  // );
 
   // Swagger configuration
   const swaggerConfig = new DocumentBuilder()
@@ -176,14 +166,10 @@ All errors follow a standard format:
   const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig);
   SwaggerModule.setup('swagger', app, swaggerDocument);
 
-  await app.listen(appEnv.PORT, '0.0.0.0');
+  await app.listen(appConfig.port, '0.0.0.0');
 }
 bootstrap()
   .then(() => {
-    // We can't access appEnv here easily without returning app from bootstrap,
-    // but we can trust the port was set correctly or just log generic success.
-    // Or better, let's just log "Application started".
-    // Alternatively, we can rely on Nest's internal logger which logs the port.
     console.log('Application started');
   })
   .catch(() => {

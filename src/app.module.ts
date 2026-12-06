@@ -31,7 +31,6 @@ import { SellerShopGuardModule } from './libs/guards/seller-shop-guard/seller-sh
 import { EventsModule } from './libs/modules/events/events.module';
 import { NotificationModule } from './modules/notification/notification.module';
 
-import { AppEnvModule } from './_config/app-env/app-env.module';
 import { JwtModule } from '@nestjs/jwt';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 import morgan = require('morgan');
@@ -89,7 +88,6 @@ import { SearchModule } from './modules/search/search.module';
     SellerShopGuardModule,
     EventsModule,
     NotificationModule,
-    AppEnvModule,
     PlatformModule,
     OrderModule,
     InventoryModule,

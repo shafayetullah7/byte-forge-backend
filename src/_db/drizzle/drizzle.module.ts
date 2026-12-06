@@ -1,5 +1,6 @@
 import { Global, Inject, Module, OnApplicationShutdown } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { AppConfigModule } from '@/libs/modules/app-config/app-config.module';
+import { AppConfigService } from '@/libs/modules/app-config/app-config.service';
 import { Pool } from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import * as schema from './schema';
@@ -10,18 +11,19 @@ const DRIZZLE_POOL = Symbol('DRIZZLE_POOL');
 
 @Global()
 @Module({
+  imports: [AppConfigModule],
   providers: [
     {
       provide: DRIZZLE_POOL,
-      inject: [ConfigService],
-      useFactory: (configService: ConfigService) => {
+      inject: [AppConfigService],
+      useFactory: (config: AppConfigService) => {
         const pool = new Pool({
-          host: configService.get<string>('DB_HOST'),
-          port: configService.get<number>('DB_PORT'),
-          user: configService.get<string>('DB_USER'),
-          password: configService.get<string>('DB_PASSWORD'),
-          database: configService.get<string>('DB_NAME'),
-          ssl: configService.get('DB_SSL') === 'true',
+          host: config.dbHost,
+          port: config.dbPort,
+          user: config.dbUser,
+          password: config.dbPassword,
+          database: config.dbName,
+          ssl: config.dbSsl,
           max: 20,
           idleTimeoutMillis: 30_000,
           connectionTimeoutMillis: 2000,

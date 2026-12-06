@@ -36,9 +36,9 @@ export class AppConfigService {
   get dbName(): AppEnv['DB_NAME'] {
     return this.configService.getOrThrow('DB_NAME');
   }
-  // get databaseUrl(): AppEnv['DATABASE_URL'] {
-  //   return this.configService.getOrThrow('DATABASE_URL');
-  // }
+  get dbSsl(): boolean {
+    return this.configService.get('DB_SSL') === 'true';
+  }
 
   // === Docker Compose ===
   get composeProjectName(): AppEnv['COMPOSE_PROJECT_NAME'] {

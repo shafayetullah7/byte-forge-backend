@@ -1,9 +1,10 @@
 import { Global, Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
 import { AppConfigService } from './app-config.service';
 
 @Global()
 @Module({
-  controllers: [],
+  imports: [ConfigModule],
   providers: [AppConfigService],
   exports: [AppConfigService],
 })

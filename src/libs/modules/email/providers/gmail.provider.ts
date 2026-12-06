@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { IEmailProvider } from '../interfaces/email-provider.interface';
 import * as nodemailer from 'nodemailer';
 import { Transporter } from 'nodemailer';
-import { AppEnvService } from '@/_config/app-env/app-env.service';
+import { AppConfigService } from '@/libs/modules/app-config/app-config.service';
 
 @Injectable()
 export class GmailProvider implements IEmailProvider {
@@ -11,15 +11,15 @@ export class GmailProvider implements IEmailProvider {
   private readonly fromName: string;
   private readonly fromEmail: string;
 
-  constructor(private readonly appEnv: AppEnvService) {
-    const host = this.appEnv.MAIL_HOST;
-    const port = this.appEnv.MAIL_PORT;
-    const secure = this.appEnv.MAIL_SECURE === 'true';
-    const user = this.appEnv.MAIL_USER;
-    const password = this.appEnv.MAIL_PASSWORD;
+  constructor(private readonly appConfig: AppConfigService) {
+    const host = this.appConfig.mailHost;
+    const port = this.appConfig.mailPort;
+    const secure = this.appConfig.mailSecure === 'true';
+    const user = this.appConfig.mailUser;
+    const password = this.appConfig.mailPassword;
 
-    this.fromName = this.appEnv.MAIL_FROM_NAME;
-    this.fromEmail = this.appEnv.MAIL_FROM_EMAIL;
+    this.fromName = this.appConfig.mailFromName;
+    this.fromEmail = this.appConfig.mailFromEmail;
 
     if (!user || !password) {
       this.logger.warn(

@@ -5,7 +5,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { CustomException } from '../../../exceptions/custom.exception';
-import { AppEnvService } from '@/_config/app-env/app-env.service';
+import { AppConfigService } from '@/libs/modules/app-config/app-config.service';
 import { I18nService } from 'nestjs-i18n';
 import { AllExceptionsFilter } from '../../all.exception.filter';
 import { ResponseService } from '../../../modules/response/response.service';
@@ -19,8 +19,8 @@ describe('AllExceptionsFilter', () => {
       switchToHttp: () => ({ getResponse: () => ({ status }) }),
     } as unknown as ArgumentsHost;
     const env = {
-      NODE_ENV: production ? 'production' : 'development',
-    } as AppEnvService;
+      nodeEnv: production ? 'production' : 'development',
+    } as AppConfigService;
     const i18n = { t: (key: string) => key } as I18nService;
     const filter = new AllExceptionsFilter(new ResponseService(), env, i18n);
     filter.catch(exception, host);

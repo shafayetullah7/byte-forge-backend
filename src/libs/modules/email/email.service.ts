@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { AppEnvService } from '@/_config/app-env/app-env.service';
+import { AppConfigService } from '@/libs/modules/app-config/app-config.service';
 import { IEmailProvider } from './interfaces/email-provider.interface';
 import { GmailProvider } from './providers/gmail.provider';
 import { ConsoleProvider } from './providers/console.provider';
@@ -16,12 +16,12 @@ export class EmailService {
   private provider: IEmailProvider;
 
   constructor(
-    private readonly appEnv: AppEnvService,
+    private readonly appConfig: AppConfigService,
     private readonly gmailProvider: GmailProvider,
     private readonly consoleProvider: ConsoleProvider,
     private readonly emailTemplateService: EmailTemplateService,
   ) {
-    const providerType = this.appEnv.MAIL_PROVIDER;
+    const providerType = this.appConfig.mailProvider;
 
     switch (providerType) {
       case 'gmail':

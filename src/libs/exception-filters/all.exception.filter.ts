@@ -18,7 +18,7 @@ import { ResponseService } from '../modules/response/response.service';
 import { CustomException } from '../exceptions/custom.exception';
 import { ErrorCode } from '../modules/response/dto/error.schema';
 import { ResponseValidationError } from '../modules/response/dto/response.validation.error.schema';
-import { AppEnvService } from '../../_config/app-env/app-env.service';
+import { AppConfigService } from '@/libs/modules/app-config/app-config.service';
 import {
   SchemaValidationException,
   type SchemaIssue,
@@ -31,7 +31,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
   constructor(
     private readonly responseService: ResponseService,
-    private readonly appEnvService: AppEnvService,
+    private readonly appConfig: AppConfigService,
     private readonly i18n: I18nService,
   ) {}
 
@@ -199,7 +199,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
   }
 
   private isProduction(): boolean {
-    return this.appEnvService.NODE_ENV === 'production';
+    return this.appConfig.nodeEnv === 'production';
   }
 
   private getErrorCode(
