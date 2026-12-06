@@ -3,7 +3,8 @@
 ## Baseline Commands
 - Typecheck: `pnpm typecheck`
 - Lint: `pnpm lint`
-- Unit tests: `pnpm test`
+- Unit tests: `pnpm test:unit` (all source Jest suites; `pnpm test` supports targeted arguments)
+- Offline SDK and loopback integration regression: `pnpm test:integration` (builds first; no live provider or database)
 - HTTP contract tests: `pnpm test:e2e --runInBand` (isolated health routes, not full browser E2E)
 - TypeScript 6 compatibility API: `pnpm exec tsc6 --noEmit`
 - Build: `pnpm build`

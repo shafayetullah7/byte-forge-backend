@@ -30,7 +30,7 @@ jobs:
           - check: Typecheck (TypeScript 6 compatibility API)
             command: pnpm exec tsc6 --noEmit
           - check: Test
-            command: pnpm test --runInBand
+            command: pnpm test:unit
           - check: HTTP contract smoke
             command: pnpm test:e2e --runInBand
           - check: Build
@@ -383,7 +383,4 @@ jobs:
       - name: Setup backend toolchain
         uses: ./.github/actions/setup-backend
       - name: Verify offline integration contracts
-        run: |
-          pnpm build
-          node scripts/verify-integrations-runtime.mjs capture "$RUNNER_TEMP/integrations-fixture.json"
-          node scripts/verify-stripe-contract.mjs capture "$RUNNER_TEMP/stripe-contract.json" 2026-11-18.endive
+        run: pnpm test:integration
