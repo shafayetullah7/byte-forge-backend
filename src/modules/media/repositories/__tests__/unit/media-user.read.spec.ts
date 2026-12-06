@@ -1,3 +1,4 @@
+import { mediaTable } from '@/_db/drizzle/schema';
 import { readUserMedia } from '../../media-user.read';
 
 describe('readUserMedia', () => {
@@ -35,7 +36,7 @@ describe('readUserMedia', () => {
     expect(transaction.select).toHaveBeenCalledTimes(1);
     expect(query.orderBy).toHaveBeenCalledTimes(1);
     expect(query.for).toHaveBeenCalledWith('update', {
-      of: expect.anything(),
+      of: mediaTable,
     });
     expect(execute).toHaveBeenCalledTimes(1);
   });

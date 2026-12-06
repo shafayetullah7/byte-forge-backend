@@ -27,7 +27,9 @@ describe('ListPublicCampaignsFeedQuery', () => {
     } as unknown as CampaignRepository;
 
     const entitlementSql = Symbol('entitlement') as never;
-    const shopHasActiveEntitlement = jest.fn().mockReturnValue(entitlementSql);
+    const shopHasActiveEntitlement = jest.fn(
+      (_column: unknown, _now: Date) => entitlementSql,
+    );
     const checkSellerSubscription = {
       shopHasActiveEntitlement,
     } as unknown as CheckSellerSubscriptionQuery;
@@ -43,13 +45,11 @@ describe('ListPublicCampaignsFeedQuery', () => {
       expect.anything(),
       expect.any(Date),
     );
-    expect(shopHasActiveEntitlement.mock.calls[0][1]).toBe(
-      listPublicFeedPage.mock.calls[0][0].now,
-    );
     expect(listPublicFeedPage).toHaveBeenCalledWith(
       expect.objectContaining({
         page: 1,
         limit: 8,
+        now: shopHasActiveEntitlement.mock.calls[0][1],
         shopEntitlementCondition: entitlementSql,
       }),
       'en',
