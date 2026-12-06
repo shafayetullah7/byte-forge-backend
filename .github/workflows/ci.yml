@@ -357,7 +357,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          pnpm build
+          # Reuse the same compiled application from the baseline replay above.
+          test -f dist/main.js
           pnpm db:migrate
           node scripts/verify-database-runtime.mjs verify
           docker exec "${{ job.services.postgres.id }}" pg_dump -U ci_database --schema-only --no-owner --no-privileges ci_database | sed -E '/^\\(un)?restrict /d' > "$RUNNER_TEMP/database-upgraded.sql"
