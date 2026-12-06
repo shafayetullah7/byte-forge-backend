@@ -17,3 +17,7 @@ Buyer and seller cancellation retain separate authorization, transition checks, 
 ## Pass-through integration cleanup
 
 Order now uses the already-exported UserQueryService and ReviewQueryService directly. Removed the two single-method adapters and their integration module. The cart adapter remains because it composes cart reads and writes. Transaction arguments, checkout ownership checks and review enrichment are unchanged. Existing checkout tests exercise the direct user service mock; full application smoke verifies dependency injection. The remaining architecture checks run in CI.
+
+## Transaction consistency: address mutations
+
+All address mutations serialize on the owner row. The owner lock uses PostgreSQL FOR NO KEY UPDATE, which remains exclusive against other address mutations but is compatible with foreign-key KEY SHARE locks used by checkout inserts. Address deletion uses the affected-row result instead of a preliminary ownership read; a concurrently deleted or foreign-owned address returns 404. Default clearing touches only current defaults, avoiding timestamp churn for unaffected addresses. Location validation during creation now uses the same transaction. No guarantee is claimed for arbitrary external SQL writers bypassing these commands. The regression suite exercises competing default selection and deletion, ownership and key-share compatibility.

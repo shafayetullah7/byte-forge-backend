@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
 export async function verifyPlatformRuntime(db, schema, require) {
-  const { eq, inArray } = require('drizzle-orm');
+  const { eq, inArray, sql } = require('drizzle-orm');
   const { LanguageRepository } = require('../dist/modules/platform/repositories/language.repository');
   const { CreateLanguageCommand } = require('../dist/modules/platform/application/commands/create-language.command');
   const { UpdateLanguageCommand } = require('../dist/modules/platform/application/commands/update-language.command');
@@ -22,6 +22,13 @@ export async function verifyPlatformRuntime(db, schema, require) {
   const addresses = new UserAddressRepository(executor);
   const listAddresses = new GetAddressesQuery(addresses);
   const getAddress = new GetAddressByIdQuery(addresses);
+  const { DeleteAddressCommand } = require('../dist/modules/user/application/commands/delete-address.command');
+  const { SetDefaultAddressCommand } = require('../dist/modules/user/application/commands/set-default-address.command');
+  const { CreateAddressCommand } = require('../dist/modules/user/application/commands/create-address.command');
+  const mutationDb = { ...executor, transaction: callback => db.transaction(callback) };
+  const deleteAddress = new DeleteAddressCommand(addresses, mutationDb);
+  const setDefault = new SetDefaultAddressCommand(addresses, mutationDb);
+  const createAddress = new CreateAddressCommand(addresses, mutationDb);
   const languages = new LanguageRepository(executor);
   const createLanguage = new CreateLanguageCommand(languages);
   const updateLanguage = new UpdateLanguageCommand(languages);
@@ -117,6 +124,38 @@ export async function verifyPlatformRuntime(db, schema, require) {
     assert.equal((await listAddresses.execute(owners[1], 'en', { ...pagination, page: 1, type: 'both' })).total, 3);
     assert.equal((await getAddress.execute(addressIds[0], owners[1])).id, addressIds[0]);
     await assert.rejects(getAddress.execute(addressIds[3], owners[1]), e => e.getStatus() === 404);
+    // The owner lock serializes address writes but must permit FK KEY SHARE.
+    await db.transaction(async ownerTx => {
+      await addresses.lockOwner(owners[1], ownerTx);
+      await db.transaction(async checkoutTx => {
+        await checkoutTx.execute(sql`set local lock_timeout = '2s'`);
+        const [owner] = await checkoutTx.select({ id: schema.userTable.id })
+          .from(schema.userTable).where(eq(schema.userTable.id, owners[1])).for('key share');
+        assert.equal(owner.id, owners[1]);
+      });
+    });
+    const untouchedBefore = await addresses.findById(addressIds[2]);
+    await Promise.all(addressIds.slice(0, 2).map(id => setDefault.execute(id, owners[1])));
+    const afterDefault = await addresses.findMany({ userId: owners[1], type: 'shipping' });
+    assert.equal(afterDefault.filter(row => row.isDefault).length, 1);
+    const untouchedAfter = await addresses.findById(addressIds[2]);
+    assert.equal(untouchedAfter.updatedAt.getTime(), untouchedBefore.updatedAt.getTime());
+    await assert.rejects(deleteAddress.execute(addressIds[3], owners[1]), e => e.statusCode === 404);
+    assert.ok(await addresses.findById(addressIds[3]));
+    const deletes = await Promise.allSettled([
+      deleteAddress.execute(addressIds[0], owners[1]),
+      deleteAddress.execute(addressIds[0], owners[1]),
+    ]);
+    assert.equal(deletes.filter(r => r.status === 'fulfilled').length, 1);
+    assert.equal(deletes.find(r => r.status === 'rejected').reason.statusCode, 404);
+    assert.equal(await addresses.findById(addressIds[0]), null);
+    const fresh = await createAddress.execute(owners[1], {
+      type: 'shipping', label: 'New', recipientName: 'Fixture', phone: '123456789',
+      addressLine1: 'Fixture', districtId, divisionId, country: 'Bangladesh', isDefault: true,
+    });
+    const remaining = await addresses.findMany({ userId: owners[1], type: 'shipping' });
+    assert.deepEqual(remaining.filter(row => row.isDefault).map(row => row.id), [fresh.id]);
+    console.log('Address mutation regression: owner lock compatibility, concurrent defaults and deletes, owner isolation and default replacement verified.');
     console.log('Domain quality regression: SQL order statistics, grouped spending, address pagination and ownership verified.');
     console.log('Platform database regression: atomic language creation, empty updates, analytics window, status policy, renamed product aggregation, decimal revenue and shop isolation verified.');
   } finally {
