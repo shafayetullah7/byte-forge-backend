@@ -36,7 +36,9 @@ describe('TransactionalEmailListener', () => {
   it('continues notifying sellers after buyer and seller failures', async () => {
     const { listener, mail } = createListener();
     mail.sendOrderPlacedBuyer.mockRejectedValueOnce(new Error('buyer failure'));
-    mail.sendOrderPlacedSeller.mockRejectedValueOnce(new Error('seller failure'));
+    mail.sendOrderPlacedSeller.mockRejectedValueOnce(
+      new Error('seller failure'),
+    );
 
     await expect(listener.handleOrderPlaced(event)).resolves.toBeUndefined();
 

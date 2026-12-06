@@ -7,12 +7,12 @@ export class UpdateLanguageCommand {
   constructor(private readonly languageRepository: LanguageRepository) {}
 
   async execute(code: string, dto: UpdateLanguageDto) {
-    const existing = await this.languageRepository.findByCode(code);
+    const updated = await this.languageRepository.update(code, dto);
 
-    if (!existing) {
+    if (!updated) {
       throw new NotFoundException(`Language code '${code}' not found`);
     }
 
-    return this.languageRepository.update(code, dto);
+    return updated;
   }
 }

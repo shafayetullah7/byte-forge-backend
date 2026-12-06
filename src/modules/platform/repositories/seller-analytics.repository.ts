@@ -1,43 +1,59 @@
 import { Injectable } from '@nestjs/common';
-import { and, count, desc, eq, gte, inArray, ne, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  lte,
+  ne,
+  sql,
+} from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import { orderItemsTable, ordersTable } from '@/_db/drizzle/schema';
+import {
+  orderItemsTable,
+  ordersTable,
+  productsTable,
+} from '@/_db/drizzle/schema';
 import { OrderStatusEnum } from '@/_db/drizzle/enum';
 
 @Injectable()
 export class SellerAnalyticsRepository {
   constructor(private readonly db: DrizzleService) {}
 
-  async getOrdersLast30Days(shopId: string, since: Date) {
+  async getOrdersLast30Days(shopId: string, since: Date, until: Date) {
     const [row] = await this.db.client
       .select({
         count: count(),
-        revenue: sql<string>`COALESCE(SUM(CASE WHEN ${ordersTable.status} = ${OrderStatusEnum.COMPLETED} THEN ${ordersTable.total}::numeric ELSE 0 END), 0)`,
+        revenue: sql<string>`round(coalesce(sum(case when ${ordersTable.status} = ${OrderStatusEnum.COMPLETED} then ${ordersTable.total} else 0 end), 0), 2)::text`,
       })
       .from(ordersTable)
       .where(
         and(
           eq(ordersTable.shopId, shopId),
           gte(ordersTable.createdAt, since),
+          lte(ordersTable.createdAt, until),
           ne(ordersTable.status, OrderStatusEnum.CANCELLED),
         ),
       );
 
-    const revenue = parseFloat(row?.revenue ?? '0').toFixed(2);
-
     return {
       count: row?.count ?? 0,
-      revenue,
+      revenue: row?.revenue ?? '0.00',
     };
   }
 
-  getTopProducts(shopId: string, since: Date) {
+  getTopProducts(shopId: string, since: Date, until: Date) {
     return this.db.client
       .select({
         productId: orderItemsTable.productId,
-        productName: orderItemsTable.productName,
-        unitsSold: sql<number>`SUM(${orderItemsTable.quantity})::int`,
-        revenue: sql<string>`COALESCE(SUM(${orderItemsTable.subtotal}::numeric), 0)`,
+        productName: sql<string>`max(${orderItemsTable.productName})`,
+        unitsSold: sql<number>`sum(${orderItemsTable.quantity})::bigint`.mapWith(
+          Number,
+        ),
+        revenue: sql<string>`round(coalesce(sum(${orderItemsTable.subtotal}), 0), 2)::text`,
       })
       .from(orderItemsTable)
       .innerJoin(ordersTable, eq(orderItemsTable.orderId, ordersTable.id))
@@ -45,14 +61,33 @@ export class SellerAnalyticsRepository {
         and(
           eq(ordersTable.shopId, shopId),
           gte(ordersTable.createdAt, since),
+          lte(ordersTable.createdAt, until),
           inArray(ordersTable.status, [
             OrderStatusEnum.COMPLETED,
             OrderStatusEnum.DELIVERED,
           ]),
         ),
       )
-      .groupBy(orderItemsTable.productId, orderItemsTable.productName)
-      .orderBy(desc(sql`SUM(${orderItemsTable.quantity})`))
+      .groupBy(orderItemsTable.productId)
+      .orderBy(
+        desc(sql`sum(${orderItemsTable.quantity})`),
+        asc(orderItemsTable.productId),
+      )
       .limit(5);
+  }
+
+  findProducts(shopId: string, productIds: string[]) {
+    if (productIds.length === 0) return Promise.resolve([]);
+    return this.db.client.query.productsTable.findMany({
+      where: and(
+        eq(productsTable.shopId, shopId),
+        inArray(productsTable.id, productIds),
+      ),
+      columns: { id: true, slug: true },
+      with: {
+        translations: { columns: { locale: true, name: true } },
+        thumbnail: { columns: { id: true, url: true } },
+      },
+    });
   }
 }

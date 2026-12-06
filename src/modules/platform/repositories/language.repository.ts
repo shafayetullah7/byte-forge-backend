@@ -10,7 +10,7 @@ export class LanguageRepository {
 
   findAll() {
     return this.db.client.query.languagesTable.findMany({
-      orderBy: (languages, { asc }) => [asc(languages.name)],
+      orderBy: (languages, { asc }) => [asc(languages.name), asc(languages.code)],
     });
   }
 
@@ -24,11 +24,15 @@ export class LanguageRepository {
     return this.db.client
       .insert(languagesTable)
       .values(values)
+      .onConflictDoNothing({ target: languagesTable.code })
       .returning()
       .then(([lang]) => lang);
   }
 
   update(code: string, values: Partial<TNewLanguage>) {
+    if (!Object.values(values).some((value) => value !== undefined)) {
+      return this.findByCode(code);
+    }
     return this.db.client
       .update(languagesTable)
       .set(values)

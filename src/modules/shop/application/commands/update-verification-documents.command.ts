@@ -186,7 +186,10 @@ export class UpdateVerificationDocumentsCommand {
 
       return {
         ownerId: shopRow.ownerId,
-        result: await this.getMyShopVerificationQuery.execute(shopRow.ownerId, tx),
+        result: await this.getMyShopVerificationQuery.execute(
+          shopRow.ownerId,
+          tx,
+        ),
       };
     });
 

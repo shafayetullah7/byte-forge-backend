@@ -21,3 +21,11 @@ Seller analytics lives in **Platform** (not Shop) because it aggregates read-onl
 | `ShopModule` | `ShopFollowRepository` |
 | `ContentModule` | `ContentQueryService` (campaign/article counts) |
 | `DrizzleModule` | Order metrics + product enrichment for top sellers |
+
+## Analytics semantics
+
+The overview uses a single captured time for a rolling 30-day order-created-at window (inclusive bounds). Order count excludes cancelled orders; order revenue includes completed orders only. Top products include delivered and completed order items, grouped by stable product ID, sorted by units then product ID. Product revenue is item subtotal, not order total. Monetary sums are formatted in PostgreSQL as exact two-decimal strings. A current localized product name is preferred; the deterministic maximum historical name is the fallback. These definitions preserve the existing status and revenue policies. The seller shop comes from authentication, not a caller-supplied shop ID; product enrichment also scopes to that shop. Separate metric reads are not a point-in-time transaction snapshot.
+
+Language creation uses the database primary key for concurrency-safe duplicate detection. An empty language PATCH is an idempotent read; unknown codes still return 404.
+
+The health route remains a lightweight liveness check, not a database readiness probe.

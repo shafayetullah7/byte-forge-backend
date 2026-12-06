@@ -7,14 +7,14 @@ export class CreateLanguageCommand {
   constructor(private readonly languageRepository: LanguageRepository) {}
 
   async execute(dto: CreateLanguageDto) {
-    const existing = await this.languageRepository.findByCode(dto.code);
+    const created = await this.languageRepository.create(dto);
 
-    if (existing) {
+    if (!created) {
       throw new BadRequestException(
         `Language code '${dto.code}' already exists`,
       );
     }
 
-    return this.languageRepository.create(dto);
+    return created;
   }
 }
