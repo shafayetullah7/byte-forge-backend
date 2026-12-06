@@ -25,6 +25,7 @@ import {
   UpsertMyShopContactCommand,
   UpsertMyShopInfoCommand,
 } from './application/commands';
+import { SellerShopProfileService } from './application/seller-shop-profile.service';
 import { ShopProfileSectionService } from './application/shop-profile-section.service';
 import {
   GetAdminShopByIdQuery,
@@ -80,6 +81,7 @@ import {
     ShopShippingRatesRepository,
     ShopFollowRepository,
     ShopProfileSectionService,
+    SellerShopProfileService,
     GetShopStatusQuery,
     GetMyShopQuery,
     GetMyShopVerificationQuery,

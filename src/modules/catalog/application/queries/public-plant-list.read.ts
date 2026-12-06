@@ -266,9 +266,7 @@ function buildPublicPlantWhere(
             ),
         )
       : undefined,
-    checkSellerSubscription.shopHasActiveEntitlement(
-      productsTable.shopId,
-    ),
+    checkSellerSubscription.shopHasActiveEntitlement(productsTable.shopId),
   );
 }
 

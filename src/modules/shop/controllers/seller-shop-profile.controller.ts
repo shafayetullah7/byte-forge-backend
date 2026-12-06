@@ -23,8 +23,6 @@ import {
 } from '@nestjs/swagger';
 import { I18nLang, I18nService } from 'nestjs-i18n';
 import type { TShop } from '@/_db/drizzle/schema';
-import { CustomException } from '@/libs/exceptions/custom.exception';
-import { ErrorCode } from '@/libs/modules/response/dto/error.schema';
 import { AuthenticUser } from '@/libs/decorators/authentic-user.decorator';
 import { AuthenticShop } from '@/libs/decorators/authentic-shop.decorator';
 import { TAuthenticUser, TAuthorizedShop } from '@/libs/types';
@@ -46,17 +44,12 @@ import {
   UpdateMyShopAddressCommand,
   UpdateMyShopBrandingCommand,
   UpdateMyShopCommand,
-  UpdateVerificationDocumentsCommand,
   UploadShopImagesCommand,
   UpsertMyShopContactCommand,
   UpsertMyShopInfoCommand,
 } from '../application/commands';
-import {
-  GetMyShopQuery,
-  GetMyShopVerificationQuery,
-  GetMyVerificationHistoryQuery,
-  GetShopStatusQuery,
-} from '../application/queries';
+import { GetMyVerificationHistoryQuery } from '../application/queries';
+import { SellerShopProfileService } from '../application/seller-shop-profile.service';
 import type {
   LocalizedShopDetails,
   MyShopStatusResponse,
@@ -75,15 +68,12 @@ import { UpdateVerificationDto } from './dto/update-verification.dto';
 export class SellerShopProfileController {
   constructor(
     private readonly applyAsSellerCommand: ApplyAsSellerCommand,
-    private readonly getShopStatusQuery: GetShopStatusQuery,
-    private readonly getMyShopQuery: GetMyShopQuery,
+    private readonly sellerShopProfileService: SellerShopProfileService,
     private readonly updateMyShopCommand: UpdateMyShopCommand,
     private readonly updateMyShopBrandingCommand: UpdateMyShopBrandingCommand,
     private readonly upsertMyShopInfoCommand: UpsertMyShopInfoCommand,
     private readonly upsertMyShopContactCommand: UpsertMyShopContactCommand,
     private readonly updateMyShopAddressCommand: UpdateMyShopAddressCommand,
-    private readonly getMyShopVerificationQuery: GetMyShopVerificationQuery,
-    private readonly updateVerificationDocumentsCommand: UpdateVerificationDocumentsCommand,
     private readonly submitShopForReviewCommand: SubmitShopForReviewCommand,
     private readonly uploadShopImagesCommand: UploadShopImagesCommand,
     private readonly deleteShopCommand: DeleteShopCommand,
@@ -136,17 +126,9 @@ export class SellerShopProfileController {
   async getMyShopStatus(
     @AuthenticUser() authenticUser: TAuthenticUser,
   ): Promise<SuccessResponse<MyShopStatusResponse>> {
-    const shopStatus = await this.getShopStatusQuery.execute(
+    const shopStatus = await this.sellerShopProfileService.getStatus(
       authenticUser.user.id,
     );
-
-    if (!shopStatus) {
-      throw new CustomException({
-        message: this.i18n.t('message.error.shopNotFound', { lang: 'en' }),
-        statusCode: 404,
-        errorCode: ErrorCode.NOT_FOUND,
-      });
-    }
 
     return this.responseService.success({
       message: 'Shop status retrieved',
@@ -169,18 +151,10 @@ export class SellerShopProfileController {
     @AuthenticUser() authenticUser: TAuthenticUser,
     @I18nLang() lang: string,
   ): Promise<SuccessResponse<LocalizedShopDetails>> {
-    const shopDetails = await this.getMyShopQuery.execute(
+    const shopDetails = await this.sellerShopProfileService.getDetails(
       authenticUser.user.id,
       lang,
     );
-
-    if (!shopDetails) {
-      throw new CustomException({
-        message: this.i18n.t('message.error.shopNotFound', { lang }),
-        statusCode: 404,
-        errorCode: ErrorCode.NOT_FOUND,
-      });
-    }
 
     return this.responseService.success({
       message: this.i18n.t('message.success.shopRetrieved', { lang }),
@@ -329,17 +303,9 @@ export class SellerShopProfileController {
   async getMyShopVerification(
     @AuthenticUser() authenticUser: TAuthenticUser,
   ): Promise<SuccessResponse<VerificationStatusResponse>> {
-    const verification = await this.getMyShopVerificationQuery.execute(
+    const verification = await this.sellerShopProfileService.getVerification(
       authenticUser.user.id,
     );
-
-    if (!verification) {
-      throw new CustomException({
-        message: this.i18n.t('message.error.shopNotFound', { lang: 'en' }),
-        statusCode: 404,
-        errorCode: ErrorCode.NOT_FOUND,
-      });
-    }
 
     return this.responseService.success({
       message: 'Verification status retrieved',
@@ -364,19 +330,11 @@ export class SellerShopProfileController {
     @AuthenticShop() shop: TAuthorizedShop,
     @I18nLang() lang: string,
   ): Promise<SuccessResponse<VerificationStatusResponse>> {
-    const verification = await this.updateVerificationDocumentsCommand.execute(
+    const verification = await this.sellerShopProfileService.updateVerification(
       shop.id,
       dto,
       lang,
     );
-
-    if (!verification) {
-      throw new CustomException({
-        message: this.i18n.t('message.error.verificationNotFound', { lang }),
-        statusCode: 404,
-        errorCode: ErrorCode.NOT_FOUND,
-      });
-    }
 
     return this.responseService.success({
       message: this.i18n.t('message.success.verificationUpdated', { lang }),

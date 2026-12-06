@@ -61,12 +61,12 @@ describe('public plant list mapping', () => {
         },
       ],
     } as Detail;
-    const populatedRow = {
+    const populatedRow: Row = {
       ...row,
       name: 'Plant',
       price: '100.00',
       availableQuantity: 4,
-      stockStatus: 'LOW_STOCK',
+      stockStatus: 'low_stock',
       thumbnailId: 'thumbnail',
       thumbnailUrl: 'https://example.com/thumbnail',
       shopId: 'shop',
@@ -74,7 +74,7 @@ describe('public plant list mapping', () => {
       shopName: null,
       shopLogoId: 'logo',
       shopLogoUrl: 'https://example.com/logo',
-    } as Row;
+    };
 
     expect(mapPublicPlantList([populatedRow], [detail], 'bn')).toMatchObject([
       {

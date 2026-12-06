@@ -32,9 +32,12 @@ export type PublicPlantListItem = {
   updatedAt: Date;
 };
 
-type PublicPlantRow =
-  Awaited<ReturnType<typeof readPublicPlantPage>>['rows'][number];
-type PublicPlantDetail = Awaited<ReturnType<typeof readPublicPlantDetails>>[number];
+type PublicPlantRow = Awaited<
+  ReturnType<typeof readPublicPlantPage>
+>['rows'][number];
+type PublicPlantDetail = Awaited<
+  ReturnType<typeof readPublicPlantDetails>
+>[number];
 
 export function mapPublicPlantList(
   rows: PublicPlantRow[],
@@ -51,9 +54,7 @@ export function mapPublicPlantList(
 
     const tags =
       plantDetail?.tags?.map((pt) => {
-        const tagTrans = pt.tag?.translations?.find(
-          (t) => t.locale === lang,
-        );
+        const tagTrans = pt.tag?.translations?.find((t) => t.locale === lang);
         return {
           id: pt.tag.id,
           slug: pt.tag.slug,
