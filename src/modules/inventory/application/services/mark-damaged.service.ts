@@ -1,13 +1,17 @@
 import { Injectable, Logger, HttpStatus } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import { productVariantsTable, productsTable } from '@/_db/drizzle/schema';
 import { InventoryMovementTypeEnum } from '@/_db/drizzle/enum';
 import { InventoryRepository } from '@/modules/inventory/repositories/inventory.repository';
 import { SyncVariantProjectionService } from '@/modules/inventory/application/services/sync-variant-projection.service';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import { ErrorCode } from '@/libs/modules/response/dto/error.schema';
 import { I18nService } from 'nestjs-i18n';
+import {
+  assertInventoryTracking,
+  mapStockMovement,
+  persistStockMovement,
+  requireOwnedVariant,
+} from './stock-movement.helpers';
 
 @Injectable()
 export class MarkDamagedService {
@@ -31,41 +35,14 @@ export class MarkDamagedService {
     },
     lang: string,
   ) {
-    // Verify product belongs to shop and variant belongs to product
-    const [variantRecord] = await this.db.client
-      .select({
-        variantId: productVariantsTable.id,
-        variantSku: productVariantsTable.sku,
-        productId: productsTable.id,
-        shopId: productsTable.shopId,
-      })
-      .from(productVariantsTable)
-      .innerJoin(
-        productsTable,
-        eq(productVariantsTable.productId, productsTable.id),
-      )
-      .where(
-        and(
-          eq(productsTable.shopId, shopId),
-          eq(productsTable.id, productId),
-          eq(productVariantsTable.id, data.variantId),
-        ),
-      )
-      .limit(1)
-      .execute();
-
-    if (!variantRecord) {
-      throw new CustomException({
-        message: this.i18n.t('message.error.variantNotFound', { lang }),
-        statusCode: HttpStatus.NOT_FOUND,
-        errorCode: ErrorCode.NOT_FOUND,
-      });
-    }
-
-    const variant = {
-      id: variantRecord.variantId,
-      sku: variantRecord.variantSku,
-    };
+    const variant = await requireOwnedVariant(
+      this.db,
+      this.i18n,
+      shopId,
+      productId,
+      data.variantId,
+      lang,
+    );
 
     // Execute in transaction: get/create inventory, lock, validate, update, create movement
     return await this.db.transaction(async (tx) => {
@@ -76,16 +53,7 @@ export class MarkDamagedService {
         tx,
       );
 
-      if (!inventory.trackInventory) {
-        throw new CustomException({
-          message: this.i18n.t(
-            'message.validation.inventory.trackingDisabled',
-            { lang },
-          ),
-          statusCode: HttpStatus.BAD_REQUEST,
-          errorCode: ErrorCode.VALIDATION_ERROR,
-        });
-      }
+      assertInventoryTracking(inventory, this.i18n, lang);
 
       const previousQuantity = inventory.quantity;
       const previousReserved = inventory.reservedQuantity;
@@ -109,15 +77,10 @@ export class MarkDamagedService {
       const newQuantity = previousQuantity - data.quantity;
       const newReserved = previousReserved;
 
-      // Update inventory
-      const updated = await this.inventoryRepository.update(
-        inventory.id,
-        { quantity: newQuantity },
-        tx,
-      );
-
-      // Create movement record
-      const movement = await this.inventoryRepository.createMovement(
+      const { updated, movement } = await persistStockMovement(
+        this.inventoryRepository,
+        this.syncVariantProjection,
+        variant,
         {
           inventoryId: inventory.id,
           shopId,
@@ -135,60 +98,16 @@ export class MarkDamagedService {
         tx,
       );
 
-      await this.syncVariantProjection.syncFromInventory(
-        variant.id,
-        updated,
-        tx,
-      );
-
       this.logger.log(
         `Marked ${data.quantity} units as damaged for variant ${variant.id}. ` +
           `Quantity: ${previousQuantity} -> ${newQuantity}`,
       );
 
       return {
-        movement: this.mapMovement(movement, variant),
+        movement: mapStockMovement(movement, variant),
         newQuantity: updated.quantity,
         newReserved: updated.reservedQuantity,
       };
     });
-  }
-
-  private mapMovement(
-    movement: {
-      id: string;
-      inventoryId: string;
-      movementType: string;
-      quantityChange: number;
-      previousQuantity: number;
-      newQuantity: number;
-      previousReserved: number;
-      newReserved: number;
-      referenceType: string | null;
-      referenceId: string | null;
-      reason: string | null;
-      createdBy: string | null;
-      createdAt: Date;
-    },
-    variant: { id: string; sku: string | null },
-  ) {
-    return {
-      id: movement.id,
-      inventoryId: movement.inventoryId,
-      variantId: variant.id,
-      variantSku: variant.sku,
-      variantName: null,
-      movementType: movement.movementType,
-      quantityChange: movement.quantityChange,
-      previousQuantity: movement.previousQuantity,
-      newQuantity: movement.newQuantity,
-      previousReserved: movement.previousReserved,
-      newReserved: movement.newReserved,
-      referenceType: movement.referenceType,
-      referenceId: movement.referenceId,
-      reason: movement.reason,
-      createdBy: movement.createdBy,
-      createdAt: movement.createdAt,
-    };
   }
 }

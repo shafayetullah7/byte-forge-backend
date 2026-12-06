@@ -96,9 +96,17 @@ describe('shared plant write payloads', () => {
       containerSize: null,
       bundleType: null,
     });
-    expect(mapVariantAttributes('variant', { stemCount: 0 })).toMatchObject({
-      stemCount: 0,
-    });
+    expect(
+      mapVariantAttributes('variant', {
+        growthStage: 'MATURE',
+        plantForm: 'UPRIGHT',
+        variegation: 'NONE',
+        leafDensity: 'MEDIUM',
+        stemCount: 0,
+        propagationType: 'CUTTING',
+        containerType: 'POT',
+      }),
+    ).toMatchObject({ stemCount: 0 });
   });
 
   it('trims titles and omits blank translations', () => {
