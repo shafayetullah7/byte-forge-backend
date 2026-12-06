@@ -3,6 +3,7 @@ import { and, asc, count, desc, eq, inArray, SQL, sql } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import {
   orderItemsTable,
+  ordersTable,
   productsTable,
   reviewReportsTable,
   reviewImagesTable,
@@ -78,41 +79,49 @@ export class ReviewRepository {
   }
 
   async createVerifiedPurchaseReview(input: CreateReviewInput) {
-    const item = await this.getBuyerOrderItemForReview(
-      input.userId,
-      input.orderItemId,
-    );
+    return this.db.transaction(async (tx) => {
+      const [item] = await tx
+        .select({
+          productId: orderItemsTable.productId,
+          status: ordersTable.status,
+        })
+        .from(orderItemsTable)
+        .innerJoin(ordersTable, eq(orderItemsTable.orderId, ordersTable.id))
+        .where(
+          and(
+            eq(orderItemsTable.id, input.orderItemId),
+            eq(ordersTable.userId, input.userId),
+          ),
+        )
+        .for('share')
+        .limit(1);
 
-    if (!item) {
-      return { kind: 'NOT_FOUND' as const };
-    }
+      if (!item) return { kind: 'NOT_FOUND' as const };
+      if (!REVIEWABLE_ORDER_STATUSES.includes(item.status)) {
+        return { kind: 'NOT_REVIEWABLE' as const };
+      }
 
-    if (!REVIEWABLE_ORDER_STATUSES.includes(item.order.status)) {
-      return { kind: 'NOT_REVIEWABLE' as const, item };
-    }
+      const payload: TNewReview = {
+        userId: input.userId,
+        orderItemId: input.orderItemId,
+        productId: item.productId,
+        rating: input.rating,
+        title: input.title?.trim() || null,
+        comment: input.comment?.trim() || null,
+        isVerifiedPurchase: true,
+        status: ReviewStatusEnum.APPROVED,
+      };
 
-    const existing = await this.getReviewByOrderItemId(input.orderItemId);
-    if (existing) {
-      return { kind: 'ALREADY_REVIEWED' as const, review: existing };
-    }
+      const [review] = await tx
+        .insert(reviewsTable)
+        .values(payload)
+        .onConflictDoNothing({ target: reviewsTable.orderItemId })
+        .returning();
 
-    const payload: TNewReview = {
-      userId: input.userId,
-      orderItemId: input.orderItemId,
-      productId: item.productId,
-      rating: input.rating,
-      title: input.title?.trim() || null,
-      comment: input.comment?.trim() || null,
-      isVerifiedPurchase: true,
-      status: ReviewStatusEnum.APPROVED,
-    };
-
-    const [review] = await this.db.client
-      .insert(reviewsTable)
-      .values(payload)
-      .returning();
-
-    return { kind: 'CREATED' as const, review };
+      return review
+        ? { kind: 'CREATED' as const, review }
+        : { kind: 'ALREADY_REVIEWED' as const };
+    });
   }
 
   async getBuyerEligibility(userId: string, orderItemId: string) {
@@ -223,38 +232,34 @@ export class ReviewRepository {
     }
     const where = and(...conditions);
 
-    const [summary] = await this.db.client
-      .select({
-        total: count(),
-        average: sql<string>`coalesce(avg(${reviewsTable.rating}), 0)`,
-      })
-      .from(reviewsTable)
-      .where(where);
+    return this.getRatingSummary(where);
+  }
 
-    const distributionRows = await this.db.client
-      .select({
-        rating: reviewsTable.rating,
-        count: count(),
-      })
+  private async getRatingSummary(where: SQL | undefined) {
+    const rows = await this.db.client
+      .select({ rating: reviewsTable.rating, count: count() })
       .from(reviewsTable)
       .where(where)
       .groupBy(reviewsTable.rating);
 
-    const total = Number(summary?.total ?? 0);
-    const distribution = [5, 4, 3, 2, 1].map((rating) => {
-      const row = distributionRows.find((item) => item.rating === rating);
-      const value = Number(row?.count ?? 0);
-      return {
-        rating,
-        count: value,
-        percentage: total > 0 ? Math.round((value / total) * 100) : 0,
-      };
-    });
+    const counts = new Map(rows.map((row) => [row.rating, Number(row.count)]));
+    const total = [...counts.values()].reduce((sum, value) => sum + value, 0);
+    const weighted = [...counts].reduce(
+      (sum, [rating, value]) => sum + rating * value,
+      0,
+    );
 
     return {
       total,
-      average: Number(summary?.average ?? 0),
-      distribution,
+      average: total > 0 ? weighted / total : 0,
+      distribution: [5, 4, 3, 2, 1].map((rating) => {
+        const value = counts.get(rating) ?? 0;
+        return {
+          rating,
+          count: value,
+          percentage: total > 0 ? Math.round((value / total) * 100) : 0,
+        };
+      }),
     };
   }
 
@@ -365,39 +370,7 @@ export class ReviewRepository {
     ];
     const where = and(...conditions);
 
-    const [summary] = await this.db.client
-      .select({
-        total: count(),
-        average: sql<string>`coalesce(avg(${reviewsTable.rating}), 0)`,
-      })
-      .from(reviewsTable)
-      .where(where);
-
-    const distributionRows = await this.db.client
-      .select({
-        rating: reviewsTable.rating,
-        count: count(),
-      })
-      .from(reviewsTable)
-      .where(where)
-      .groupBy(reviewsTable.rating);
-
-    const total = Number(summary?.total ?? 0);
-    const distribution = [5, 4, 3, 2, 1].map((rating) => {
-      const row = distributionRows.find((item) => item.rating === rating);
-      const value = Number(row?.count ?? 0);
-      return {
-        rating,
-        count: value,
-        percentage: total > 0 ? Math.round((value / total) * 100) : 0,
-      };
-    });
-
-    return {
-      total,
-      average: Number(summary?.average ?? 0),
-      distribution,
-    };
+    return this.getRatingSummary(where);
   }
 
   async listPublicShopReviews(
@@ -621,6 +594,7 @@ export class ReviewRepository {
     return this.db.client.query.reviewsTable.findMany({
       where: and(
         eq(reviewsTable.isFeatured, true),
+        eq(reviewsTable.status, ReviewStatusEnum.APPROVED),
         eq(reviewsTable.isRemovedByAdmin, false),
       ),
       orderBy: desc(reviewsTable.featuredAt),

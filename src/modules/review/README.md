@@ -25,3 +25,7 @@ Product reviews and seller reports. All review HTTP surfaces live here.
 ## Debt
 
 - Repository joins `orderItems`, `products` for eligibility and list enrichment — refactor to order/catalog query services later.
+
+## Consistency guarantees
+
+Verified-purchase review creation checks the buyer and order status under the transaction's shared locks. The order-item unique constraint handles concurrent duplicate submissions without leaking a database error. Product and shop rating summaries derive counts and averages from a single grouped query. Featured public reviews must be approved and not removed.

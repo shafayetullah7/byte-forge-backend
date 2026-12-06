@@ -18,6 +18,13 @@ export class CreateBuyerReviewCommand {
   constructor(private readonly reviewRepository: ReviewRepository) {}
 
   async execute(userId: string, params: CreateBuyerReviewParams) {
+    if (
+      !Number.isInteger(params.rating) ||
+      params.rating < 1 ||
+      params.rating > 5
+    ) {
+      throw new BadRequestException('Rating must be an integer from 1 to 5');
+    }
     const result = await this.reviewRepository.createVerifiedPurchaseReview({
       userId,
       orderItemId: params.orderItemId,
