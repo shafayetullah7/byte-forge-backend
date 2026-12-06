@@ -25,10 +25,12 @@ export async function verifyPlatformRuntime(db, schema, require) {
   const { DeleteAddressCommand } = require('../dist/modules/user/application/commands/delete-address.command');
   const { SetDefaultAddressCommand } = require('../dist/modules/user/application/commands/set-default-address.command');
   const { CreateAddressCommand } = require('../dist/modules/user/application/commands/create-address.command');
+  const { UpdateAddressCommand } = require('../dist/modules/user/application/commands/update-address.command');
   const mutationDb = { ...executor, transaction: callback => db.transaction(callback) };
   const deleteAddress = new DeleteAddressCommand(addresses, mutationDb);
   const setDefault = new SetDefaultAddressCommand(addresses, mutationDb);
   const createAddress = new CreateAddressCommand(addresses, mutationDb);
+  const updateAddress = new UpdateAddressCommand(addresses, mutationDb);
   const languages = new LanguageRepository(executor);
   const createLanguage = new CreateLanguageCommand(languages);
   const updateLanguage = new UpdateLanguageCommand(languages);
@@ -135,6 +137,9 @@ export async function verifyPlatformRuntime(db, schema, require) {
       });
     });
     const untouchedBefore = await addresses.findById(addressIds[2]);
+    assert.deepEqual(await updateAddress.execute(addressIds[2], owners[1], {}), untouchedBefore);
+    assert.deepEqual(await addresses.findById(addressIds[2]), untouchedBefore);
+    await assert.rejects(updateAddress.execute(addressIds[3], owners[1], {}), e => e.statusCode === 404);
     await Promise.all(addressIds.slice(0, 2).map(id => setDefault.execute(id, owners[1])));
     const afterDefault = await addresses.findMany({ userId: owners[1], type: 'shipping' });
     assert.equal(afterDefault.filter(row => row.isDefault).length, 1);

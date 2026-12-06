@@ -36,6 +36,10 @@ export class UpdateAddressCommand {
           });
         }
 
+        if (!Object.values(dto).some((value) => value !== undefined)) {
+          return existing;
+        }
+
         if (dto.districtId || dto.divisionId) {
           const targetDistrictId = dto.districtId ?? existing.districtId;
           const targetDivisionId = dto.divisionId ?? existing.divisionId;

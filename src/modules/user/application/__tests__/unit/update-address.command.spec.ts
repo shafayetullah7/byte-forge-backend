@@ -44,6 +44,21 @@ describe('UpdateAddressCommand default address changes', () => {
     expect(update).toHaveBeenCalledTimes(2);
   });
 
+  it('returns the existing owned address without writing an empty patch', async () => {
+    const { command, findOne, update } = setup();
+
+    await expect(command.execute('address', 'owner', {})).resolves.toEqual(
+      expect.objectContaining({ id: 'address', userId: 'owner' }),
+    );
+    expect(update).not.toHaveBeenCalled();
+
+    findOne.mockResolvedValueOnce(null);
+    await expect(
+      command.execute('address', 'other', {}),
+    ).rejects.toMatchObject({ statusCode: 404 });
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it('clears the target type when moving an existing default address', async () => {
     const { command, tx, update } = setup();
 

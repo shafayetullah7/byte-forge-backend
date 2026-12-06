@@ -21,3 +21,7 @@ Order now uses the already-exported UserQueryService and ReviewQueryService dire
 ## Transaction consistency: address mutations
 
 All address mutations serialize on the owner row. The owner lock uses PostgreSQL FOR NO KEY UPDATE, which remains exclusive against other address mutations but is compatible with foreign-key KEY SHARE locks used by checkout inserts. Address deletion uses the affected-row result instead of a preliminary ownership read; a concurrently deleted or foreign-owned address returns 404. Default clearing touches only current defaults, avoiding timestamp churn for unaffected addresses. Location validation during creation now uses the same transaction. No guarantee is claimed for arbitrary external SQL writers bypassing these commands. The regression suite exercises competing default selection and deletion, ownership and key-share compatibility.
+
+## Final review
+
+The Phase 9.4 baseline (a1cc7d1, workflow 47608047633) passed all 12 CI jobs, including 108 Jest suites and 518 tests. Final review adds idempotent empty address updates: an empty PATCH returns the owned row without changing its timestamp; missing or foreign-owned rows still return 404. This last change requires its own CI verification. No new dependencies, migrations or routes were introduced. Existing address pagination and exact decimal rounding changes are described above. Exhaustive dead-code analysis, production-scale benchmarks and security review remain outside this targeted phase.
