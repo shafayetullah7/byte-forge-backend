@@ -53,9 +53,9 @@ describe('UpdateAddressCommand default address changes', () => {
     expect(update).not.toHaveBeenCalled();
 
     findOne.mockResolvedValueOnce(null);
-    await expect(
-      command.execute('address', 'other', {}),
-    ).rejects.toMatchObject({ statusCode: 404 });
+    await expect(command.execute('address', 'other', {})).rejects.toMatchObject(
+      { statusCode: 404 },
+    );
     expect(update).not.toHaveBeenCalled();
   });
 

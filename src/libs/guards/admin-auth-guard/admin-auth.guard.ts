@@ -10,15 +10,7 @@ import { AdminSessionService } from '@/modules/auth/application/admin-session.se
 import { AdminAuthService } from '@/modules/auth/application/admin-auth.service';
 import { AccessAdminAuth } from '@/libs/types';
 import { SessionRepository } from '@/modules/auth/repositories/session.repository';
-import { JwtService } from '@nestjs/jwt';
-import { AppConfigService } from '@/libs/modules/app-config/app-config.service';
 import { CookieService } from '@/libs/modules/cookie/cookie.service';
-
-interface JwtPayload {
-  sessionId: string;
-  adminId: string;
-  email: string;
-}
 
 type RequestWithUser = Request & { user?: AccessAdminAuth };
 
@@ -27,8 +19,6 @@ export class AdminAuthGuard implements CanActivate {
   constructor(
     private readonly adminSessionService: AdminSessionService,
     private readonly sessionRepository: SessionRepository,
-    private readonly jwtService: JwtService,
-    private readonly configService: AppConfigService,
     private readonly adminAuthService: AdminAuthService,
     private readonly cookieService: CookieService,
   ) {}
@@ -54,19 +44,14 @@ export class AdminAuthGuard implements CanActivate {
     const refreshToken = request.cookies?.adminRefreshToken as
       string | undefined;
 
-    let payload: JwtPayload | undefined;
+    let payload: Awaited<ReturnType<AdminAuthService['verifyAccessToken']>>;
+    let refreshedAccessToken: string | undefined;
 
     try {
       if (!accessToken) {
         throw new Error('No access token');
       }
-      const verifiedPayload: unknown = await this.jwtService.verifyAsync(
-        accessToken,
-        {
-          secret: this.configService.jwtAdminAccessSecret,
-        },
-      );
-      payload = verifiedPayload as JwtPayload;
+      payload = await this.adminAuthService.verifyAccessToken(accessToken);
     } catch {
       // Access token expired or missing, try refresh
       if (!refreshToken) {
@@ -77,39 +62,31 @@ export class AdminAuthGuard implements CanActivate {
         const refreshResult =
           await this.adminAuthService.refreshTokens(refreshToken);
 
-        // Update access token in cookies (Auto-refresh)
-        this.cookieService.setAdminAccessToken(
-          response,
+        payload = await this.adminAuthService.verifyAccessToken(
           refreshResult.tokens.accessToken,
         );
-
-        const verifiedPayload: unknown = await this.jwtService.verifyAsync(
-          refreshResult.tokens.accessToken,
-          {
-            secret: this.configService.jwtAdminAccessSecret,
-          },
-        );
-        payload = verifiedPayload as JwtPayload;
+        refreshedAccessToken = refreshResult.tokens.accessToken;
       } catch {
         throw new UnauthorizedException('Session expired');
       }
     }
 
     // 3. Session Validation in DB
-    if (!payload) {
-      throw new UnauthorizedException('Invalid token');
-    }
     const adminSession = await this.adminSessionService.getAdminSession(
       payload.sessionId,
     );
 
-    if (!adminSession) {
+    if (!adminSession || adminSession.admin.id !== payload.sub) {
       throw new UnauthorizedException('Invalid session');
     }
 
     const active = this.sessionRepository.isSessionActive(adminSession.session);
     if (!active) {
       throw new UnauthorizedException('Session expired');
+    }
+
+    if (refreshedAccessToken) {
+      this.cookieService.setAdminAccessToken(response, refreshedAccessToken);
     }
 
     const requestUser: AccessAdminAuth = {
