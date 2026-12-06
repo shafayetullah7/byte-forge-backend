@@ -8,7 +8,17 @@ Reviewed 2026-12-06. Backend candidate before advisory-report change: [7b1ed35](
 - 590 unit tests across 118 suites in the preceding verified run; five comparator regression tests passed.
 - [Run 47612494153](https://github.com/shafayetullah7/byte-forge-backend/actions/runs/47612494153) verified the permanent historical OpenAPI checksum and independent legacy import rules. 108 schema-import warnings remain.
 - No removed operations; one added readiness operation. 54 operations have structural differences: 30 request body, 24 parameter and 3 response differences (overlapping counts). The historical reference #/$defs/__schema0 is unresolved.
-- The high/critical production dependency audit gate passed, but one low and two moderate advisories remain. The earlier log only contains severity counts. CI now preserves a full JSON report, stderr and audit exit code, while keeping the original high/critical gate. Package identity, affected versions, applicability and remediation remain to be reviewed; no advisory has been accepted or suppressed.
+- The high/critical production dependency audit gate passed, but one low and two moderate advisories remain. The earlier log only contains severity counts. CI now preserves a full JSON report, stderr and audit exit code, while keeping the original high/critical gate. The new report completed successfully in [run 47612751617](https://github.com/shafayetullah7/byte-forge-backend/actions/runs/47612751617); see dependency review below. No advisory has been accepted or suppressed.
+
+## Production dependency review
+
+| Severity | Installed package and path | Fixed version | Assessment |
+| --- | --- | --- | --- |
+| Moderate | esbuild 0.18.20 via drizzle-kit > @esbuild-kit/esm-loader > @esbuild-kit/core-utils | >=0.25.0 | [GHSA-67mh-4wv8-2f99](https://github.com/advisories/GHSA-67mh-4wv8-2f99): development server exposure. The production API runs Nest, not the esbuild dev server. Verify tooling usage before treating this as non-exploitable. |
+| Low | esbuild 0.27.7 via drizzle-kit > tsx | >=0.28.1 | [GHSA-g7r4-m6w7-qqqr](https://github.com/advisories/GHSA-g7r4-m6w7-qqqr): Windows development server file read. The production image is Alpine Linux. Keep Windows development exposure in scope. |
+| Moderate | moment 2.30.1 via winston-daily-rotate-file > file-stream-rotator | >=2.31.0 | [GHSA-4p3w-j4w9-5jqw](https://github.com/advisories/GHSA-4p3w-j4w9-5jqw): crafted non-string locale path traversal. Runtime reachability has not been established; inspect locale handling and test logging before accepting or patching. |
+
+Prefer upstream compatible releases or narrowly scoped overrides supported by lockfile and runtime verification. Keep the migration CLI operational; do not simply move or remove drizzle-kit from production dependencies without changing and testing the production migration procedure. No blanket dependency overrides or audit suppressions.
 
 ## Concrete cross-repository compatibility blockers
 
