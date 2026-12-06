@@ -17,9 +17,9 @@ describe('request metadata', () => {
 
   it('ignores raw forwarded headers and uses the resolved Express address', () => {
     expect(getClientIp(request('203.0.113.4', '192.0.2.1'))).toBe('192.0.2.1');
-    expect(getClientIp(request('203.0.113.4', '192.0.2.1', '2001:db8::1'))).toBe(
-      '2001:db8::1',
-    );
+    expect(
+      getClientIp(request('203.0.113.4', '192.0.2.1', '2001:db8::1')),
+    ).toBe('2001:db8::1');
   });
 
   it('falls back to a valid socket address for malformed headers', () => {

@@ -82,7 +82,9 @@ export class AppConfigService {
   }
 
   get trustedProxies(): string[] {
-    return parseTrustedProxies(this.configService.get<string>('TRUSTED_PROXIES'));
+    return parseTrustedProxies(
+      this.configService.get<string>('TRUSTED_PROXIES'),
+    );
   }
 
   // === Mail ===
