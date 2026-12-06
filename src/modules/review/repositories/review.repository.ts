@@ -1,10 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
+import type { DrizzleTx } from '@/libs/db/types';
 import { and, asc, count, desc, eq, inArray, SQL, sql } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import {
   orderItemsTable,
   ordersTable,
   productsTable,
+  shopTable,
   reviewReportsTable,
   reviewImagesTable,
   reviewsTable,
@@ -186,7 +188,7 @@ export class ReviewRepository {
         where,
         limit,
         offset,
-        orderBy: desc(reviewsTable.createdAt),
+        orderBy: [desc(reviewsTable.createdAt), desc(reviewsTable.id)],
         with: {
           product: {
             with: {
@@ -297,7 +299,7 @@ export class ReviewRepository {
         where,
         limit,
         offset,
-        orderBy: desc(reviewsTable.createdAt),
+        orderBy: [desc(reviewsTable.createdAt), desc(reviewsTable.id)],
         with: {
           user: true,
           product: {
@@ -403,7 +405,7 @@ export class ReviewRepository {
         where,
         limit,
         offset,
-        orderBy: desc(reviewsTable.createdAt),
+        orderBy: [desc(reviewsTable.createdAt), desc(reviewsTable.id)],
         with: {
           user: true,
           product: {
@@ -449,21 +451,74 @@ export class ReviewRepository {
     });
   }
 
+  private async lockReview(reviewId: string, tx: DrizzleTx) {
+    const [review] = await tx
+      .select()
+      .from(reviewsTable)
+      .where(eq(reviewsTable.id, reviewId))
+      .for('update');
+    return review ?? null;
+  }
+
+  private async findOpenReport(
+    reviewId: string,
+    sellerId: string,
+    tx: DrizzleTx,
+  ) {
+    const [report] = await tx
+      .select()
+      .from(reviewReportsTable)
+      .where(
+        and(
+          eq(reviewReportsTable.reviewId, reviewId),
+          eq(reviewReportsTable.reportedBySellerUserId, sellerId),
+          eq(reviewReportsTable.status, 'OPEN'),
+        ),
+      )
+      .orderBy(desc(reviewReportsTable.createdAt), desc(reviewReportsTable.id))
+      .limit(1);
+    return report ?? null;
+  }
+
   async createReviewReport(input: CreateReviewReportInput) {
-    const payload: TNewReviewReport = {
-      reviewId: input.reviewId,
-      reportedBySellerUserId: input.reportedBySellerUserId,
-      reason: input.reason.trim(),
-      details: input.details?.trim() || null,
-      status: 'OPEN',
-    };
+    return this.db.transaction(async (tx) => {
+      const review = await this.lockReview(input.reviewId, tx);
+      if (!review) return null;
 
-    const [report] = await this.db.client
-      .insert(reviewReportsTable)
-      .values(payload)
-      .returning();
+      const [ownedProduct] = await tx
+        .select({ id: productsTable.id })
+        .from(productsTable)
+        .innerJoin(shopTable, eq(productsTable.shopId, shopTable.id))
+        .where(
+          and(
+            eq(productsTable.id, review.productId),
+            eq(shopTable.ownerId, input.reportedBySellerUserId),
+          ),
+        )
+        .for('share');
+      if (!ownedProduct) return null;
 
-    return report;
+      const existing = await this.findOpenReport(
+        input.reviewId,
+        input.reportedBySellerUserId,
+        tx,
+      );
+      if (existing) return existing;
+
+      const payload: TNewReviewReport = {
+        reviewId: input.reviewId,
+        reportedBySellerUserId: input.reportedBySellerUserId,
+        reason: input.reason.trim(),
+        details: input.details?.trim() || null,
+        status: 'OPEN',
+      };
+
+      const [report] = await tx
+        .insert(reviewReportsTable)
+        .values(payload)
+        .returning();
+      return report;
+    });
   }
 
   async listReviewReportsForReview(reviewId: string): Promise<TReviewReport[]> {
@@ -534,40 +589,59 @@ export class ReviewRepository {
 
   async setReviewFeatured(
     reviewId: string,
-    adminId: string,
+    adminId: string | null,
     featured: boolean,
   ) {
-    const [review] = await this.db.client
-      .update(reviewsTable)
-      .set({
-        isFeatured: featured,
-        featuredAt: featured ? new Date() : null,
-        featuredByAdminId: featured ? adminId : null,
-      })
-      .where(eq(reviewsTable.id, reviewId))
-      .returning();
+    return this.db.transaction(async (tx) => {
+      const existing = await this.lockReview(reviewId, tx);
+      if (!existing) return null;
+      if (
+        featured &&
+        (existing.status !== ReviewStatusEnum.APPROVED ||
+          existing.isRemovedByAdmin)
+      ) {
+        throw new ConflictException(
+          'Only visible approved reviews can be featured',
+        );
+      }
+      if (existing.isFeatured === featured) return existing;
 
-    return review ?? null;
+      const [review] = await tx
+        .update(reviewsTable)
+        .set({
+          isFeatured: featured,
+          featuredAt: featured ? new Date() : null,
+          featuredByAdminId: featured ? adminId : null,
+        })
+        .where(eq(reviewsTable.id, reviewId))
+        .returning();
+      return review ?? null;
+    });
   }
 
   async setReviewRemovedByAdmin(
     reviewId: string,
-    adminId: string,
+    adminId: string | null,
     removed: boolean,
     removedReason?: string,
   ) {
-    const [review] = await this.db.client
-      .update(reviewsTable)
-      .set({
-        isRemovedByAdmin: removed,
-        removedByAdminAt: removed ? new Date() : null,
-        removedByAdminId: removed ? adminId : null,
-        removedReason: removed ? removedReason?.trim() || null : null,
-      })
-      .where(eq(reviewsTable.id, reviewId))
-      .returning();
+    return this.db.transaction(async (tx) => {
+      const existing = await this.lockReview(reviewId, tx);
+      if (!existing) return null;
+      if (existing.isRemovedByAdmin === removed) return existing;
 
-    return review ?? null;
+      const [review] = await tx
+        .update(reviewsTable)
+        .set({
+          isRemovedByAdmin: removed,
+          removedByAdminAt: removed ? new Date() : null,
+          removedByAdminId: removed ? adminId : null,
+          removedReason: removed ? removedReason?.trim() || null : null,
+        })
+        .where(eq(reviewsTable.id, reviewId))
+        .returning();
+      return review ?? null;
+    });
   }
 
   async updateReviewReportStatus(
@@ -575,17 +649,44 @@ export class ReviewRepository {
     status: 'OPEN' | 'RESOLVED' | 'DISMISSED',
     adminId: string,
   ) {
-    const [report] = await this.db.client
-      .update(reviewReportsTable)
-      .set({
-        status,
-        resolvedAt: status === 'OPEN' ? null : new Date(),
-        resolvedByAdminId: status === 'OPEN' ? null : adminId,
-      })
-      .where(eq(reviewReportsTable.id, reportId))
-      .returning();
+    return this.db.transaction(async (tx) => {
+      const [initial] = await tx
+        .select({ reviewId: reviewReportsTable.reviewId })
+        .from(reviewReportsTable)
+        .where(eq(reviewReportsTable.id, reportId));
+      if (!initial || !(await this.lockReview(initial.reviewId, tx))) {
+        return null;
+      }
+      const [existing] = await tx
+        .select()
+        .from(reviewReportsTable)
+        .where(eq(reviewReportsTable.id, reportId))
+        .for('update');
+      if (!existing) return null;
+      if (existing.status === status) return existing;
 
-    return report ?? null;
+      if (status === 'OPEN') {
+        const open = await this.findOpenReport(
+          existing.reviewId,
+          existing.reportedBySellerUserId,
+          tx,
+        );
+        if (open && open.id !== reportId) {
+          throw new ConflictException('Another report is already open');
+        }
+      }
+
+      const [report] = await tx
+        .update(reviewReportsTable)
+        .set({
+          status,
+          resolvedAt: status === 'OPEN' ? null : new Date(),
+          resolvedByAdminId: status === 'OPEN' ? null : adminId,
+        })
+        .where(eq(reviewReportsTable.id, reportId))
+        .returning();
+      return report ?? null;
+    });
   }
 
   async listFeaturedPublicReviews(
@@ -597,7 +698,7 @@ export class ReviewRepository {
         eq(reviewsTable.status, ReviewStatusEnum.APPROVED),
         eq(reviewsTable.isRemovedByAdmin, false),
       ),
-      orderBy: desc(reviewsTable.featuredAt),
+      orderBy: [desc(reviewsTable.featuredAt), desc(reviewsTable.id)],
       limit,
       with: {
         user: true,
@@ -658,7 +759,7 @@ export class ReviewRepository {
         where,
         limit,
         offset,
-        orderBy: desc(reviewsTable.createdAt),
+        orderBy: [desc(reviewsTable.createdAt), desc(reviewsTable.id)],
         with: {
           user: true,
           product: {

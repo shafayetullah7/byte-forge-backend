@@ -8,7 +8,7 @@ export class RestoreReviewCommand {
   async execute(reviewId: string) {
     const review = await this.reviewRepository.setReviewRemovedByAdmin(
       reviewId,
-      '',
+      null,
       false,
     );
     if (!review) {

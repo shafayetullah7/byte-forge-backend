@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ShopQueryService } from '@/modules/shop/application/queries/shop.query';
 import { ReviewRepository } from '../../repositories/review.repository';
 
@@ -24,20 +24,18 @@ export class ReportSellerReviewCommand {
       throw new NotFoundException('Shop not found');
     }
 
-    const review = await this.reviewRepository.getReviewByIdForSeller(reviewId);
-    if (!review?.product) {
-      throw new NotFoundException('Review not found');
+    const reason = params.reason.trim();
+    if (reason.length < 3 || reason.length > 255) {
+      throw new BadRequestException('Invalid review report reason');
     }
 
-    if (review.product.shopId !== shop.id) {
-      throw new NotFoundException('Review not found');
-    }
-
-    return this.reviewRepository.createReviewReport({
+    const report = await this.reviewRepository.createReviewReport({
       reviewId,
       reportedBySellerUserId: userId,
-      reason: params.reason,
+      reason,
       details: params.details,
     });
+    if (!report) throw new NotFoundException('Review not found');
+    return report;
   }
 }

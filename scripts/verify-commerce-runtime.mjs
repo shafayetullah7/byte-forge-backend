@@ -12,7 +12,9 @@ export async function verifyCommerceRuntime(db, schema, require) {
   const { PaymentRepository } = require('../dist/modules/payment/repositories/payment.repository');
   const { OrderPaymentService } = require('../dist/modules/payment/application/order-payment.service');
   const { CartRepository } = require('../dist/modules/cart/repositories/cart.repository');
-  const executor = { client: db, getExecutor: (tx) => tx ?? db };
+  const executor = { client: db, getExecutor: (tx) => tx ?? db, transaction: (callback) => db.transaction(callback) };
+  const { ReviewRepository } = require('../dist/modules/review/repositories/review.repository');
+  const reviews = new ReviewRepository(executor);
   const inventory = new InventoryRepository(executor);
   const commands = new InventoryCommandService(
     inventory,
@@ -147,6 +149,44 @@ export async function verifyCommerceRuntime(db, schema, require) {
     assert.equal(settled.amount, '3.00');
     assert.ok(settled.paidAt instanceof Date);
     assert.equal((await orders.getOrderById(fulfilled)).paymentStatus, settled.status);
+    // Review creation and reports share the real commerce fixtures.
+    const reviewItemId = randomUUID();
+    await db.transaction(async tx => {
+      await tx.update(schema.ordersTable).set({ status: 'DELIVERED' }).where(eq(schema.ordersTable.id, fulfilled));
+      await orders.createOrderItems([{
+        id: reviewItemId, orderId: fulfilled, variantId, productId,
+        productName: item.productName, quantity: 3, unitPrice: '1.00', subtotal: '3.00',
+      }], { tx });
+    });
+    const reviewInput = { userId, orderItemId: reviewItemId, rating: 5 };
+    assert.equal((await reviews.createVerifiedPurchaseReview({ ...reviewInput, userId: randomUUID() })).kind, 'NOT_FOUND');
+    const createdReviews = await Promise.allSettled(Array.from({ length: 4 }, () =>
+      reviews.createVerifiedPurchaseReview(reviewInput),
+    ));
+    const outcomes = createdReviews.map(result => {
+      if (result.status === 'rejected') throw result.reason;
+      return result.value;
+    });
+    assert.equal(outcomes.filter(result => result.kind === 'CREATED').length, 1);
+    assert.equal(outcomes.filter(result => result.kind === 'ALREADY_REVIEWED').length, 3);
+    const review = outcomes.find(result => result.kind === 'CREATED').review;
+    const reportInput = { reviewId: review.id, reportedBySellerUserId: userId, reason: 'Fixture report' };
+    assert.equal(await reviews.createReviewReport({ ...reportInput, reportedBySellerUserId: randomUUID() }), null);
+    const reportAttempts = await Promise.allSettled(Array.from({ length: 4 }, () =>
+      reviews.createReviewReport(reportInput),
+    ));
+    const reports = reportAttempts.map(result => {
+      if (result.status === 'rejected') throw result.reason;
+      return result.value;
+    });
+    assert.ok(reports.every(report => report && report.id === reports[0].id));
+    assert.equal((await reviews.listReviewReportsForReview(review.id)).length, 1);
+    assert.equal((await reviews.getProductReviewSummary(productId)).total, 1);
+    await db.update(schema.reviewsTable).set({ status: 'REJECTED', isFeatured: true }).where(eq(schema.reviewsTable.id, review.id));
+    assert.equal((await reviews.getProductReviewSummary(productId)).total, 0);
+    assert.equal((await reviews.listPublicProductReviews(productId)).data.length, 0);
+    assert.ok(!(await reviews.listFeaturedPublicReviews(100)).some(row => row.id === review.id));
+    console.log('Review database regression: buyer ownership, concurrent review/report submissions and public visibility verified.');
     console.log('Commerce database regression: checkout rollback, competing reservations, stock projection, cancellation, COD settlement, order numbering and guest-cart counts verified.');
   } finally {
     // Orders reference variants restrictively; delete them before the shop.

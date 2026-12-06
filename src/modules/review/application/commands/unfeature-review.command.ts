@@ -8,7 +8,7 @@ export class UnfeatureReviewCommand {
   async execute(reviewId: string) {
     const review = await this.reviewRepository.setReviewFeatured(
       reviewId,
-      '',
+      null,
       false,
     );
     if (!review) {
