@@ -1,10 +1,14 @@
 # Testing and Validation Guide
 
 ## Baseline Commands
-- Typecheck: `npx tsc --noEmit --incremental false`
+- Typecheck: `pnpm typecheck`
 - Lint: `pnpm lint`
 - Unit tests: `pnpm test`
-- E2E tests: `pnpm test:e2e`
+- HTTP contract tests: `pnpm test:e2e --runInBand` (isolated health routes, not full browser E2E)
+- TypeScript 6 compatibility API: `pnpm exec tsc6 --noEmit`
+- Build: `pnpm build`
+- Architecture: `node scripts/verify-module-graph.mjs` and `node scripts/verify-lint-boundaries.mjs`
+- Contract comparator tests: `node --test scripts/compare-openapi-contract.test.mjs`
 - Coverage: `pnpm test:cov`
 
 ## What to Run by Change Type
@@ -39,6 +43,10 @@
 - Auth guards and ownership checks still applied
 
 ## Fast Sanity for Local Iteration
-1. `npx tsc --noEmit --incremental false`
+1. `pnpm typecheck`
 2. run only nearest tests
 3. smoke invoke changed endpoint
+
+## CI and release verification
+
+The CI workflow is the canonical runnable definition for full HTTP, database migration/runtime, integration, production container and dependency checks. Full PostgreSQL fixtures require the disposable databases and environment used by CI; never point them at production. The historical OpenAPI archive is versioned in Git and compared against the actual runtime document. Route removals fail CI; other contract differences are reported for review. A green run is not a substitute for live provider, frontend/browser, backup/restore or load verification.

@@ -23,11 +23,16 @@ Docker development uses the host UID/GID (default 1000:1000); export APP_UID and
 ```bash
 pnpm lint
 pnpm typecheck
+pnpm exec tsc6 --noEmit
 pnpm test --runInBand
+pnpm test:e2e --runInBand
+node --test scripts/compare-openapi-contract.test.mjs
+node scripts/verify-module-graph.mjs
+node scripts/verify-lint-boundaries.mjs
 pnpm build
 ```
 
-Known modernization baseline failures are documented in [docs/modernization-baseline.md](docs/modernization-baseline.md). The existing end-to-end harness is not yet a verified integration test suite.
+The end-to-end Jest suite verifies the isolated HTTP health contract; CI additionally runs full application HTTP smoke, disposable PostgreSQL integration and migration checks, production-image tests, and dependency gates. See [testing and validation](docs/testing-and-validation.md) and [modernization verification](docs/modernization-verification.md) for scope and outstanding work.
 
 ## Production image (local build only)
 
@@ -37,10 +42,14 @@ Copy .env.production.example to .env.production and replace placeholders when co
 pnpm docker:prod:build
 ```
 
-The production container runs as the image's non-root node user, has no host source bind mount, and PostgreSQL has no published host port. Database access is through the Compose network. No automated deployment is configured in this branch. Do not start production services or apply production migrations as part of modernization. Contabo deployment and centralized observability are deferred.
+The production container runs as the image's non-root node user, has no host source bind mount, and PostgreSQL has no published host port. Database access is through the Compose network. Set PORT to the container listener and APP_EXTERNAL_PORT to the published host port. GET /health is liveness; GET /health/ready checks database connectivity. Production migrations are an explicit operator step. No automated deployment is configured in this branch. Do not start production services or apply production migrations as part of modernization. Contabo deployment and centralized observability are deferred.
 
 ## Documentation
 
 - [Architecture](docs/architecture.md)
 - [API conventions](docs/api-contract-conventions.md)
-- [Modernization baseline](docs/modernization-baseline.md)
+- [Modernization baseline (historical)](docs/modernization-baseline.md)
+- [Modernization verification and release readiness](docs/modernization-verification.md)
+- [Architecture modernization](docs/modernization-architecture.md)
+- [Security and compatibility changes](docs/modernization-security.md)
+- [Historical OpenAPI baseline provenance](scripts/baselines/README.md)

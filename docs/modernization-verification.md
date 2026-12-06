@@ -53,3 +53,28 @@ Phase 11.6 run 47611792929 passed 12 of 13 jobs, including the production-image,
 The comparator previously discarded legitimate schema property names such as description and title while stripping documentation annotations, and only validated references encountered in overlapping operations. Preserve dictionary keys and validate local references throughout the candidate document; test annotation-only changes, property changes, new and unused components, recursive and escaped references, unresolved historical references and removed routes. CI runs these tests using Node's built-in test runner. No production code, dependencies or migrations are changed in this step.
 
 The comparison remains a structural change report, not a proof of backwards compatibility. Review the reported request/response changes and known intentional security and validation changes with clients before deployment. The historical artifact expires January 4, 2027; Phase 12 must replace the temporary branch-specific comparison with a durable reviewed baseline. Existing architecture lint warnings, external-provider live integration, production load testing and actual deployment/restore verification remain outstanding. Do not silently downgrade the gates or suppress warnings to claim readiness.
+
+## 12. Final cleanup and consolidation
+
+### 12.1 Verification infrastructure and documentation
+
+Phase 11.7 run 47612237252 passed 12 jobs; its container job was cancelled by a newer push, not a reported test failure. The preceding complete run 47611993716 passed all 13 jobs. The corrected comparator passed all five tests and again reported 232 historical operations, 233 candidate operations, zero removals, one addition and 54 operations with structural differences. One historical reference is unresolved. Run 47612237252 passed 118 unit suites (590 tests), and the production audit gate reported one low and two moderate vulnerabilities. Do not describe these as a clean audit or complete API compatibility.
+
+The original Phase 5 OpenAPI archive is now retained under scripts/baselines/phase5-openapi.zip, with the extracted document's SHA-256 checked by CI. It is the exact original artifact, not a reconstructed schema or approved new contract. Remove the branch-specific comparison and the artifact-download dependency; perform comparison on all CI refs, including main pushes and pull requests. The one-time read-only recovery workflow is removed. The historical unresolved reference remains recorded rather than silently repaired.
+
+Separate the legacy import error rule from the schema import warning rule: the earlier flat ESLint config overrode the error rule in most application files. Add a configuration regression check to the lint job. Before this correction, CI reported 108 schema import warnings (shop 23, catalog 17, subscription 16, auth 9, order 9, libs 9, cart 6, inventory 6, user 5, media 2, review 2, search 2, content 1, payment 1). Do not promote all warnings to errors or move working cross-domain code merely to satisfy folders; address ownership debt incrementally with regression coverage.
+
+README and testing documentation now distinguish isolated HTTP tests, full application smoke, disposable database verification and deployment checks. The structural architecture overview lists 16 modules and the removed legacy directories. Remove inactive commented-out DATABASE_URL configuration without changing runtime configuration. Keep the reviewed version-specific pnpm release-age exceptions and dual TypeScript setup until a dedicated verified dependency/tooling update; neither is an unreviewed override.
+
+### 12.2 Cumulative review and merge preparation
+
+At a21ffea, the branch was 288 commits ahead of main and 191 ahead of dev, with zero commits behind either. The full Git tree had no src/api, src/common or src/_repositories files. Compared with dev, migration history is byte-identical. Compared with main, eight existing forward SQL migrations and eight associated snapshots are present, and the migration journal differs; no existing SQL or snapshot blob is changed or removed. These are inherited from the development history, not Phase 12 migrations. The modernization migration-history gate checks the original 90 migration SQL files, snapshots and journal prefix. Do not merge or deploy without reviewing the intended release base, especially the changes inherited from dev.
+
+### Release checklist (pending unless verified against final HEAD)
+
+- Complete all CI jobs on final branch HEAD; retain links and evidence.
+- Review all 54 reported contract differences against actual client expectations; verify cookie/CSRF, pagination and input validation changes with storefront/admin clients. A stable historical baseline is not acceptance of the differences.
+- Review the three reported dependency findings and accept or remediate explicitly; retain high/critical audit gate.
+- Confirm target database history and backup/restore using a non-production rehearsal before applying forward migrations; never reset or regenerate existing migration history.
+- Confirm production secrets, trusted reverse proxy, TLS, OIDC callbacks, real Stripe/Gemini/Cloudinary/SMTP behavior as applicable, and production resource measurements. No live credentials or server changes were used in modernization.
+- Confirm the merge target and whether to retain or remove checkpoint branches. No branch deletion or merge is part of this cleanup.

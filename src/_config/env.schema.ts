@@ -1,4 +1,3 @@
-// src/config/env.schema.ts
 import { z } from 'zod';
 import { parseAllowedOrigins } from '@/libs/security/allowed-origins';
 import { parseTrustedProxies } from '@/libs/security/trusted-proxies';
@@ -49,7 +48,6 @@ export const envSchema = z
     DB_NAME: z.string(),
     DB_SSL: z.enum(['true', 'false']).default('false'),
 
-    // DATABASE_URL: z.string().url().optional(),
     // === Docker Compose ===
     COMPOSE_PROJECT_NAME: z.string(),
     APP_EXTERNAL_PORT: z.coerce.number().int().min(1).max(65535),
@@ -70,8 +68,6 @@ export const envSchema = z
     CLOUDINARY_CLOUD_NAME: z.string().nonempty().max(255),
     CLOUDINARY_API_KEY: z.string().nonempty().max(255),
     CLOUDINARY_API_SECRET: z.string().nonempty().max(255),
-
-    // === JWT Secrets (admin only) ===
 
     // === Session & Cookie ===
     SESSION_MAX_AGE: z.coerce.number(),
@@ -235,14 +231,4 @@ export const envSchema = z
     OIDC_POST_LOGOUT_REDIRECT_URI:
       data.OIDC_POST_LOGOUT_REDIRECT_URI ?? 'http://localhost:3000/',
   }));
-// .transform((data) => {
-//   const dbUrl = data.DATABASE_URL;
-//   if (dbUrl) return data;
-//   const { DB_USER, DB_PASSWORD, DB_HOST, DB_PORT, DB_NAME } = data;
-//   return {
-//     ...data,
-//     DATABASE_URL: `postgres://${DB_USER}:${DB_PASSWORD}@${DB_HOST}:${DB_PORT}/${DB_NAME}`,
-//   };
-// });
-
 export type AppEnv = z.infer<typeof envSchema>;

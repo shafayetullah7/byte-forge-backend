@@ -1,8 +1,8 @@
-# Byte Forge Auth — Modular Monolith Architecture
+# Byte Forge Backend — Modular Monolith Architecture
 
 > **Refactor status:** Structural migration complete (2026-08-12). See [REFACTOR_COMPLETE.md](./REFACTOR_COMPLETE.md).
 
-> **Scope:** `byte-forge-auth` only.  
+> **Scope:** `byte-forge-backend` only.  
 > **Goal:** One deployable NestJS app with strict domain boundaries, clear layers, and a path to microservice extraction later — **without changing existing API routes or reducing transactional correctness.**
 
 Related docs:
@@ -24,8 +24,8 @@ This backend is a **modular monolith**:
 |----------|-------|
 | Deployable units | **One** (single NestJS process) |
 | Database | **One** PostgreSQL database (for now) |
-| Module boundaries | **Strong** — each domain owns its data and rules |
-| API surface | **Unchanged** — same `/api/v1/...` routes during refactor |
+| Module boundaries | **Domain-owned** — repository/facade boundaries are the target; documented legacy schema imports remain |
+| API surface | Existing versioned routes retained; see modernization verification for contract changes |
 | Auth migration (session → JWT v2) | **Out of scope** for structural refactor |
 
 **Admin, buyer, seller, and public are audiences — not domains.**  
@@ -36,7 +36,7 @@ Do not create an `AdminModule`. Put `admin-*.controller.ts` inside the domain th
 ## 2. Target folder structure
 
 ```
-byte-forge-auth/src/
+byte-forge-backend/src/
 ├── modules/                    # Business domains (target home for all features)
 │   ├── order/
 │   │   ├── order.module.ts
@@ -66,7 +66,9 @@ byte-forge-auth/src/
 │   ├── media/
 │   ├── location/
 │   ├── notification/
-│   └── platform/
+│   ├── platform/
+│   ├── subscription/
+│   └── search/
 ├── libs/                       # Infrastructure only (renamed from common/)
 │   ├── guards/
 │   ├── db/                     # DrizzleModule, DrizzleService (or keep _db at root)
@@ -85,7 +87,7 @@ byte-forge-auth/src/
 └── main.ts
 ```
 
-### Legacy paths (being removed)
+### Legacy paths (removed)
 
 | Legacy | Replacement |
 |--------|-------------|
@@ -94,7 +96,7 @@ byte-forge-auth/src/
 | `src/common/**` (infra) | `src/libs/**` |
 | `src/common/services/order/**` | `src/modules/order/application/**` |
 
-Migrate **one domain at a time** (strangler). Do not big-bang delete `src/api/` until each domain is moved.
+The structural migration is complete. Do not reintroduce these legacy paths.
 
 ---
 
@@ -116,6 +118,8 @@ Migrate **one domain at a time** (strangler). Do not big-bang delete `src/api/` 
 | **Location** | Divisions, districts | `PublicLocationController` |
 | **Notification** | Email, domain events | (internal; no HTTP or event listeners only) |
 | **Platform** | Health, i18n languages, seller analytics overview | `health`, `admin-languages`, `seller-analytics` |
+| **Subscription** | Seller entitlement, plans, invoices, coupons | Seller and admin subscription APIs |
+| **Search** | Marketplace search and suggestions | Public search API |
 
 ---
 
@@ -183,7 +187,7 @@ The root `schema/index.ts` re-exports all domains for `drizzle.config.ts`.
 2. **Never** import another module's schema from application services, controllers, or foreign repositories.
 3. Reorganizing schema **files** (move + re-export, no column changes) does **not** require a migration.
 4. Migration generation/execution remains **user-owned** — agents update schema source only.
-5. **ESLint** warns on `@/_db/drizzle/schema` imports outside `**/repositories/**` and `src/_db/**` (Phase 1+). Legacy violations are fixed during domain migration, not in one shot.
+5. **ESLint** independently rejects legacy path imports and warns on schema imports outside `**/repositories/**` and `src/_db/**`. CI verifies both effective rule configurations. Existing warnings remain explicit architectural debt.
 
 ```typescript
 // ✅ OK — inside modules/order/repositories/order.repository.ts
