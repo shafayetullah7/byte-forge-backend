@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assertLifecycleAllowed, composeInvocation, markerAction, resolveComposeMode } from './compose-command.mjs';
+import { assertLifecycleAllowed, composeInvocation, developmentVolume, markerAction, resolveComposeMode } from './compose-command.mjs';
 
 test('active marker takes precedence over NODE_ENV and defaults to development', () => {
   assert.equal(resolveComposeMode('active', { NODE_ENV: 'test' }, 'production\n'), 'production');
@@ -44,7 +44,7 @@ test('logs use the same Compose environment without executing a database command
   assert.deepEqual(composeInvocation('test', 'logs', {}).args, [
     'compose', '-f', 'docker-compose.yml', '--env-file', '.env.test', 'logs', '-f', 'app',
   ]);
-  assert.throws(() => composeInvocation('test', 'purge', {}), /Invalid Compose/);
+  assert.throws(() => composeInvocation('test', 'purge', {}), /restricted to development/);
 });
 
 test('all lifecycle commands retain the original Compose flags', () => {
@@ -58,7 +58,7 @@ test('all lifecycle commands retain the original Compose flags', () => {
     ['development', 'down', ['down']],
     ['test', 'down', ['down']],
     ['production', 'down', ['down']],
-    ['development', 'purge', ['down', '-v', '--remove-orphans', '--rmi', 'local']],
+    ['development', 'purge', ['down', '--remove-orphans', '--rmi', 'local']],
   ];
   for (const [mode, command, operation] of cases) {
     const { args } = composeInvocation(mode, command, {});
@@ -93,4 +93,30 @@ test('only successful matching shutdowns remove the marker', () => {
   assert.equal(markerAction('down', 1, 'development', 'development'), 'keep');
   assert.equal(markerAction('down', 0, 'production', 'development'), 'keep');
   assert.equal(markerAction('up', 0, 'development', 'development'), 'keep');
+});
+
+test('purge resolves only the development database volume, never every Compose volume', () => {
+  const config = {
+    volumes: {
+      pgdata_development: { name: 'project_pgdata_development' },
+      pgdata_test: { name: 'project_pgdata_test' },
+      pgdata_production: { name: 'project_pgdata_production' },
+    },
+    services: {
+      db: { volumes: [{ type: 'volume', source: 'pgdata_development', target: '/var/lib/postgresql/data' }] },
+    },
+  };
+  assert.equal(developmentVolume(config), 'project_pgdata_development');
+  assert.throws(() => developmentVolume({
+    ...config,
+    volumes: { ...config.volumes, pgdata_development: { name: 'project_pgdata_production' } },
+  }), /Cannot verify/);
+  assert.throws(() => developmentVolume({
+    ...config,
+    services: { db: { volumes: [] } },
+  }), /Cannot verify/);
+  assert.throws(() => developmentVolume({
+    ...config,
+    volumes: { ...config.volumes, pgdata_development: { name: 'external', external: true } },
+  }), /Cannot verify/);
 });

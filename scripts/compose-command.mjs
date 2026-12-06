@@ -11,7 +11,7 @@ const commands = {
   seed: ['exec', 'app', 'pnpm', 'run', 'db:seed'],
   logs: ['logs', '-f', 'app'],
   down: ['down'],
-  purge: ['down', '-v', '--remove-orphans', '--rmi', 'local'],
+  purge: ['down', '--remove-orphans', '--rmi', 'local'],
 };
 
 export function resolveComposeMode(requested, env, marker) {
@@ -61,6 +61,32 @@ export function assertLifecycleAllowed(mode, command, marker, env) {
   }
 }
 
+export function developmentVolume(config) {
+  const volumes = config.volumes ?? {};
+  const development = volumes.pgdata_development;
+  const mounts = config.services?.db?.volumes ?? [];
+  const databaseMount = mounts.find(mount => mount.target === '/var/lib/postgresql/data');
+  if (!development?.name || development.external ||
+      development.name === volumes.pgdata_test?.name ||
+      development.name === volumes.pgdata_production?.name ||
+      databaseMount?.type !== 'volume' || databaseMount.source !== 'pgdata_development') {
+    throw new Error('Cannot verify an isolated development database volume.');
+  }
+  return development.name;
+}
+
+function resolveDevelopmentVolume(invocation) {
+  const args = invocation.args.slice(0, invocation.args.indexOf('down'));
+  const result = spawnSync('docker', [...args, 'config', '--format', 'json'], {
+    env: invocation.env,
+    encoding: 'utf8',
+    stdio: ['inherit', 'pipe', 'inherit'],
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error('Could not resolve the development Compose configuration.');
+  return developmentVolume(JSON.parse(result.stdout));
+}
+
 export function markerAction(command, status, marker, mode) {
   if (status !== 0) return 'keep';
   return (command === 'down' || command === 'purge') && marker?.trim() === mode ? 'remove' : 'keep';
@@ -93,6 +119,7 @@ function main() {
   const invocation = composeInvocation(mode, command, process.env);
   // Keep the marker on interrupted/failed startup: Compose may have created containers.
   if (command === 'up') writeFileSync(markerPath, `${mode}\n`);
+  const volume = command === 'purge' ? resolveDevelopmentVolume(invocation) : undefined;
   const result = spawnSync('docker', invocation.args, {
     env: invocation.env,
     stdio: 'inherit',
@@ -101,6 +128,21 @@ function main() {
   if (result.signal) {
     process.kill(process.pid, result.signal);
     return;
+  }
+  if (volume && result.status === 0) {
+    const removed = spawnSync('docker', ['volume', 'rm', volume], {
+      env: invocation.env,
+      stdio: 'inherit',
+    });
+    if (removed.error) throw removed.error;
+    if (removed.signal) {
+      process.kill(process.pid, removed.signal);
+      return;
+    }
+    if (removed.status !== 0) {
+      process.exitCode = removed.status ?? 1;
+      return;
+    }
   }
   if (markerAction(command, result.status, readMarkerAfterLifecycle(command), mode) === 'remove') {
     rmSync(markerPath, { force: true });
