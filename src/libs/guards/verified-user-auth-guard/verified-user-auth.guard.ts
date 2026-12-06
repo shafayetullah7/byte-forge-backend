@@ -33,7 +33,10 @@ export class VerifiedUserAuthGuard implements CanActivate {
     }
 
     const shop = await this.shopQueryService.getShopByOwnerId(auth.user.id);
-    request.user = { ...auth, shop: shop ?? undefined };
+    request.user = {
+      ...auth,
+      shop: shop?.ownerId === auth.user.id ? shop : undefined,
+    };
 
     return true;
   }

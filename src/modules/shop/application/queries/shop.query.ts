@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { TLockTransaction } from '@/libs/db/types';
 import { ShopRepository } from '../../repositories/shop.repository';
 
 /**
@@ -12,8 +13,8 @@ export class ShopQueryService {
     return this.shopRepository.getShopByOwnerId(ownerId);
   }
 
-  getShopById(id: string) {
-    return this.shopRepository.getShopById(id);
+  getShopById(id: string, transaction?: TLockTransaction) {
+    return this.shopRepository.getShopById(id, transaction);
   }
 
   getShopBySlug(slug: string) {

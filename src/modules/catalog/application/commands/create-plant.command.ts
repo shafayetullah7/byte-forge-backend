@@ -73,6 +73,17 @@ export class CreatePlantCommand {
       ProductStatusEnum.DRAFT) as TProductStatus;
 
     return this.db.transaction(async (tx) => {
+      const shop = await this.shopQueryService.getShopById(shopId, {
+        tx,
+        lock: true,
+      });
+      if (!shop || shop.ownerId !== userId) {
+        throw new CustomException({
+          message: this.i18n.t('message.error.shopNotFound', { lang }),
+          statusCode: HttpStatus.NOT_FOUND,
+          errorCode: ErrorCode.NOT_FOUND,
+        });
+      }
       if (targetStatus === ProductStatusEnum.ACTIVE) {
         await assertPlantPublishEntitlement(
           this.checkSellerSubscription,
@@ -87,7 +98,13 @@ export class CreatePlantCommand {
       this.validateMediaDuplicates(dto, lang);
 
       // === 2. Pre-verification draft cap (trust gate; independent of subscription) ===
-      await this.assertPreVerificationDraftCap(shopId, targetStatus, tx, lang);
+      await this.assertPreVerificationDraftCap(
+        shopId,
+        shop.isVerified,
+        targetStatus,
+        tx,
+        lang,
+      );
 
       // === 3. Collect and validate ALL media IDs ===
       const allMediaIds = this.collectAllMediaIds(dto);
@@ -220,6 +237,7 @@ export class CreatePlantCommand {
 
   private async assertPreVerificationDraftCap(
     shopId: string,
+    isVerified: boolean,
     targetStatus: TProductStatus,
     tx: DrizzleTx,
     lang: string,
@@ -228,8 +246,7 @@ export class CreatePlantCommand {
       return;
     }
 
-    const shop = await this.shopQueryService.getShopById(shopId);
-    if (!shop?.isVerified) {
+    if (!isVerified) {
       const [{ total }] = await tx
         .select({ total: count() })
         .from(productsTable)

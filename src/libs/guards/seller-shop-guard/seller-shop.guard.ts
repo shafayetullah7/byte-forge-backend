@@ -15,7 +15,7 @@ export class SellerShopGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<RequestWithUser>();
     const auth = request.user;
 
-    if (!auth?.shop) {
+    if (!auth?.user || !auth.shop || auth.shop.ownerId !== auth.user.id) {
       throw new ForbiddenException('No active shop found for this seller');
     }
 

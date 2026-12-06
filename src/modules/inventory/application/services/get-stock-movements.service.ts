@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { and, eq, inArray, gte, lte, desc } from 'drizzle-orm';
+import { and, count, eq, inArray, gte, lte, desc } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import {
   inventoryMovementsTable,
@@ -53,7 +53,15 @@ export class GetStockMovementsService {
           productVariantsTable,
           eq(inventoryTable.variantId, productVariantsTable.id),
         )
-        .where(eq(productVariantsTable.productId, productId))
+        .where(
+          and(
+            eq(productVariantsTable.productId, productId),
+            eq(inventoryTable.shopId, shopId),
+            filters.variantId
+              ? eq(productVariantsTable.id, filters.variantId)
+              : undefined,
+          ),
+        )
         .execute();
 
       if (inventoryRecords.length === 0) {
@@ -100,7 +108,7 @@ export class GetStockMovementsService {
 
       // Get total count
       const countResult = await this.db.client
-        .select({ count: this.db.client.$count(inventoryMovementsTable) })
+        .select({ count: count() })
         .from(inventoryMovementsTable)
         .where(whereClause)
         .execute();
@@ -112,7 +120,10 @@ export class GetStockMovementsService {
         .select()
         .from(inventoryMovementsTable)
         .where(whereClause)
-        .orderBy(desc(inventoryMovementsTable.createdAt))
+        .orderBy(
+          desc(inventoryMovementsTable.createdAt),
+          desc(inventoryMovementsTable.id),
+        )
         .limit(limit)
         .offset((page - 1) * limit)
         .execute();

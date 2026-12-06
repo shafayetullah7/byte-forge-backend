@@ -91,9 +91,9 @@ describe('admin token and session binding', () => {
       secret: accessSecret,
       expiresIn: '1h',
     });
-    await expect(setup().service.verifyAccessToken(legacy)).resolves.toMatchObject(
-      claims,
-    );
+    await expect(
+      setup().service.verifyAccessToken(legacy),
+    ).resolves.toMatchObject(claims);
     await expect(
       setup(true).service.verifyAccessToken(legacy),
     ).rejects.toThrow();

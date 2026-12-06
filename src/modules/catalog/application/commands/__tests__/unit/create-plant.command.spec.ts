@@ -45,7 +45,7 @@ describe('CreatePlantCommand pre-verification draft cap', () => {
     shopQueryService = {
       getShopById: jest
         .fn()
-        .mockResolvedValue({ id: shopId, isVerified: false }),
+        .mockResolvedValue({ id: shopId, ownerId: userId, isVerified: false }),
     };
     entitlement = { execute: jest.fn().mockResolvedValue({ active: false }) };
     i18n = {
@@ -80,6 +80,20 @@ describe('CreatePlantCommand pre-verification draft cap', () => {
     );
   });
 
+  it('rejects a different shop owner before any product or quota work', async () => {
+    shopQueryService.getShopById.mockResolvedValueOnce({
+      id: shopId,
+      ownerId: 'other-user',
+      isVerified: true,
+    });
+
+    await expect(
+      command.execute(shopId, userId, minimalDto as never, lang),
+    ).rejects.toMatchObject({ statusCode: HttpStatus.NOT_FOUND });
+    expect(entitlement.execute).not.toHaveBeenCalled();
+    expect(tx.select).not.toHaveBeenCalled();
+  });
+
   it('blocks the 11th draft when the shop is not verified', async () => {
     await expect(
       command.execute(shopId, userId, minimalDto as never, lang),
@@ -97,6 +111,7 @@ describe('CreatePlantCommand pre-verification draft cap', () => {
   it('does not enforce the cap for verified shops', async () => {
     shopQueryService.getShopById.mockResolvedValue({
       id: shopId,
+      ownerId: userId,
       isVerified: true,
     });
 
@@ -126,7 +141,10 @@ describe('CreatePlantCommand pre-verification draft cap', () => {
       expect.any(Date),
       tx,
     );
-    expect(shopQueryService.getShopById).not.toHaveBeenCalled();
+    expect(shopQueryService.getShopById).toHaveBeenCalledWith(shopId, {
+      tx,
+      lock: true,
+    });
     expect(tx.select).not.toHaveBeenCalled();
   });
 });

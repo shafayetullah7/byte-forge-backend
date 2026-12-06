@@ -3,6 +3,7 @@ import {
   CanActivate,
   ExecutionContext,
   HttpStatus,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { AccessUserAuth } from '@/libs/types';
@@ -17,8 +18,8 @@ export class EmailVerifiedGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<RequestWithUser>();
     const auth = request.user;
 
-    if (!auth) {
-      return true; // Let other guards handle auth
+    if (!auth?.user) {
+      throw new UnauthorizedException('Authentication required');
     }
 
     if (!auth.user.emailVerifiedAt) {
