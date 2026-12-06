@@ -100,6 +100,29 @@ const refresh = document.paths['/api/v1/admin/auth/refresh'].post;
 assert.deepEqual(refresh.security, [{ adminRefreshCookie: [] }]);
 assert.ok(refresh.parameters.some(p => p.in === 'header' && p.name === 'x-xsrf-token' && p.required));
 assert.ok(!document.paths['/api/v1/admin/auth/login'].post.security?.length);
+assert.equal(document.components.securitySchemes.userAccessCookie.name, 'bfAccessToken');
+assert.equal(document.components.securitySchemes.userRefreshCookie.name, 'bfRefreshToken');
+assert.equal(document.components.securitySchemes.guestCookie.name, 'guestToken');
+function assertUserSecurity(operation) {
+  assert.ok(operation.security.some(entry => Object.hasOwn(entry, 'JWT-auth')));
+  assert.ok(operation.security.some(entry => Object.hasOwn(entry, 'userAccessCookie')));
+  assert.ok(!operation.security.some(entry => Object.keys(entry).length === 0));
+}
+for (const path of ['/api/v1/user/profile', '/api/v1/user/auth/oidc-check', '/api/v1/user/seller/plants', '/api/v1/user/buyer/reviews']) {
+  assertUserSecurity(document.paths[path].get);
+}
+for (const path of ['/api/v1/user/buyer/checkout/place-order', '/api/v1/user/buyer/checkout/price-breakdown']) {
+  assertUserSecurity(document.paths[path].post);
+}
+const cartGet = document.paths['/api/v1/user/buyer/cart'].get;
+assert.ok(cartGet.security.some(entry => Object.keys(entry).length === 0));
+assert.ok(cartGet.security.some(entry => Object.hasOwn(entry, 'guestCookie')));
+const cartPost = document.paths['/api/v1/user/buyer/cart/items'].post;
+assert.ok(cartPost.parameters.some(p => p.in === 'header' && p.name === 'x-xsrf-token'));
+assert.deepEqual(document.paths['/api/v1/user/auth/oidc/refresh'].post.security, [{ userRefreshCookie: [] }]);
+for (const path of ['/api/v1/tree-categories', '/api/v1/tags', '/api/v1/campaigns/feed', '/api/v1/locations/divisions', '/api/v1/payment-methods', '/api/v1/shops', '/api/v1/shops/{slug}/reviews']) {
+  assert.ok(!document.paths[path].get.security?.length, 'public route must not require credentials: ' + path);
+}
 
 // Validate every local OpenAPI reference; prevents regression of the pagination
 // response component defect found during the NestJS validation migration.

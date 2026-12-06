@@ -18,11 +18,7 @@ export const ApiAuth = () =>
 
 /** Guest carts can start without an existing cookie; middleware issues one. */
 export const ApiCartAuth = () =>
-  applyDecorators(
-    ApiAuth(),
-    ApiCookieAuth('guestCookie'),
-    ApiSecurity({}),
-  );
+  applyDecorators(ApiAuth(), ApiCookieAuth('guestCookie'), ApiSecurity({}));
 
 /** Cart mutations require CSRF even when a bearer token is supplied. */
 export const ApiCartCsrf = () =>
@@ -30,7 +26,7 @@ export const ApiCartCsrf = () =>
     name: 'x-xsrf-token',
     required: false,
     description:
-      'Must match the bf-xsrf-token cookie; alternatively submit xsrf or _csrf in the request body.',
+      'Must match the bf-xsrf-token cookie. Form fields xsrf or _csrf are accepted where supported; access-cookie authentication requires the header.',
   });
 
 /** OIDC refresh requires the refresh cookie and matching CSRF token. */

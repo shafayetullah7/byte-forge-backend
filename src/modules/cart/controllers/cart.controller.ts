@@ -313,7 +313,7 @@ export class CartController {
   @ApiOperation({
     summary: 'Merge guest cart items',
     description:
-      "Merges guest cart items (from localStorage) into the authenticated user's cart",
+      'Merges locally stored items into the resolved guest or signed-in cart.',
   })
   @ApiOkResponseTyped(MergeCartResultDto, 'Cart merged successfully')
   @ApiUnauthorizedResponse()

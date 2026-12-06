@@ -16,7 +16,6 @@ import { ResponseService } from '@/libs/modules/response/response.service';
 import { OrderCartIntegration } from '@/libs/integrations/order';
 import {
   ApiAuth,
-  ApiCartAuth,
   ApiCartCsrf,
   ApiOkResponseTyped,
 } from '@/libs/decorators/swagger.decorators';
@@ -44,12 +43,12 @@ export class BuyerCheckoutController {
     private readonly cartIntegration: OrderCartIntegration,
   ) {}
 
-  @ApiCartAuth()
+  @ApiAuth()
   @ApiCartCsrf()
   @ApiOperation({
     summary: 'Calculate price breakdown',
     description:
-      'Calculates the complete price breakdown for selected cart items including items subtotal, per-shop shipping costs, tax, and total based on the shipping address district.',
+      'Calculates the complete price breakdown for selected cart items using the signed-in buyer's shipping address district. Guest checkout is not supported.',
   })
   @ApiOkResponseTyped(
     PriceBreakdownResponseDto,
