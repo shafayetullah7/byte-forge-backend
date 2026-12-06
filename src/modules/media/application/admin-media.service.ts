@@ -32,11 +32,7 @@ export class AdminMediaService {
       allowedMimeTypes: TAllowedMimeType[];
     },
   ): Promise<TMedia> {
-    validateMediaUpload(
-      file,
-      options.allowedMimeTypes,
-      10 * 1024 * 1024,
-    );
+    validateMediaUpload(file, options.allowedMimeTypes, 10 * 1024 * 1024);
 
     let cloudinaryUpload: UploadApiResponse;
     try {

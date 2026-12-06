@@ -7,9 +7,7 @@ export function validateMediaUpload(
   maxBytes: number,
 ): void {
   if (!allowedMimeTypes.includes(file.mimetype as TAllowedMimeType)) {
-    throw new BadRequestException(
-      `File type ${file.mimetype} is not allowed`,
-    );
+    throw new BadRequestException(`File type ${file.mimetype} is not allowed`);
   }
   if (
     !Buffer.isBuffer(file.buffer) ||
