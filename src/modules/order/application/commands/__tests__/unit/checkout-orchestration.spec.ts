@@ -56,11 +56,7 @@ describe('checkout orchestration regression', () => {
       ]),
       getDistrictTranslatedName: jest.fn().mockResolvedValue('District'),
       createOrderGroup: jest.fn().mockResolvedValue({ id: groupId }),
-      nextOrderNumber: jest
-        .fn()
-        .mockResolvedValueOnce('BF-2026-12-0001')
-        .mockResolvedValueOnce('BF-2026-12-0002'),
-      createOrder: jest
+      createNumberedOrder: jest
         .fn()
         .mockResolvedValueOnce({
           id: 'order-a',

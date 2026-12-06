@@ -248,11 +248,8 @@ export class PlaceOrderCommand {
       for (const [shopId, shopItems] of shopGroups) {
         const { subtotal, shipping, tax, total } = totalsByShop.get(shopId)!;
 
-        const orderNumber = await this.orderRepository.nextOrderNumber({ tx });
-
-        const order = await this.orderRepository.createOrder(
+        const order = await this.orderRepository.createNumberedOrder(
           {
-            orderNumber,
             userId: params.userId,
             shopId,
             groupId: orderGroup.id,

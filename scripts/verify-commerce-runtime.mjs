@@ -34,8 +34,8 @@ export async function verifyCommerceRuntime(db, schema, require) {
     assert.equal(variant.availableQuantity, row.quantity - row.reservedQuantity);
     return row;
   };
-  const createOrder = async (tx, id, group) => orders.createOrder({
-    id, orderNumber: await orders.nextOrderNumber({ tx }), userId, shopId,
+  const createOrder = async (tx, id, group) => orders.createNumberedOrder({
+    id, userId, shopId,
     groupId: group, subtotal: '3.00', total: '3.00', paymentMethod: 'COD',
   }, { tx });
   try {
@@ -117,9 +117,14 @@ export async function verifyCommerceRuntime(db, schema, require) {
     assert.equal((await orders.getOrderById(winner)).status, 'CANCELLED');
 
     // Allocate order numbers concurrently without a shared inventory lock.
-    const numbered = await Promise.all(Array.from({ length: 3 }, () =>
+    const allocations = await Promise.allSettled(Array.from({ length: 3 }, () =>
       db.transaction(tx => createOrder(tx, randomUUID(), null)),
     ));
+    // Await every worker before cleanup, including when a worker fails.
+    const numbered = allocations.map(result => {
+      if (result.status === 'rejected') throw result.reason;
+      return result.value;
+    });
     assert.equal(new Set(numbered.map(order => order.orderNumber)).size, 3);
 
     const fulfilled = numbered[0].id;

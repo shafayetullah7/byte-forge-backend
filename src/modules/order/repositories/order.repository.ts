@@ -39,7 +39,7 @@ import { districtsTable } from '@/_db/drizzle/schema/location/district.schema';
 import { districtTranslationsTable } from '@/_db/drizzle/schema/location/district.translation.schema';
 import { shopShippingRatesTable } from '@/_db/drizzle/schema/shop/shop.shipping-rates.schema';
 import { TOrderStatus, TPaymentStatus } from '@/_db/drizzle/enum';
-import { Injectable } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import type { DrizzleTx, TLockTransaction } from '@/libs/db/types';
 import { Order } from '../domain/order.entity';
 import { OrderGroup } from '../domain/order-group.entity';
@@ -87,6 +87,37 @@ export class OrderRepository {
       .returning()
       .execute();
     return mapOrderRowToEntity(order);
+  }
+
+  /**
+   * Allocate and insert together. The unique index is the final arbiter even
+   * if another writer wins the candidate number after allocation.
+   */
+  async createNumberedOrder(
+    data: Omit<TNewOrder, 'orderNumber'>,
+    transaction: { tx: DrizzleTx },
+  ): Promise<Order> {
+    const { tx } = transaction;
+    const first = await this.nextOrderNumber(transaction);
+    const separator = first.lastIndexOf('-') + 1;
+    const prefix = first.slice(0, separator);
+    let counter = BigInt(first.slice(separator));
+
+    for (let attempt = 0; attempt < 16; attempt++) {
+      const orderNumber = `${prefix}${String(counter).padStart(4, '0')}`;
+      const [row] = await tx
+        .insert(ordersTable)
+        .values({ ...data, orderNumber })
+        .onConflictDoNothing({ target: ordersTable.orderNumber })
+        .returning()
+        .execute();
+      if (row) return mapOrderRowToEntity(row);
+
+      // Only order-number conflicts are ignored. Other constraint violations
+      // still abort checkout; no payment, stock or cart writes are replayed.
+      counter += 1n;
+    }
+    throw new ServiceUnavailableException('Unable to allocate an order number');
   }
 
   async getOrderById(id: string): Promise<Order | undefined> {

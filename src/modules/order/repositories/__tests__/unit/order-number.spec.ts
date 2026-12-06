@@ -28,4 +28,63 @@ describe('OrderRepository order number allocation', () => {
       tx.select.mock.invocationCallOrder[0],
     );
   });
+
+  it('recovers an occupied number without replaying the outer transaction', async () => {
+    const repository = new OrderRepository({} as never);
+    jest
+      .spyOn(repository, 'nextOrderNumber')
+      .mockResolvedValue('BF-2026-12-9999');
+    const execute = jest
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        { id: 'order', orderNumber: 'BF-2026-12-10000' },
+      ]);
+    const values = jest.fn().mockReturnValue({
+      onConflictDoNothing: jest.fn().mockReturnValue({
+        returning: jest.fn().mockReturnValue({ execute }),
+      }),
+    });
+    const tx = { insert: jest.fn().mockReturnValue({ values }) } as never;
+    const data = {
+      userId: 'buyer',
+      shopId: 'shop',
+      total: '1.00',
+      subtotal: '1.00',
+    };
+    const order = await repository.createNumberedOrder(data, { tx });
+    expect(order.orderNumber).toBe('BF-2026-12-10000');
+    expect(values).toHaveBeenNthCalledWith(1, {
+      ...data,
+      orderNumber: 'BF-2026-12-9999',
+    });
+    expect(values).toHaveBeenNthCalledWith(2, {
+      ...data,
+      orderNumber: 'BF-2026-12-10000',
+    });
+  });
+
+  it('bounds repeated number collisions', async () => {
+    const repository = new OrderRepository({} as never);
+    jest
+      .spyOn(repository, 'nextOrderNumber')
+      .mockResolvedValue('BF-2026-12-0001');
+    const execute = jest.fn().mockResolvedValue([]);
+    const tx = {
+      insert: jest.fn().mockReturnValue({
+        values: jest.fn().mockReturnValue({
+          onConflictDoNothing: jest.fn().mockReturnValue({
+            returning: jest.fn().mockReturnValue({ execute }),
+          }),
+        }),
+      }),
+    } as never;
+    await expect(
+      repository.createNumberedOrder(
+        { userId: 'buyer', shopId: 'shop', total: '1.00', subtotal: '1.00' },
+        { tx },
+      ),
+    ).rejects.toThrow('Unable to allocate an order number');
+    expect(execute).toHaveBeenCalledTimes(16);
+  });
 });
