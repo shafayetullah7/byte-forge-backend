@@ -1,8 +1,10 @@
+import {
+  findPlantForShop,
+  setPlantStatus,
+} from '../../repositories/plant-record.persistence';
 import { assertPlantPublishEntitlement } from '../utils/assert-plant-publish-entitlement';
 import { Injectable, HttpStatus } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import { productsTable } from '@/_db/drizzle/schema';
 import { ProductStatusEnum, TProductStatus } from '@/_db/drizzle/enum';
 import { PlantPublishValidator } from '@/modules/catalog/application/plant-publish.validator';
 import { I18nService } from 'nestjs-i18n';
@@ -31,13 +33,7 @@ export class UpdatePlantStatusCommand {
   ) {
     const shop = await this.resolveShop(userId, lang);
     return this.db.transaction(async (tx) => {
-      const product = await tx.query.productsTable.findFirst({
-        where: and(
-          eq(productsTable.id, plantId),
-          eq(productsTable.shopId, shop.id),
-          eq(productsTable.productType, 'plant'),
-        ),
-      });
+      const product = await findPlantForShop(plantId, shop.id, tx);
 
       if (!product) {
         throw new CustomException({
@@ -72,10 +68,7 @@ export class UpdatePlantStatusCommand {
         );
       }
 
-      await tx
-        .update(productsTable)
-        .set({ status: targetStatus })
-        .where(eq(productsTable.id, plantId));
+      await setPlantStatus(plantId, targetStatus, tx);
 
       return this.getSellerPlantByIdQuery.executeForShop(shop.id, plantId, tx);
     });

@@ -1,7 +1,9 @@
+import {
+  archivePlant,
+  findPlantForShop,
+} from '../../repositories/plant-record.persistence';
 import { Injectable, HttpStatus } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import { productsTable } from '@/_db/drizzle/schema';
 import { ProductStatusEnum } from '@/_db/drizzle/enum';
 import { I18nService } from 'nestjs-i18n';
 import { CustomException } from '@/libs/exceptions/custom.exception';
@@ -19,13 +21,7 @@ export class DeletePlantCommand {
   async execute(userId: string, plantId: string, lang: string) {
     const shop = await this.resolveShop(userId, lang);
     return this.db.transaction(async (tx) => {
-      const product = await tx.query.productsTable.findFirst({
-        where: and(
-          eq(productsTable.id, plantId),
-          eq(productsTable.shopId, shop.id),
-          eq(productsTable.productType, 'plant'),
-        ),
-      });
+      const product = await findPlantForShop(plantId, shop.id, tx);
 
       if (!product) {
         throw new CustomException({
@@ -39,13 +35,7 @@ export class DeletePlantCommand {
         return { id: product.id, status: product.status };
       }
 
-      const [updated] = await tx
-        .update(productsTable)
-        .set({ status: ProductStatusEnum.ARCHIVED })
-        .where(eq(productsTable.id, plantId))
-        .returning({ id: productsTable.id, status: productsTable.status });
-
-      return updated;
+      return archivePlant(plantId, tx);
     });
   }
 

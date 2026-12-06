@@ -12,8 +12,11 @@ import { ErrorCode } from '@/libs/modules/response/dto/error.schema';
 import { CreatePlantDto } from '../../controllers/dto/create-plant.dto';
 import { ProductStatusEnum, TProductStatus } from '@/_db/drizzle/enum';
 import { InventoryCommandService } from '@/modules/inventory/application/commands/inventory.command';
-import { productsTable } from '@/_db/drizzle/schema';
-import { and, count, eq, like } from 'drizzle-orm';
+import {
+  countPlantDrafts,
+  findProductBySlug,
+  findProductSlugsByPrefix,
+} from '../../repositories/plant-record.persistence';
 import { ShopQueryService } from '@/modules/shop/application/queries';
 import { PRE_VERIFICATION_DRAFT_CAP } from '../../catalog.constants';
 import { PlantPublishValidator } from '../plant-publish.validator';
@@ -261,16 +264,7 @@ export class CreatePlantCommand {
     }
 
     if (!isVerified) {
-      const [{ total }] = await tx
-        .select({ total: count() })
-        .from(productsTable)
-        .where(
-          and(
-            eq(productsTable.shopId, shopId),
-            eq(productsTable.productType, 'plant'),
-            eq(productsTable.status, ProductStatusEnum.DRAFT),
-          ),
-        );
+      const total = await countPlantDrafts(shopId, tx);
 
       if (total >= PRE_VERIFICATION_DRAFT_CAP) {
         throw new CustomException({
@@ -289,9 +283,7 @@ export class CreatePlantCommand {
     tx: DrizzleTx,
     lang: string,
   ): Promise<string> {
-    const existing = await tx.query.productsTable.findFirst({
-      where: eq(productsTable.slug, slug),
-    });
+    const existing = await findProductBySlug(slug, tx);
 
     if (existing) {
       throw new CustomException({
@@ -334,10 +326,7 @@ export class CreatePlantCommand {
   ): Promise<string> {
     const base = this.generateSlug(baseName);
 
-    const existing = await tx.query.productsTable.findMany({
-      where: like(productsTable.slug, `${base}%`),
-      columns: { slug: true },
-    });
+    const existing = await findProductSlugsByPrefix(base, tx);
 
     if (existing.length === 0) return base;
 

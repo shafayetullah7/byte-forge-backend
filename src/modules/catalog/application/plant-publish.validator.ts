@@ -1,11 +1,10 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
 import { I18nService } from 'nestjs-i18n';
 import {
-  plantDetailsTable,
-  productTranslationsTable,
-  productVariantsTable,
-} from '@/_db/drizzle/schema';
+  findActiveProductVariants,
+  findEnglishProductTranslation,
+  findPlantDetails,
+} from '../repositories/plant-record.persistence';
 import { CustomException } from '@/libs/exceptions/custom.exception';
 import { ErrorCode } from '@/libs/modules/response/dto/error.schema';
 import type { DrizzleTx } from '@/libs/db/types';
@@ -33,12 +32,7 @@ export class PlantPublishValidator {
       });
     }
 
-    const enTranslation = await tx.query.productTranslationsTable.findFirst({
-      where: and(
-        eq(productTranslationsTable.productId, productId),
-        eq(productTranslationsTable.locale, 'en'),
-      ),
-    });
+    const enTranslation = await findEnglishProductTranslation(productId, tx);
 
     if (!enTranslation?.name?.trim()) {
       errors.push({
@@ -47,9 +41,7 @@ export class PlantPublishValidator {
       });
     }
 
-    const details = await tx.query.plantDetailsTable.findFirst({
-      where: eq(plantDetailsTable.productId, productId),
-    });
+    const details = await findPlantDetails(productId, tx);
 
     if (!details?.categoryId) {
       errors.push({
@@ -72,12 +64,7 @@ export class PlantPublishValidator {
       }
     }
 
-    const activeVariants = await tx.query.productVariantsTable.findMany({
-      where: and(
-        eq(productVariantsTable.productId, productId),
-        eq(productVariantsTable.isActive, true),
-      ),
-    });
+    const activeVariants = await findActiveProductVariants(productId, tx);
 
     const hasPricedVariant = activeVariants.some(
       (v) => parseFloat(v.price) > 0,
