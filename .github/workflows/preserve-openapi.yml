@@ -1,0 +1,23 @@
+name: Preserve historical OpenAPI artifact (one-time)
+on:
+  push:
+    branches: [refactor/backend-modernization]
+    paths: ['.github/workflows/preserve-openapi.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preserve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Export verified public contract artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api repos/${{ github.repository }}/actions/artifacts/15930563552/zip > "$RUNNER_TEMP/phase5.zip"
+          unzip -p "$RUNNER_TEMP/phase5.zip" backend-openapi.json > "$RUNNER_TEMP/phase5.json"
+          echo '3c50293ab1936ca45d4e2c59831aa2b7e4f52b5cb9f3b786885ce843993a3680  '"$RUNNER_TEMP/phase5.json" | sha256sum --check
+          base64 -w 512 "$RUNNER_TEMP/phase5.zip" | sed 's/^/PHASE5_BASE64 /'
