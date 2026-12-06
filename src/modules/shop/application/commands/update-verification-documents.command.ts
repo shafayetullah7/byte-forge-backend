@@ -148,7 +148,7 @@ export class UpdateVerificationDocumentsCommand {
       await this.shopRepository.updateShopEntity(shop, tx);
 
       const updatePayload: UpdateVerificationDto & {
-        status: ShopVerificationStatusEnum.PENDING;
+        status: typeof ShopVerificationStatusEnum.PENDING;
         rejectionReason: null;
         adminNotes: null;
         verifiedAt: null;
