@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { DrizzleModule } from '@/_db/drizzle/drizzle.module';
+import { MediaModule } from '@/modules/media/media.module';
+import { ContentMediaService } from './application/services/content-media.service';
 import { ShopModule } from '@/modules/shop/shop.module';
 import { SubscriptionModule } from '@/modules/subscription/subscription.module';
 import {
@@ -48,7 +50,7 @@ import {
 import { ArticleRepository, CampaignRepository } from './repositories';
 
 @Module({
-  imports: [DrizzleModule, ShopModule, SubscriptionModule],
+  imports: [DrizzleModule, ShopModule, SubscriptionModule, MediaModule],
   controllers: [
     SellerArticlesController,
     AdminArticlesController,
@@ -59,6 +61,7 @@ import { ArticleRepository, CampaignRepository } from './repositories';
     PublicCampaignsFeedController,
   ],
   providers: [
+    ContentMediaService,
     ArticleRepository,
     CampaignRepository,
     ContentQueryService,

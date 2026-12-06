@@ -1,3 +1,4 @@
+import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import {
   BadRequestException,
   Injectable,
@@ -13,31 +14,36 @@ export class RejectArticleCommand {
   constructor(
     private readonly articleRepository: ArticleRepository,
     private readonly getAdminArticleQuery: GetAdminArticleQuery,
+    private readonly db: DrizzleService,
   ) {}
 
   async execute(articleId: string, adminId: string, dto: RejectArticleDto) {
-    const article = await this.articleRepository.findByIdForAdmin(articleId);
-    if (!article) {
-      throw new NotFoundException('Article not found');
-    }
-    if (article.moderationStatus !== ShopContentModerationStatusEnum.PENDING) {
-      throw new BadRequestException('Only pending articles can be rejected');
-    }
+    return this.db.transaction(async (tx) => {
+      await this.articleRepository.lockArticle(articleId, tx);
+      const article = await this.articleRepository.findByIdForAdmin(articleId, tx);
+      if (!article) {
+        throw new NotFoundException('Article not found');
+      }
+      if (article.moderationStatus !== ShopContentModerationStatusEnum.PENDING) {
+        throw new BadRequestException('Only pending articles can be rejected');
+      }
 
-    const updated = await this.articleRepository.updateModerationStatus(
-      articleId,
-      ShopContentModerationStatusEnum.REJECTED,
-      {
-        rejectedReason: dto.reason,
-        moderatedByAdminId: adminId,
-        moderatedAt: new Date(),
-      },
-    );
+      const updated = await this.articleRepository.updateModerationStatus(
+        articleId,
+        ShopContentModerationStatusEnum.REJECTED,
+        {
+          rejectedReason: dto.reason,
+          moderatedByAdminId: adminId,
+          moderatedAt: new Date(),
+        },
+        tx,
+      );
 
-    if (!updated) {
-      throw new NotFoundException('Article not found');
-    }
+      if (!updated) {
+        throw new NotFoundException('Article not found');
+      }
 
-    return this.getAdminArticleQuery.execute(articleId);
+      return this.getAdminArticleQuery.execute(articleId, tx);
+    });
   }
 }

@@ -14,6 +14,7 @@ import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { DrizzleTx } from '@/_db/drizzle/types';
 import {
   shopArticlesTable,
+  shopTable,
   shopArticleTranslationsTable,
 } from '@/_db/drizzle/schema/shop';
 import { ShopContentModerationStatusEnum } from '@/_db/drizzle/enum';
@@ -34,6 +35,29 @@ export type {
 @Injectable()
 export class ArticleRepository {
   constructor(private readonly db: DrizzleService) {}
+
+  async lockShop(shopId: string, tx: DrizzleTx) {
+    const [shop] = await tx
+      .select()
+      .from(shopTable)
+      .where(eq(shopTable.id, shopId))
+      .for('update');
+    return shop;
+  }
+
+  async lockArticle(articleId: string, tx: DrizzleTx, shopId?: string) {
+    const [article] = await tx
+      .select({ id: shopArticlesTable.id })
+      .from(shopArticlesTable)
+      .where(
+        and(
+          eq(shopArticlesTable.id, articleId),
+          shopId ? eq(shopArticlesTable.shopId, shopId) : undefined,
+        ),
+      )
+      .for('update');
+    return article;
+  }
 
   async listByShopId(shopId: string, query: SellerArticleListQuery) {
     const { page, limit, search, moderationStatus, sortOrder = 'desc' } = query;
@@ -197,8 +221,8 @@ export class ArticleRepository {
     };
   }
 
-  findByIdForAdmin(articleId: string) {
-    return this.db.client.query.shopArticlesTable.findFirst({
+  findByIdForAdmin(articleId: string, tx?: DrizzleTx) {
+    return this.db.getExecutor(tx).query.shopArticlesTable.findFirst({
       where: eq(shopArticlesTable.id, articleId),
       with: {
         translations: true,
@@ -247,7 +271,9 @@ export class ArticleRepository {
     baseName: string,
     tx?: DrizzleTx,
   ): Promise<string> {
-    const base = slugifyShopContentName(baseName) || 'article';
+    const base =
+      slugifyShopContentName(baseName).slice(0, 240).replace(/-+$/, '') ||
+      'article';
     let candidate = base;
     let suffix = 2;
     while (await this.slugExists(shopId, candidate, undefined, tx)) {
@@ -278,19 +304,19 @@ export class ArticleRepository {
     shopId: string,
     articleId: string,
     data: Partial<typeof shopArticlesTable.$inferInsert>,
-    translations?: ArticleTranslationInput,
+    translations?: Partial<ArticleTranslationInput>,
     tx?: DrizzleTx,
   ) {
     const run = async (executor: DrizzleTx) => {
-      await executor
-        .update(shopArticlesTable)
-        .set(data)
-        .where(
-          and(
-            eq(shopArticlesTable.id, articleId),
-            eq(shopArticlesTable.shopId, shopId),
-          ),
-        );
+      if (!(await this.lockArticle(articleId, executor, shopId))) {
+        return undefined;
+      }
+      if (Object.values(data).some((value) => value !== undefined)) {
+        await executor
+          .update(shopArticlesTable)
+          .set(data)
+          .where(eq(shopArticlesTable.id, articleId));
+      }
       if (translations) {
         await this.upsertTranslations(articleId, translations, executor);
       }
@@ -302,11 +328,12 @@ export class ArticleRepository {
 
   async upsertTranslations(
     articleId: string,
-    translations: ArticleTranslationInput,
+    translations: Partial<ArticleTranslationInput>,
     tx: DrizzleTx,
   ) {
     for (const locale of ARTICLE_LOCALES) {
       const t = translations[locale];
+      if (!t) continue;
       await tx
         .insert(shopArticleTranslationsTable)
         .values({
@@ -330,8 +357,8 @@ export class ArticleRepository {
     }
   }
 
-  async deleteArticle(shopId: string, articleId: string) {
-    return this.db.client
+  async deleteArticle(shopId: string, articleId: string, tx?: DrizzleTx) {
+    return this.db.getExecutor(tx)
       .delete(shopArticlesTable)
       .where(
         and(
@@ -351,8 +378,9 @@ export class ArticleRepository {
       moderatedAt?: Date | null;
       publishedAt?: Date | null;
     },
+    tx?: DrizzleTx,
   ) {
-    const [updated] = await this.db.client
+    const [updated] = await this.db.getExecutor(tx)
       .update(shopArticlesTable)
       .set({
         moderationStatus: status,
@@ -370,8 +398,9 @@ export class ArticleRepository {
     articleId: string,
     isEditorsPick: boolean,
     adminId: string | null,
+    tx?: DrizzleTx,
   ) {
-    const [updated] = await this.db.client
+    const [updated] = await this.db.getExecutor(tx)
       .update(shopArticlesTable)
       .set({
         isEditorsPick,

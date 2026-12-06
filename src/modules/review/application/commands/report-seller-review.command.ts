@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { ShopQueryService } from '@/modules/shop/application/queries/shop.query';
 import { ReviewRepository } from '../../repositories/review.repository';
 

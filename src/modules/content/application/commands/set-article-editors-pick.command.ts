@@ -1,3 +1,4 @@
+import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import {
   BadRequestException,
   Injectable,
@@ -12,32 +13,37 @@ export class SetArticleEditorsPickCommand {
   constructor(
     private readonly articleRepository: ArticleRepository,
     private readonly getAdminArticleQuery: GetAdminArticleQuery,
+    private readonly db: DrizzleService,
   ) {}
 
   async execute(articleId: string, adminId: string, isEditorsPick: boolean) {
-    const article = await this.articleRepository.findByIdForAdmin(articleId);
-    if (!article) {
-      throw new NotFoundException('Article not found');
-    }
-    if (
-      isEditorsPick &&
-      article.moderationStatus !== ShopContentModerationStatusEnum.APPROVED
-    ) {
-      throw new BadRequestException(
-        "Only approved articles can be marked as editor's pick",
+    return this.db.transaction(async (tx) => {
+      await this.articleRepository.lockArticle(articleId, tx);
+      const article = await this.articleRepository.findByIdForAdmin(articleId, tx);
+      if (!article) {
+        throw new NotFoundException('Article not found');
+      }
+      if (
+        isEditorsPick &&
+        article.moderationStatus !== ShopContentModerationStatusEnum.APPROVED
+      ) {
+        throw new BadRequestException(
+          "Only approved articles can be marked as editor's pick",
+        );
+      }
+
+      const updated = await this.articleRepository.setEditorsPick(
+        articleId,
+        isEditorsPick,
+        isEditorsPick ? adminId : null,
+        tx,
       );
-    }
 
-    const updated = await this.articleRepository.setEditorsPick(
-      articleId,
-      isEditorsPick,
-      isEditorsPick ? adminId : null,
-    );
+      if (!updated) {
+        throw new NotFoundException('Article not found');
+      }
 
-    if (!updated) {
-      throw new NotFoundException('Article not found');
-    }
-
-    return this.getAdminArticleQuery.execute(articleId);
+      return this.getAdminArticleQuery.execute(articleId, tx);
+    });
   }
 }

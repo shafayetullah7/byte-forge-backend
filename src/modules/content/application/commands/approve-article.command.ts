@@ -1,3 +1,4 @@
+import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import {
   BadRequestException,
   Injectable,
@@ -12,32 +13,37 @@ export class ApproveArticleCommand {
   constructor(
     private readonly articleRepository: ArticleRepository,
     private readonly getAdminArticleQuery: GetAdminArticleQuery,
+    private readonly db: DrizzleService,
   ) {}
 
   async execute(articleId: string, adminId: string) {
-    const article = await this.articleRepository.findByIdForAdmin(articleId);
-    if (!article) {
-      throw new NotFoundException('Article not found');
-    }
-    if (article.moderationStatus !== ShopContentModerationStatusEnum.PENDING) {
-      throw new BadRequestException('Only pending articles can be approved');
-    }
+    return this.db.transaction(async (tx) => {
+      await this.articleRepository.lockArticle(articleId, tx);
+      const article = await this.articleRepository.findByIdForAdmin(articleId, tx);
+      if (!article) {
+        throw new NotFoundException('Article not found');
+      }
+      if (article.moderationStatus !== ShopContentModerationStatusEnum.PENDING) {
+        throw new BadRequestException('Only pending articles can be approved');
+      }
 
-    const updated = await this.articleRepository.updateModerationStatus(
-      articleId,
-      ShopContentModerationStatusEnum.APPROVED,
-      {
-        rejectedReason: null,
-        moderatedByAdminId: adminId,
-        moderatedAt: new Date(),
-        publishedAt: article.publishedAt ?? new Date(),
-      },
-    );
+      const updated = await this.articleRepository.updateModerationStatus(
+        articleId,
+        ShopContentModerationStatusEnum.APPROVED,
+        {
+          rejectedReason: null,
+          moderatedByAdminId: adminId,
+          moderatedAt: new Date(),
+          publishedAt: article.publishedAt ?? new Date(),
+        },
+        tx,
+      );
 
-    if (!updated) {
-      throw new NotFoundException('Article not found');
-    }
+      if (!updated) {
+        throw new NotFoundException('Article not found');
+      }
 
-    return this.getAdminArticleQuery.execute(articleId);
+      return this.getAdminArticleQuery.execute(articleId, tx);
+    });
   }
 }

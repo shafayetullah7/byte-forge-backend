@@ -30,3 +30,7 @@ Cross-shop offers for home and `/offers` (BL-01). Returns paginated items:
 ## Module graph
 
 `ContentModule` → `ShopModule` (one-way). Exports `ContentQueryService` only.
+
+### Article consistency
+
+Seller mutations lock the shop row before the article row, including slug allocation. Admin moderation locks the article row. Validation, translations, cover-image reference changes and response reads share one transaction. Partial language updates preserve omitted languages. Cover images must belong to the shop owner; usage counters are maintained for newly changed references. Existing historical counters are not backfilled by this change.
