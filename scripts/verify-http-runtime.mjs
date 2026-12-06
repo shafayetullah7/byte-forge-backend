@@ -85,6 +85,8 @@ const swagger = await request('/swagger-json');
 assert.equal(swagger.status, 200);
 const document = await swagger.json();
 assert.ok(document.openapi);
+assert.equal(document.servers?.[0]?.url, '/', 'OpenAPI server must not duplicate the API path prefix');
+assert.equal(document.components?.securitySchemes?.['JWT-auth']?.scheme, 'bearer');
 
 // Validate every local OpenAPI reference; prevents regression of the pagination
 // response component defect found during the NestJS validation migration.

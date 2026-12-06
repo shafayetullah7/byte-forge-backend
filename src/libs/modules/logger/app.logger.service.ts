@@ -1,5 +1,6 @@
 import { Injectable, LoggerService } from '@nestjs/common';
 import * as winston from 'winston';
+import { AppConfigService } from '@/libs/modules/app-config/app-config.service';
 
 function safeLogLine(value: string): string {
   return value.replace(/[\r\n\t]/g, ' ').slice(0, 4096);
@@ -15,11 +16,11 @@ interface LogInfo {
 
 @Injectable()
 export class AppLoggerService implements LoggerService {
-  private logger: winston.Logger;
+  private readonly logger: winston.Logger;
 
-  constructor() {
+  constructor(config: AppConfigService) {
     this.logger = winston.createLogger({
-      level: process.env.NODE_ENV === 'production' ? 'info' : 'debug',
+      level: config.nodeEnv === 'production' ? 'info' : 'debug',
       format: winston.format.combine(
         winston.format.timestamp(),
         winston.format.errors({ stack: true }),

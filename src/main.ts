@@ -7,7 +7,8 @@ import { VersioningType } from '@nestjs/common';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 import cookieParser = require('cookie-parser');
 import { AppConfigService } from './libs/modules/app-config/app-config.service';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { setupSwagger } from './_config/swagger';
+
 function logOidcContract(
   logger: AppLoggerService,
   appConfig: AppConfigService,
@@ -73,98 +74,7 @@ async function bootstrap() {
     credentials: true,
   });
 
-  // Swagger configuration
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('ByteForge E-Commerce API')
-    .setDescription(
-      `
-## About ByteForge API
-
-A comprehensive e-commerce platform API for buying and selling plants online.
-
-### Features
-- 🏪 Multi-vendor shop management
-- 🌱 Plant catalog with variants
-- 📦 Order management (coming soon)
-- 🏷️ Taxonomy & categorization
-- 📱 Media management
-
-### Authentication
-
-All protected endpoints require JWT authentication via Bearer token.
-
-### Rate Limits
-- Standard endpoints: 100 requests/minute
-- Bulk operations: 10 requests/minute
-
-### Error Handling
-
-All errors follow a standard format:
-
-\`\`\`json
-{
-  "statusCode": 400,
-  "message": "Validation failed",
-  "errorCode": "VALIDATION_ERROR",
-  "details": [
-    { "field": "email", "message": "Invalid email format" }
-  ],
-  "timestamp": "2026-03-11T10:00:00Z"
-}
-\`\`\`
-`,
-    )
-    .setVersion('1.0')
-    .addServer('http://localhost:3000/api', 'Local Development')
-    .setContact(
-      'ByteForge API Support',
-      'https://byteforge.com/support',
-      'api-support@byteforge.com',
-    )
-    .setLicense('Proprietary', 'https://byteforge.com/license')
-    .addBearerAuth(
-      {
-        type: 'http',
-        scheme: 'bearer',
-        bearerFormat: 'JWT',
-        name: 'JWT',
-        description: 'Enter JWT token',
-        in: 'header',
-      },
-      'JWT-auth',
-    )
-    .addTag(
-      '🚀 Getting Started',
-      'API overview, authentication, and error handling',
-    )
-    .addTag(
-      '👤 User Auth',
-      'User registration, login, logout, OTP verification',
-    )
-    .addTag('👤 User Profile', 'Get and update user profile')
-    .addTag(
-      '🔐 Password Reset',
-      'Request password reset, verify OTP, set new password',
-    )
-    .addTag(
-      '🏪 Seller - Shop Setup',
-      'Apply for seller, manage shop details and branding',
-    )
-    .addTag('🌱 Seller - Plant Catalog', 'Create, read, update, delete plants')
-    .addTag('📁 Media', 'Upload, delete, and manage media files')
-    .addTag('🔐 Admin Auth', 'Admin login, refresh token, logout')
-    .addTag(
-      '🏪 Admin - Shop Management',
-      'Verify, suspend, deactivate, reactivate shops',
-    )
-    .addTag('🏷️ Admin - Taxonomy', 'Manage categories, tags, and tag groups')
-    .addTag('🌍 Admin - Languages', 'Manage supported languages')
-    .addTag('🏪 Public - Shops', 'Browse shops without authentication')
-    .addTag('📂 Public - Categories', 'Browse category tree and details')
-    .build();
-
-  const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('swagger', app, swaggerDocument);
+  setupSwagger(app);
 
   await app.listen(appConfig.port, '0.0.0.0');
 }

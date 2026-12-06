@@ -17,6 +17,7 @@ import { ResponseModule } from './libs/modules/response/response.module';
 
 import { EmailModule } from './libs/modules/email/email.module';
 import { AppConfigModule } from './libs/modules/app-config/app-config.module';
+import { AppConfigService } from './libs/modules/app-config/app-config.service';
 import { AllExceptionsFilter } from './libs/exception-filters/all.exception.filter';
 import { createNativeSchemaPipe } from './libs/schemas/native-schema.pipe';
 import { MediaModule } from './modules/media/media.module';
@@ -111,6 +112,8 @@ import { SearchModule } from './modules/search/search.module';
   ],
 })
 export class AppModule implements NestModule {
+  constructor(private readonly config: AppConfigService) {}
+
   configure(consumer: MiddlewareConsumer) {
     consumer.apply(GuestTokenMiddleware).forRoutes('*path');
 
@@ -121,7 +124,7 @@ export class AppModule implements NestModule {
           {
             // Skip logging successful responses in production to reduce noise
             skip: (req, res) => {
-              if (process.env.NODE_ENV === 'production') {
+              if (this.config.nodeEnv === 'production') {
                 return res.statusCode < 400; // Only log errors in production
               }
               return false; // Log everything in development

@@ -1,0 +1,55 @@
+import type { INestApplication } from '@nestjs/common';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+
+export function setupSwagger(app: INestApplication): void {
+  const config = new DocumentBuilder()
+    .setTitle('ByteForge E-Commerce API')
+    .setDescription(
+      [
+        'Multi-vendor plant marketplace API: shops, catalog, inventory, orders, payments, subscriptions and reviews.',
+        'User sign-in uses OIDC; admin sign-in uses local credentials. Browser sessions use HTTP-only cookies. Protected mutations require the applicable CSRF token and origin checks.',
+        'Request limits depend on the endpoint. Errors use the standard response envelope with success, message, error, statusCode and timestamp fields.',
+      ].join('\n\n'),
+    )
+    .setVersion('1.0')
+    // Paths already include /api/v1; use the current origin, not another API prefix.
+    .addServer('/', 'Current API server')
+    .addBearerAuth(
+      {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        name: 'JWT',
+        description: 'Access token where supported by the endpoint',
+        in: 'header',
+      },
+      'JWT-auth',
+    )
+    .addTag(
+      '🚀 Getting Started',
+      'API overview, authentication, and error handling',
+    )
+    .addTag(
+      '👤 User Auth',
+      'OIDC sign-in, session checks, refresh and logout',
+    )
+    .addTag('👤 User Profile', 'Get and update user profile')
+    .addTag(
+      '🏪 Seller - Shop Setup',
+      'Apply for seller, manage shop details and branding',
+    )
+    .addTag('🌱 Seller - Plant Catalog', 'Create, read, update, delete plants')
+    .addTag('📁 Media', 'Upload, delete, and manage media files')
+    .addTag('🔐 Admin Auth', 'Admin login, refresh token, logout')
+    .addTag(
+      '🏪 Admin - Shop Management',
+      'Verify, suspend, deactivate, reactivate shops',
+    )
+    .addTag('🏷️ Admin - Taxonomy', 'Manage categories, tags, and tag groups')
+    .addTag('🌍 Admin - Languages', 'Manage supported languages')
+    .addTag('🏪 Public - Shops', 'Browse shops without authentication')
+    .addTag('📂 Public - Categories', 'Browse category tree and details')
+    .build();
+
+  SwaggerModule.setup('swagger', app, SwaggerModule.createDocument(app, config));
+}
