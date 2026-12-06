@@ -222,6 +222,52 @@ export async function verifyCommerceRuntime(db, schema, require) {
     assert.equal(submittedArticle.moderationStatus, 'PENDING');
     await assert.rejects(updateArticle.execute(shopId, article.id, { category: 'Changed' }), /cannot be edited/);
     console.log('Article database regression: unique concurrent slugs, partial language updates and moderation state guards verified.');
+    const { CampaignRepository } = require('../dist/modules/content/repositories/campaign.repository');
+    const { CreateCampaignCommand } = require('../dist/modules/content/application/commands/create-campaign.command');
+    const { UpdateCampaignCommand } = require('../dist/modules/content/application/commands/update-campaign.command');
+    const { SubmitCampaignCommand } = require('../dist/modules/content/application/commands/submit-campaign.command');
+    const { ArchiveCampaignCommand } = require('../dist/modules/content/application/commands/archive-campaign.command');
+    const { DeleteCampaignCommand } = require('../dist/modules/content/application/commands/delete-campaign.command');
+    const campaigns = new CampaignRepository(executor);
+    const createCampaign = new CreateCampaignCommand(campaigns, executor, contentMedia);
+    const updateCampaign = new UpdateCampaignCommand(campaigns, executor, contentMedia);
+    const submitCampaign = new SubmitCampaignCommand(campaigns, executor);
+    const archiveCampaign = new ArchiveCampaignCommand(campaigns, executor);
+    const deleteCampaign = new DeleteCampaignCommand(campaigns, executor, contentMedia);
+    const campaignInput = {
+      type: 'DISCOUNT', startDate: '2030-01-01T00:00:00Z',
+      endDate: '2030-02-01T00:00:00Z', productIds: [productId],
+      translations: { en: { title: 'Fixture campaign' }, bn: { title: 'Bengali campaign' } },
+    };
+    const createdCampaigns = await Promise.all(Array.from({ length: 3 }, () =>
+      createCampaign.execute(shopId, campaignInput),
+    ));
+    assert.equal(new Set(createdCampaigns.map(row => row.slug)).size, 3);
+    const campaign = createdCampaigns[0];
+    const editedCampaign = await updateCampaign.execute(shopId, campaign.id, {
+      translations: { en: { title: 'Updated campaign' } },
+    });
+    assert.equal(editedCampaign.translations.en.title, 'Updated campaign');
+    assert.deepEqual(editedCampaign.translations.bn, campaign.translations.bn);
+    assert.deepEqual(editedCampaign.productIds, [productId]);
+    await assert.rejects(updateCampaign.execute(shopId, campaign.id, {
+      startDate: '2030-03-01T00:00:00Z',
+    }), /End date must be after start date/);
+    await assert.rejects(updateCampaign.execute(shopId, campaign.id, {
+      productIds: [randomUUID()],
+    }), /products are invalid or not active/);
+    const submissions = await Promise.allSettled([
+      submitCampaign.execute(shopId, campaign.id, 'ACTIVE'),
+      submitCampaign.execute(shopId, campaign.id, 'ACTIVE'),
+    ]);
+    assert.equal(submissions.filter(result => result.status === 'fulfilled').length, 1);
+    assert.match(String(submissions.find(result => result.status === 'rejected').reason), /cannot be submitted/);
+    await assert.rejects(updateCampaign.execute(shopId, campaign.id, { discountPercent: 10 }), /cannot be edited/);
+    const archivedCampaign = await archiveCampaign.execute(shopId, campaign.id);
+    assert.equal(archivedCampaign.moderationStatus, 'ARCHIVED');
+    await deleteCampaign.execute(shopId, campaign.id);
+    assert.equal(await campaigns.findByIdForShop(shopId, campaign.id), undefined);
+    console.log('Campaign database regression: concurrent creation/submission, partial translations, date and product validation, archive and delete verified.');
     console.log('Commerce database regression: checkout rollback, competing reservations, stock projection, cancellation, COD settlement, order numbering and guest-cart counts verified.');
   } finally {
     // Orders reference variants restrictively; delete them before the shop.

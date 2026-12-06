@@ -48,6 +48,29 @@ export type {
 export class CampaignRepository {
   constructor(private readonly db: DrizzleService) {}
 
+  async lockShop(shopId: string, tx: DrizzleTx) {
+    const [shop] = await tx
+      .select()
+      .from(shopTable)
+      .where(eq(shopTable.id, shopId))
+      .for('update');
+    return shop;
+  }
+
+  async lockCampaign(campaignId: string, tx: DrizzleTx, shopId?: string) {
+    const [campaign] = await tx
+      .select({ id: shopCampaignsTable.id })
+      .from(shopCampaignsTable)
+      .where(
+        and(
+          eq(shopCampaignsTable.id, campaignId),
+          shopId ? eq(shopCampaignsTable.shopId, shopId) : undefined,
+        ),
+      )
+      .for('update');
+    return campaign;
+  }
+
   async listByShopId(shopId: string, query: SellerCampaignListQuery) {
     const { page, limit, search, moderationStatus, sortOrder = 'desc' } = query;
     const offset = (page - 1) * limit;
@@ -226,8 +249,8 @@ export class CampaignRepository {
     };
   }
 
-  findByIdForAdmin(campaignId: string) {
-    return this.db.client.query.shopCampaignsTable.findFirst({
+  findByIdForAdmin(campaignId: string, tx?: DrizzleTx) {
+    return this.db.getExecutor(tx).query.shopCampaignsTable.findFirst({
       where: eq(shopCampaignsTable.id, campaignId),
       with: {
         translations: true,
@@ -315,7 +338,7 @@ export class CampaignRepository {
     shopId: string,
     campaignId: string,
     data: Partial<typeof shopCampaignsTable.$inferInsert>,
-    translations?: CampaignTranslationInput,
+    translations?: Partial<CampaignTranslationInput>,
     productIds?: string[],
     tx?: DrizzleTx,
   ) {
@@ -346,11 +369,12 @@ export class CampaignRepository {
 
   async upsertTranslations(
     campaignId: string,
-    translations: CampaignTranslationInput,
+    translations: Partial<CampaignTranslationInput>,
     tx: DrizzleTx,
   ) {
     for (const locale of CAMPAIGN_LOCALES) {
       const t = translations[locale];
+      if (!t) continue;
       await tx
         .insert(shopCampaignTranslationsTable)
         .values({
@@ -388,8 +412,9 @@ export class CampaignRepository {
       .values(productIds.map((productId) => ({ campaignId, productId })));
   }
 
-  async deleteCampaign(shopId: string, campaignId: string) {
-    return this.db.client
+  async deleteCampaign(shopId: string, campaignId: string, tx?: DrizzleTx) {
+    return this.db
+      .getExecutor(tx)
       .delete(shopCampaignsTable)
       .where(
         and(
@@ -416,7 +441,9 @@ export class CampaignRepository {
           inArray(productsTable.id, productIds),
           eq(productsTable.status, ProductStatusEnum.ACTIVE),
         ),
-      );
+      )
+      .orderBy(asc(productsTable.id))
+      .for('share');
     return rows.length === productIds.length;
   }
 
@@ -428,8 +455,10 @@ export class CampaignRepository {
       moderatedByAdminId?: string | null;
       moderatedAt?: Date | null;
     },
+    tx?: DrizzleTx,
   ) {
-    const [updated] = await this.db.client
+    const [updated] = await this.db
+      .getExecutor(tx)
       .update(shopCampaignsTable)
       .set({
         moderationStatus: status,
