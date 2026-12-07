@@ -98,15 +98,18 @@ describe('WishlistRepository', () => {
         shop: { status: ShopStatusEnum.SUSPENDED },
       },
     },
-  ])('conceals unavailable variants before inserting a wishlist item', async (variant) => {
-    const { repository, tx } = setup();
-    tx.query.productVariantsTable.findFirst.mockResolvedValueOnce(variant);
+  ])(
+    'conceals unavailable variants before inserting a wishlist item',
+    async (variant) => {
+      const { repository, tx } = setup();
+      tx.query.productVariantsTable.findFirst.mockResolvedValueOnce(variant);
 
-    await expect(repository.addItem('user', 'variant')).rejects.toThrow(
-      NotFoundException,
-    );
-    expect(tx.insert).not.toHaveBeenCalled();
-  });
+      await expect(repository.addItem('user', 'variant')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(tx.insert).not.toHaveBeenCalled();
+    },
+  );
 
   it('does not create a wishlist when removing from an empty one', async () => {
     const { repository, tx, lock } = setup();

@@ -1,5 +1,5 @@
 import { ProductStatusEnum, ShopStatusEnum } from '@/_db/drizzle/enum';
-import { mapWishlistItem } from '../wishlist.mapper';
+import { mapWishlistItem } from '../../wishlist.mapper';
 
 describe('wishlist visibility', () => {
   it('retains the removable saved item but hides unpublished product data', () => {

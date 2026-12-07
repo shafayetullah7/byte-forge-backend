@@ -3,6 +3,8 @@ import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { CartQueryService } from '../queries/cart.query';
 import { CartCommandService } from './cart.command';
 import { lockCartOwner } from './lock-cart-owner';
+import { assertCartOwner } from './assert-cart-owner';
+import { MAX_CART_ITEM_QUANTITY } from '@/libs/cart/quantity.util';
 
 @Injectable()
 export class MergeGuestCartCommand {
@@ -37,6 +39,9 @@ export class MergeGuestCartCommand {
         return;
       }
 
+      assertCartOwner(guestCart, { guestToken });
+      if (userCart) assertCartOwner(userCart, { userId });
+
       if (!userCart) {
         await this.cartCommandService.updateCart(
           guestCart.id,
@@ -61,7 +66,12 @@ export class MergeGuestCartCommand {
         if (existingItem) {
           await this.cartCommandService.updateCartItem(
             existingItem.id,
-            { quantity: existingItem.quantity + item.quantity },
+            {
+              quantity: Math.min(
+                MAX_CART_ITEM_QUANTITY,
+                existingItem.quantity + item.quantity,
+              ),
+            },
             { tx },
           );
         } else {
@@ -69,7 +79,7 @@ export class MergeGuestCartCommand {
             {
               cartId: userCart.id,
               variantId: item.variantId,
-              quantity: item.quantity,
+              quantity: Math.min(MAX_CART_ITEM_QUANTITY, item.quantity),
             },
             { tx },
           );
