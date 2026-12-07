@@ -9,9 +9,11 @@ describe('automatic guest cart merge', () => {
     const queries = {
       getCartByUserId: jest.fn().mockResolvedValue(userCart),
       getCartByGuestToken: jest.fn().mockResolvedValue(guestCart),
-      getCartItemsByCartId: jest.fn().mockResolvedValue([
-        { id: 'guest-item', variantId: 'variant', quantity: 20 },
-      ]),
+      getCartItemsByCartId: jest
+        .fn()
+        .mockResolvedValue([
+          { id: 'guest-item', variantId: 'variant', quantity: 20 },
+        ]),
       getCartItem: jest.fn().mockResolvedValue({
         id: 'user-item',
         quantity: 990,

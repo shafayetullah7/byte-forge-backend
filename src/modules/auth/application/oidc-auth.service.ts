@@ -26,6 +26,8 @@ import type { OidcTokenResponse } from '@/libs/auth/oidc/oidc-token.types';
 import { CookieService } from '@/libs/modules/cookie/cookie.service';
 import { AppConfigService } from '@/libs/modules/app-config/app-config.service';
 import { OidcIdentityProvisionerService } from './oidc-identity-provisioner.service';
+import { MergeGuestCartCommand } from '@/modules/cart/application';
+import { isUuid } from '@/libs/utils/is-uuid.util';
 
 const PKCE_COOKIE_MAX_AGE_MS = 10 * 60 * 1000;
 
@@ -45,6 +47,7 @@ export class OidcAuthService {
     private readonly cookieService: CookieService,
     private readonly jwksClient: OidcJwksClientService,
     private readonly oidcProvisioner: OidcIdentityProvisionerService,
+    private readonly mergeGuestCart: MergeGuestCartCommand,
   ) {}
 
   beginLogin(res: Response, returnTo?: string): string {
@@ -115,8 +118,11 @@ export class OidcAuthService {
         throw new UnauthorizedException('OIDC token subject mismatch');
       }
 
+      let user: Awaited<
+        ReturnType<OidcIdentityProvisionerService['provisionFromToken']>
+      >;
       try {
-        await this.oidcProvisioner.provisionFromToken(context);
+        user = await this.oidcProvisioner.provisionFromToken(context);
       } catch (error) {
         this.cookieService.clearOidcPkceCookies(res);
         return buildOidcLoginErrorUrl(
@@ -125,6 +131,19 @@ export class OidcAuthService {
         );
       }
 
+      const guestToken: unknown = req.cookies?.guestToken;
+      if (typeof guestToken === 'string' && isUuid(guestToken)) {
+        try {
+          await this.mergeGuestCart.execute(user.id, guestToken);
+        } catch {
+          // Do not consume the browser's guest credential on a failed merge.
+          this.logger.warn('Guest cart migration failed during OIDC login');
+          this.cookieService.clearOidcPkceCookies(res);
+          return buildOidcLoginErrorUrl(frontendUrl, 'temporarily_unavailable');
+        }
+      }
+
+      this.cookieService.clearGuestTokenCookie(res);
       this.cookieService.setOidcSessionCookies(res, tokens);
       this.cookieService.clearOidcPkceCookies(res);
 
@@ -176,6 +195,7 @@ export class OidcAuthService {
 
     this.cookieService.clearOidcSessionCookies(res);
     this.cookieService.clearOidcPkceCookies(res);
+    this.cookieService.clearGuestTokenCookie(res);
 
     if (refreshToken) {
       await this.revokeRefreshToken(refreshToken);
@@ -213,6 +233,7 @@ export class OidcAuthService {
   beginFederatedLogout(_req: Request, res: Response): string {
     this.cookieService.clearOidcSessionCookies(res);
     this.cookieService.clearOidcPkceCookies(res);
+    this.cookieService.clearGuestTokenCookie(res);
 
     const postLogoutRedirectUri = this.appConfig.oidcPostLogoutRedirectUri;
     const issuer = this.appConfig.oidcIssuer.replace(/\/$/, '');
@@ -225,10 +246,11 @@ export class OidcAuthService {
     return `${issuer}/session/end?${params.toString()}`;
   }
 
-  /** Clear BF OIDC cookies only; IdP session may remain (fast re-login). */
+  /** Clear storefront credentials; IdP session may remain (fast re-login). */
   endLocalSession(res: Response): void {
     this.cookieService.clearOidcSessionCookies(res);
     this.cookieService.clearOidcPkceCookies(res);
+    this.cookieService.clearGuestTokenCookie(res);
   }
 
   private isAllDevicesFederatedLogout(req: Request): boolean {

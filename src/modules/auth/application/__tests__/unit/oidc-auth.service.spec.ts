@@ -10,10 +10,12 @@ import { CookieService } from '@/libs/modules/cookie/cookie.service';
 import { AppConfigService } from '@/libs/modules/app-config/app-config.service';
 import { OidcJwksClientService } from '@/libs/auth/oidc-jwks-client.service';
 import { OidcIdentityProvisionerService } from '../../oidc-identity-provisioner.service';
+import { MergeGuestCartCommand } from '@/modules/cart/application';
 
 describe('OidcAuthService', () => {
   const cookieService = {
     clearOidcSessionCookies: jest.fn(),
+    clearGuestTokenCookie: jest.fn(),
     clearOidcPkceCookies: jest.fn(),
     setOidcPkceCookies: jest.fn(),
     setOidcSessionCookies: jest.fn(),
@@ -40,11 +42,16 @@ describe('OidcAuthService', () => {
     resolveFromToken: jest.fn(),
   };
 
+  const mergeGuestCart = { execute: jest.fn() };
   let service: OidcAuthService;
   const originalFetch = global.fetch;
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mergeGuestCart.execute.mockReset().mockResolvedValue(undefined);
+    oidcProvisioner.provisionFromToken.mockReset().mockResolvedValue({
+      id: 'local-buyer',
+    });
     global.fetch = jest.fn().mockResolvedValue({ ok: true });
     jwksClient.verifyIdToken.mockResolvedValue({
       payload: { nonce: 'nonce-1', sub: 'user-sub' },
@@ -54,6 +61,7 @@ describe('OidcAuthService', () => {
       cookieService as unknown as CookieService,
       jwksClient as unknown as OidcJwksClientService,
       oidcProvisioner as unknown as OidcIdentityProvisionerService,
+      mergeGuestCart as unknown as MergeGuestCartCommand,
     );
   });
 
@@ -109,7 +117,7 @@ describe('OidcAuthService', () => {
       });
       oidcProvisioner.provisionFromToken.mockImplementation(() => {
         callOrder.push('provision');
-        return Promise.resolve();
+        return Promise.resolve({ id: 'local-buyer' });
       });
       cookieService.setOidcSessionCookies.mockImplementation(() => {
         callOrder.push('cookies');
@@ -158,6 +166,70 @@ describe('OidcAuthService', () => {
         },
       });
     }
+
+    it('merges the guest cart before clearing its credential and signing in', async () => {
+      mockSuccessfulTokenExchange();
+      const guestToken = '11111111-1111-4111-8111-111111111111';
+      const guestRequest = {
+        cookies: { ...req.cookies, guestToken },
+      } as Request;
+
+      const redirectUrl = await service.completeCallback(guestRequest, res, {
+        code: 'auth-code',
+        state: 'state-1',
+      });
+
+      expect(redirectUrl).toBe('http://localhost:3000/shop');
+      expect(mergeGuestCart.execute).toHaveBeenCalledWith(
+        'local-buyer',
+        guestToken,
+      );
+      expect(mergeGuestCart.execute.mock.invocationCallOrder[0]).toBeLessThan(
+        cookieService.clearGuestTokenCookie.mock.invocationCallOrder[0],
+      );
+      expect(
+        cookieService.clearGuestTokenCookie.mock.invocationCallOrder[0],
+      ).toBeLessThan(
+        cookieService.setOidcSessionCookies.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('preserves the guest credential when migration fails', async () => {
+      mockSuccessfulTokenExchange();
+      mergeGuestCart.execute.mockRejectedValueOnce(new Error('database error'));
+      const guestRequest = {
+        cookies: {
+          ...req.cookies,
+          guestToken: '11111111-1111-4111-8111-111111111111',
+        },
+      } as Request;
+
+      const redirectUrl = await service.completeCallback(guestRequest, res, {
+        code: 'auth-code',
+        state: 'state-1',
+      });
+
+      expect(redirectUrl).toBe(
+        'http://localhost:3000/login?oidc_error=temporarily_unavailable',
+      );
+      expect(cookieService.clearGuestTokenCookie).not.toHaveBeenCalled();
+      expect(cookieService.setOidcSessionCookies).not.toHaveBeenCalled();
+    });
+
+    it('does not merge an invalid guest credential', async () => {
+      mockSuccessfulTokenExchange();
+      const guestRequest = {
+        cookies: { ...req.cookies, guestToken: 'invalid' },
+      } as Request;
+
+      await service.completeCallback(guestRequest, res, {
+        code: 'auth-code',
+        state: 'state-1',
+      });
+
+      expect(mergeGuestCart.execute).not.toHaveBeenCalled();
+      expect(cookieService.clearGuestTokenCookie).toHaveBeenCalledWith(res);
+    });
 
     it.each([
       {
@@ -486,6 +558,7 @@ describe('OidcAuthService', () => {
 
       expect(cookieService.clearOidcSessionCookies).toHaveBeenCalledWith(res);
       expect(cookieService.clearOidcPkceCookies).toHaveBeenCalledWith(res);
+      expect(cookieService.clearGuestTokenCookie).toHaveBeenCalledWith(res);
       expect(html).toContain('action="http://localhost:3010/session/end"');
       expect(html).not.toContain('id_token_hint');
       expect(html).not.toContain('id-token.jwt');
@@ -543,6 +616,7 @@ describe('OidcAuthService', () => {
     it('endLocalSession clears OIDC cookies without building redirect', () => {
       const res = {} as Response;
       service.endLocalSession(res);
+      expect(cookieService.clearGuestTokenCookie).toHaveBeenCalledWith(res);
       expect(cookieService.clearOidcSessionCookies).toHaveBeenCalledWith(res);
       expect(cookieService.clearOidcPkceCookies).toHaveBeenCalledWith(res);
     });
