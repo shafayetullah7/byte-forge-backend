@@ -11,6 +11,8 @@ import { CheckSellerSubscriptionQuery } from '@/modules/subscription/application
 import { GetSellerPlantByIdQuery } from '../queries/get-seller-plant-by-id.query';
 import { ShopQueryService } from '@/modules/shop/application/queries';
 
+import { assertPlantPublishingEntitlement } from '../plant-publishing-entitlement';
+
 @Injectable()
 export class UpdatePlantStatusCommand {
   constructor(
@@ -51,16 +53,14 @@ export class UpdatePlantStatusCommand {
       }
 
       if (targetStatus === ProductStatusEnum.ACTIVE) {
-        const entitlement = await this.checkSellerSubscription.execute(shop.id);
-        if (!entitlement.active) {
-          throw new CustomException({
-            message: this.i18n.t('message.error.subscriptionRequiredToPublish', {
-              lang,
-            }),
-            statusCode: HttpStatus.FORBIDDEN,
-            errorCode: ErrorCode.SUBSCRIPTION_REQUIRED,
-          });
-        }
+        await assertPlantPublishingEntitlement(
+          this.checkSellerSubscription,
+          this.i18n,
+          shop.id,
+          product.status,
+          targetStatus,
+          lang,
+        );
 
         await this.plantPublishValidator.assertPublishReady(
           plantId,

@@ -41,6 +41,9 @@ import {
 } from '@/_db/drizzle/schema';
 import { PlantPublishValidator } from '../plant-publish.validator';
 
+import { CheckSellerSubscriptionQuery } from '@/modules/subscription/application/queries/check-seller-subscription.query';
+import { assertPlantPublishingEntitlement } from '../plant-publishing-entitlement';
+
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -54,6 +57,7 @@ export class UpdatePlantCommand {
     private readonly inventoryCommands: InventoryCommandService,
     private readonly plantPublishValidator: PlantPublishValidator,
     private readonly i18n: I18nService,
+    private readonly checkSellerSubscription: CheckSellerSubscriptionQuery,
   ) {}
 
   async execute(
@@ -79,6 +83,16 @@ export class UpdatePlantCommand {
           errorCode: ErrorCode.NOT_FOUND,
         });
       }
+
+      const nextStatus = (dto.status ?? product.status) as TProductStatus;
+      await assertPlantPublishingEntitlement(
+        this.checkSellerSubscription,
+        this.i18n,
+        shopId,
+        product.status,
+        nextStatus,
+        lang,
+      );
 
       this.validateMediaDuplicates(dto, lang);
       const allMediaIds = this.collectAllMediaIds(dto);
@@ -110,8 +124,6 @@ export class UpdatePlantCommand {
             })
           ).map((t) => t.tagId)
         : [];
-
-      const nextStatus = (dto.status ?? product.status) as TProductStatus;
 
       await tx
         .update(productsTable)

@@ -45,6 +45,9 @@ import { and, count, eq, like } from 'drizzle-orm';
 import { ShopQueryService } from '@/modules/shop/application/queries';
 import { PRE_VERIFICATION_DRAFT_CAP } from '../../catalog.constants';
 
+import { CheckSellerSubscriptionQuery } from '@/modules/subscription/application/queries/check-seller-subscription.query';
+import { assertPlantPublishingEntitlement } from '../plant-publishing-entitlement';
+
 @Injectable()
 export class CreatePlantCommand {
   constructor(
@@ -55,6 +58,7 @@ export class CreatePlantCommand {
     private readonly inventoryCommands: InventoryCommandService,
     private readonly shopQueryService: ShopQueryService,
     private readonly i18n: I18nService,
+    private readonly checkSellerSubscription: CheckSellerSubscriptionQuery,
   ) {}
 
   async execute(
@@ -67,6 +71,15 @@ export class CreatePlantCommand {
       ProductStatusEnum.DRAFT) as TProductStatus;
 
     return this.db.transaction(async (tx) => {
+      await assertPlantPublishingEntitlement(
+        this.checkSellerSubscription,
+        this.i18n,
+        shopId,
+        undefined,
+        targetStatus,
+        lang,
+      );
+
       // === 1. Validate media duplicates FIRST (fail fast) ===
       this.validateMediaDuplicates(dto, lang);
 

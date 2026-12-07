@@ -34,6 +34,7 @@ describe('CreatePlantCommand pre-verification draft cap', () => {
   };
 
   let command: CreatePlantCommand;
+  let checkSellerSubscription: { execute: jest.Mock };
   let shopQueryService: { getShopById: jest.Mock };
   let i18n: { t: jest.Mock };
   let tx: {
@@ -41,6 +42,7 @@ describe('CreatePlantCommand pre-verification draft cap', () => {
   };
 
   beforeEach(() => {
+    checkSellerSubscription = { execute: jest.fn().mockResolvedValue({ active: true }) };
     shopQueryService = {
       getShopById: jest.fn().mockResolvedValue({ id: shopId, isVerified: false }),
     };
@@ -70,6 +72,7 @@ describe('CreatePlantCommand pre-verification draft cap', () => {
       {} as never,
       shopQueryService as never,
       i18n as never,
+      checkSellerSubscription as never,
     );
   });
 
@@ -81,6 +84,7 @@ describe('CreatePlantCommand pre-verification draft cap', () => {
       errorCode: ErrorCode.QUOTA_EXCEEDED,
     } satisfies Partial<CustomException>);
 
+    expect(checkSellerSubscription.execute).not.toHaveBeenCalled();
     expect(i18n.t).toHaveBeenCalledWith(
       'message.error.preVerificationDraftCapReached',
       { lang },
@@ -99,6 +103,20 @@ describe('CreatePlantCommand pre-verification draft cap', () => {
     expect(tx.select).not.toHaveBeenCalled();
   });
 
+  it('blocks direct active creation without an entitlement before catalog writes', async () => {
+    checkSellerSubscription.execute.mockResolvedValue({ active: false });
+
+    await expect(
+      command.execute(shopId, userId, { ...minimalDto, status: ProductStatusEnum.ACTIVE } as never, lang),
+    ).rejects.toMatchObject({
+      statusCode: HttpStatus.FORBIDDEN,
+      errorCode: ErrorCode.SUBSCRIPTION_REQUIRED,
+    });
+    expect(checkSellerSubscription.execute).toHaveBeenCalledWith(shopId);
+    expect(shopQueryService.getShopById).not.toHaveBeenCalled();
+    expect(tx.select).not.toHaveBeenCalled();
+  });
+
   it('does not enforce the cap when creating an active plant', async () => {
     await expect(
       command.execute(
@@ -111,6 +129,7 @@ describe('CreatePlantCommand pre-verification draft cap', () => {
       errorCode: ErrorCode.QUOTA_EXCEEDED,
     });
 
+    expect(checkSellerSubscription.execute).toHaveBeenCalledWith(shopId);
     expect(shopQueryService.getShopById).not.toHaveBeenCalled();
     expect(tx.select).not.toHaveBeenCalled();
   });
