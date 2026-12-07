@@ -12,7 +12,13 @@ describe('MergeCartCommand regression', () => {
         callback(savepoints.shift()!),
       ),
     };
-    const cart = { id: 'cart', items: [], createdAt: new Date() };
+    const cart = {
+      id: 'cart',
+      userId: 'buyer',
+      guestToken: null,
+      items: [],
+      createdAt: new Date(),
+    };
     const repository = {
       getCartById: jest.fn().mockResolvedValue(cart),
       getVariantForCartOperation: jest.fn().mockResolvedValue({
@@ -47,6 +53,7 @@ describe('MergeCartCommand regression', () => {
 
     const result = await command.execute({
       cartId: 'cart',
+      owner: { userId: 'buyer' },
       guestItems: [
         { variantId: 'first', quantity: 1 },
         { variantId: 'second', quantity: 2 },

@@ -20,7 +20,7 @@ export class ValidateCartQuery {
   async execute(
     cartId: string,
     locale: string = 'en',
-    owner?: CartContext,
+    owner: CartContext,
   ): Promise<ValidateCartResult> {
     try {
       const cart = await this.cartQueryService.getCartWithItemsById(cartId);

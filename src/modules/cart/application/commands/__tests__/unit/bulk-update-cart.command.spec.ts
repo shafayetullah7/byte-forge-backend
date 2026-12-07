@@ -12,7 +12,9 @@ describe('BulkUpdateCartCommand savepoints', () => {
       ),
     };
     const repository = {
-      getCartById: jest.fn().mockResolvedValue({ id: 'cart' }),
+      getCartById: jest
+        .fn()
+        .mockResolvedValue({ id: 'cart', userId: 'buyer', guestToken: null }),
       getCartItemById: jest
         .fn()
         .mockResolvedValueOnce({ cartId: 'cart', variantId: 'first-variant' })
@@ -38,6 +40,7 @@ describe('BulkUpdateCartCommand savepoints', () => {
     await expect(
       command.execute({
         cartId: 'cart',
+        owner: { userId: 'buyer' },
         items: [
           { itemId: 'first', quantity: 0 },
           { itemId: 'second', quantity: 0 },

@@ -17,7 +17,7 @@ export class RemoveCartItemCommand {
   async execute(
     cartId: string,
     itemId: string,
-    owner?: CartContext,
+    owner: CartContext,
   ): Promise<void> {
     try {
       return await this.db.transaction(async (tx) => {

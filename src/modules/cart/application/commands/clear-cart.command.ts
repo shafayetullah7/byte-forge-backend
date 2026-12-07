@@ -16,7 +16,7 @@ export class ClearCartCommand {
     private readonly db: DrizzleService,
   ) {}
 
-  async execute(cartId: string, owner?: CartContext): Promise<void> {
+  async execute(cartId: string, owner: CartContext): Promise<void> {
     try {
       return await this.db.transaction(async (tx) => {
         const cart = await this.cartQueryService.getCartById(cartId, {

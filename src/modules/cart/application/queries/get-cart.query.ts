@@ -14,7 +14,7 @@ export class GetCartQuery {
   async execute(
     cartId: string,
     locale: string = 'en',
-    owner?: CartContext,
+    owner: CartContext,
   ): Promise<CartResult | null> {
     try {
       const cart = await this.cartQueryService.getCartWithItemsById(cartId);
