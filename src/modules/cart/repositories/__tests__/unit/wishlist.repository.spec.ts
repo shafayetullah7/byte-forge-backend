@@ -1,4 +1,5 @@
-import { ProductStatusEnum } from '@/_db/drizzle/enum';
+import { ProductStatusEnum, ShopStatusEnum } from '@/_db/drizzle/enum';
+import { NotFoundException } from '@nestjs/common';
 import { WishlistRepository } from '../../wishlist.repository';
 
 describe('WishlistRepository', () => {
@@ -18,7 +19,11 @@ describe('WishlistRepository', () => {
       query: {
         productVariantsTable: {
           findFirst: jest.fn().mockResolvedValue({
-            product: { status: ProductStatusEnum.ACTIVE },
+            isActive: true,
+            product: {
+              status: ProductStatusEnum.ACTIVE,
+              shop: { status: ShopStatusEnum.ACTIVE },
+            },
           }),
         },
         wishlistItemsTable: {
@@ -79,6 +84,28 @@ describe('WishlistRepository', () => {
       tx.insert.mock.invocationCallOrder[0],
     );
     expect(tx.query.wishlistItemsTable.findFirst).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    null,
+    { isActive: false },
+    { isActive: true, product: { status: ProductStatusEnum.DRAFT } },
+    { isActive: true, product: { status: ProductStatusEnum.ARCHIVED } },
+    {
+      isActive: true,
+      product: {
+        status: ProductStatusEnum.ACTIVE,
+        shop: { status: ShopStatusEnum.SUSPENDED },
+      },
+    },
+  ])('conceals unavailable variants before inserting a wishlist item', async (variant) => {
+    const { repository, tx } = setup();
+    tx.query.productVariantsTable.findFirst.mockResolvedValueOnce(variant);
+
+    await expect(repository.addItem('user', 'variant')).rejects.toThrow(
+      NotFoundException,
+    );
+    expect(tx.insert).not.toHaveBeenCalled();
   });
 
   it('does not create a wishlist when removing from an empty one', async () => {

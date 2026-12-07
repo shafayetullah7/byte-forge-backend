@@ -7,7 +7,7 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import { wishlistItemsTable, wishlistsTable } from '@/_db/drizzle/schema/cart';
 import { productVariantsTable } from '@/_db/drizzle/schema';
-import { ProductStatusEnum } from '@/_db/drizzle/enum';
+import { isVisibleWishlistVariant } from '../application/wishlist-visibility';
 import type { DrizzleTx } from '@/libs/db/types';
 
 @Injectable()
@@ -64,18 +64,11 @@ export class WishlistRepository {
     return this.db.transaction(async (tx) => {
       const variantRow = await tx.query.productVariantsTable.findFirst({
         where: eq(productVariantsTable.id, variantId),
-        with: { product: true },
+        with: { product: { with: { shop: true } } },
       });
 
-      if (!variantRow) {
+      if (!isVisibleWishlistVariant(variantRow)) {
         throw new NotFoundException('Variant not found');
-      }
-
-      if (
-        !variantRow.product ||
-        variantRow.product.status === ProductStatusEnum.ARCHIVED
-      ) {
-        throw new ConflictException('Product is not available');
       }
 
       const wishlist = await this.getOrCreateWishlist(userId, tx);

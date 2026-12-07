@@ -1,12 +1,13 @@
 import { resolveTranslation } from '@/libs/utils/resolve-translation.util';
 import type { WishlistRepository } from '../repositories/wishlist.repository';
+import { isVisibleWishlistVariant } from '../application/wishlist-visibility';
 
 type WishlistItemRow = Awaited<
   ReturnType<WishlistRepository['listItems']>
 >[number];
 
 export function mapWishlistItem(item: WishlistItemRow, lang: string) {
-  const variant = item.variant;
+  const variant = isVisibleWishlistVariant(item.variant) ? item.variant : null;
   const product = variant?.product;
   const shop = product?.shop;
   const productTranslation = resolveTranslation(product?.translations, lang);
