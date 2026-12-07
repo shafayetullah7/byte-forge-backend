@@ -142,16 +142,10 @@ export class OidcAuthService {
       throw new UnauthorizedException('No OIDC refresh token provided');
     }
 
-    let tokens: OidcTokenResponse;
-    try {
-      tokens = await this.refreshTokens(refreshToken.trim());
-    } catch (error) {
-      // A rejected grant is definitive. Infrastructure failure is not.
-      if (error instanceof UnauthorizedException) {
-        this.cookieService.clearOidcSessionCookies(res);
-      }
-      throw error;
-    }
+    // Never mutate session cookies on a failed refresh. The request may
+    // carry an older token than a concurrent successful rotation or login.
+    // A rejected grant still returns 401; it does not authorize the request.
+    const tokens = await this.refreshTokens(refreshToken.trim());
 
     try {
       await this.verifyAccessTokenContext(tokens.access_token);

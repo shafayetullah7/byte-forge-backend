@@ -371,14 +371,14 @@ describe('OidcAuthService', () => {
       expect(cookieService.clearOidcSessionCookies).not.toHaveBeenCalled();
     });
 
-    it('clears cookies only after an explicitly rejected refresh grant', async () => {
+    it('rejects an invalid grant without mutating session cookies', async () => {
       (global.fetch as jest.Mock).mockResolvedValue(
         globalThis.Response.json({ error: 'invalid_grant' }, { status: 400 }),
       );
       await expect(service.refreshSession(req, res)).rejects.toBeInstanceOf(
         UnauthorizedException,
       );
-      expect(cookieService.clearOidcSessionCookies).toHaveBeenCalledWith(res);
+      expect(cookieService.clearOidcSessionCookies).not.toHaveBeenCalled();
       expect(cookieService.setOidcSessionCookies).not.toHaveBeenCalled();
     });
 
@@ -412,6 +412,46 @@ describe('OidcAuthService', () => {
         expect(cookieService.setOidcSessionCookies).not.toHaveBeenCalled();
       },
     );
+
+    it('does not let a late rejected refresh erase a concurrent rotation', async () => {
+      let rejectOldGrant!: (response: globalThis.Response) => void;
+      const oldGrant = new Promise<globalThis.Response>((resolve) => {
+        rejectOldGrant = resolve;
+      });
+      (global.fetch as jest.Mock)
+        .mockReturnValueOnce(oldGrant)
+        .mockResolvedValueOnce(
+          globalThis.Response.json({
+            access_token: 'new-access',
+            refresh_token: 'rotated-refresh',
+          }),
+        );
+      jwksClient.verifyAccessToken.mockResolvedValue({
+        payload: { sub: 'user-sub' },
+      });
+      const oldResponse = {} as Response;
+      const newResponse = {} as Response;
+      const pending = service.refreshSession(req, oldResponse);
+      const rejected = expect(pending).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+
+      await service.refreshSession(req, newResponse);
+      rejectOldGrant(
+        globalThis.Response.json({ error: 'invalid_grant' }, { status: 400 }),
+      );
+      await rejected;
+
+      expect(cookieService.setOidcSessionCookies).toHaveBeenCalledTimes(1);
+      expect(cookieService.setOidcSessionCookies).toHaveBeenCalledWith(
+        newResponse,
+        {
+          access_token: 'new-access',
+          refresh_token: 'rotated-refresh',
+        },
+      );
+      expect(cookieService.clearOidcSessionCookies).not.toHaveBeenCalled();
+    });
 
     it('keeps successful refresh rotation authoritative', async () => {
       (global.fetch as jest.Mock).mockResolvedValue(

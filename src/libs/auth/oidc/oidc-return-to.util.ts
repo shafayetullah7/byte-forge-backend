@@ -48,7 +48,9 @@ export function normalizeReturnToPath(raw: string): string | null {
   const pathname = current.split(/[?#]/, 1)[0] ?? current;
   if (!pathname.startsWith('/') || pathname.startsWith('//')) return null;
   if (pathname.includes('//')) return null;
-  if (pathname.split('/').some((segment) => segment === '.' || segment === '..'))
+  if (
+    pathname.split('/').some((segment) => segment === '.' || segment === '..')
+  )
     return null;
   if (isBlockedReturnPath(pathname)) return null;
 
