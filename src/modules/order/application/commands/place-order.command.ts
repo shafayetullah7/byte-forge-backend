@@ -119,12 +119,9 @@ export class PlaceOrderCommand {
         params.addressId,
         { tx, lock: true },
       );
-      if (!address) {
+      // Do not disclose whether an address owned by another buyer exists.
+      if (!address || address.userId !== params.userId) {
         throw new NotFoundException('Shipping address not found');
-      }
-
-      if (address.userId !== params.userId) {
-        throw new BadRequestException('This address does not belong to you');
       }
 
       const cart = await this.cartIntegration.getCartWithItemsAndShopById(

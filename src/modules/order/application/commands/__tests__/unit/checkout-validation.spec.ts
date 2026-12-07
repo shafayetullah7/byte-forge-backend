@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import { ProductStatusEnum, ShopStatusEnum } from '@/_db/drizzle/enum';
 import { PaymentMethodEnum } from '@/_db/drizzle/enum/payment-method.enum';
 import { PlaceOrderCommand } from '../../place-order.command';
@@ -40,11 +41,12 @@ describe('PlaceOrderCommand checkout validation', () => {
       transaction: (callback: (value: typeof tx) => Promise<unknown>) =>
         callback(tx),
     };
+    const addressService = {
+      getAddressById: jest.fn().mockResolvedValue({ userId: 'buyer' }),
+    };
     const command = new PlaceOrderCommand(
       integration as never,
-      {
-        getAddressById: jest.fn().mockResolvedValue({ userId: 'buyer' }),
-      } as never,
+      addressService as never,
       orderRepository as never,
       db as never,
       { resolveActivePaymentMethod: jest.fn() } as never,
@@ -61,7 +63,15 @@ describe('PlaceOrderCommand checkout validation', () => {
       itemIds: ['item'],
       paymentMethod: PaymentMethodEnum.COD,
     };
-    return { command, integration, params, orderRepository, cart, tx };
+    return {
+      command,
+      integration,
+      params,
+      orderRepository,
+      cart,
+      tx,
+      addressService,
+    };
   }
 
   it('rejects a stale or partially invalid selection under the cart lock', async () => {
@@ -88,6 +98,21 @@ describe('PlaceOrderCommand checkout validation', () => {
     await expect(command.execute(params)).rejects.toThrow('Cart not found');
     expect(integration.getCartWithItemsAndShopById).not.toHaveBeenCalled();
   });
+
+  it.each([null, { userId: 'another-buyer' }])(
+    'returns the same not-found response for an unavailable shipping address',
+    async (address) => {
+      const { command, integration, params, orderRepository, addressService } =
+        setup();
+      addressService.getAddressById.mockResolvedValueOnce(address);
+
+      const result = command.execute(params);
+      await expect(result).rejects.toBeInstanceOf(NotFoundException);
+      await expect(result).rejects.toThrow('Shipping address not found');
+      expect(integration.getCartWithItemsAndShopById).not.toHaveBeenCalled();
+      expect(orderRepository.createOrderGroup).not.toHaveBeenCalled();
+    },
+  );
 
   it('rejects an oversized saved cart quantity before writing orders', async () => {
     const { command, params, cart, orderRepository } = setup();
