@@ -1,5 +1,8 @@
 import { createRemoteJWKSet, errors, jwtVerify } from 'jose';
-import { ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import {
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import {
   OidcJwksClientService,
   OIDC_JWT_ALGORITHMS,
@@ -79,7 +82,9 @@ describe('OidcJwksClientService', () => {
   });
 
   it('rejects invalid signatures as unauthorized', async () => {
-    jwtVerifyMock.mockRejectedValue(new errors.JWSSignatureVerificationFailed());
+    jwtVerifyMock.mockRejectedValue(
+      new errors.JWSSignatureVerificationFailed(),
+    );
     await expect(service.verifyAccessToken('token')).rejects.toBeInstanceOf(
       UnauthorizedException,
     );

@@ -81,7 +81,9 @@ export class JwtResourceGuard implements CanActivate {
         throw error;
       }
 
-      throw new ServiceUnavailableException('OIDC token verification unavailable');
+      throw new ServiceUnavailableException(
+        'OIDC token verification unavailable',
+      );
     }
   }
 }

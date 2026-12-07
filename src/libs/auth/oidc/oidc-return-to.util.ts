@@ -8,8 +8,9 @@ const BLOCKED_RETURN_PATHS = [
 ] as const;
 
 function isBlockedReturnPath(pathname: string): boolean {
+  const path = pathname.toLowerCase();
   return BLOCKED_RETURN_PATHS.some(
-    (blocked) => pathname === blocked || pathname.startsWith(`${blocked}/`),
+    (blocked) => path === blocked || path.startsWith(`${blocked}/`),
   );
 }
 
@@ -44,9 +45,11 @@ export function normalizeReturnToPath(raw: string): string | null {
     return null;
   }
 
-  const pathname = current.split('?')[0] ?? current;
+  const pathname = current.split(/[?#]/, 1)[0] ?? current;
   if (!pathname.startsWith('/') || pathname.startsWith('//')) return null;
   if (pathname.includes('//')) return null;
+  if (pathname.split('/').some((segment) => segment === '.' || segment === '..'))
+    return null;
   if (isBlockedReturnPath(pathname)) return null;
 
   return current;

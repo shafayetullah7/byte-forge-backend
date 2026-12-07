@@ -105,7 +105,9 @@ export class OidcJwksClientService {
       }
       // Remote JWKS failures, malformed key sets and unexpected infrastructure
       // errors must fail closed without misclassifying the user's credentials.
-      throw new ServiceUnavailableException('OIDC token verification unavailable');
+      throw new ServiceUnavailableException(
+        'OIDC token verification unavailable',
+      );
     }
   }
 

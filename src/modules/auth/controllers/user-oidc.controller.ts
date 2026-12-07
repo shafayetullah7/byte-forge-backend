@@ -63,7 +63,10 @@ export class UserOidcController {
   @ApiUserRefreshAuth()
   @ApiOperation({ summary: 'Refresh OIDC access token using refresh cookie' })
   @ApiResponse({ status: 200, description: 'OIDC tokens refreshed' })
-  @ApiResponse({ status: 401, description: 'Refresh grant rejected or missing' })
+  @ApiResponse({
+    status: 401,
+    description: 'Refresh grant rejected or missing',
+  })
   @ApiResponse({ status: 503, description: 'Identity provider unavailable' })
   @UseGuards(UserCsrfGuard)
   @RateLimit({

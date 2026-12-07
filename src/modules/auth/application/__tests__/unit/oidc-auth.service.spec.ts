@@ -386,7 +386,10 @@ describe('OidcAuthService', () => {
       'preserves cookies after non-grant provider failure (%i)',
       async (status) => {
         (global.fetch as jest.Mock).mockResolvedValue(
-          globalThis.Response.json({ error: 'temporarily_unavailable' }, { status }),
+          globalThis.Response.json(
+            { error: 'temporarily_unavailable' },
+            { status },
+          ),
         );
         await expect(service.refreshSession(req, res)).rejects.toBeInstanceOf(
           ServiceUnavailableException,

@@ -158,7 +158,9 @@ export class OidcAuthService {
     } catch {
       // The provider issued an unverifiable token. Do not install it or
       // destroy existing cookies because of an upstream response failure.
-      throw new ServiceUnavailableException('OIDC token verification unavailable');
+      throw new ServiceUnavailableException(
+        'OIDC token verification unavailable',
+      );
     }
     this.cookieService.setOidcSessionCookies(res, {
       ...tokens,
@@ -375,9 +377,13 @@ export class OidcAuthService {
       });
     } catch (error) {
       if (isAbortOrTimeout(error)) {
-        throw new ServiceUnavailableException('OIDC identity provider timed out');
+        throw new ServiceUnavailableException(
+          'OIDC identity provider timed out',
+        );
       }
-      throw new ServiceUnavailableException('OIDC identity provider unavailable');
+      throw new ServiceUnavailableException(
+        'OIDC identity provider unavailable',
+      );
     }
   }
 

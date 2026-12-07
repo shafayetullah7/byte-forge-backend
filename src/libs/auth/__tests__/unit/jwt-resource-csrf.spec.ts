@@ -74,7 +74,9 @@ describe('JWT resource CSRF policy', () => {
 
   it('preserves definitive token rejection and temporary verification errors', async () => {
     const { run, verifyAccessToken } = setup({ authorization: 'Bearer api' });
-    verifyAccessToken.mockRejectedValueOnce(new UnauthorizedException('Expired'));
+    verifyAccessToken.mockRejectedValueOnce(
+      new UnauthorizedException('Expired'),
+    );
     await expect(run()).rejects.toBeInstanceOf(UnauthorizedException);
     verifyAccessToken.mockRejectedValueOnce(new ServiceUnavailableException());
     await expect(run()).rejects.toBeInstanceOf(ServiceUnavailableException);
