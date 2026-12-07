@@ -14,9 +14,7 @@ const IDENTITY_KEYS = [
 ] as const;
 
 function identitySlice(options: CookieOptions): Record<string, unknown> {
-  return Object.fromEntries(
-    IDENTITY_KEYS.map((key) => [key, options[key]]),
-  );
+  return Object.fromEntries(IDENTITY_KEYS.map((key) => [key, options[key]]));
 }
 
 function createMockRes() {
@@ -51,7 +49,10 @@ function findCookie(
   return calls.find(([n]) => n === name)?.[2];
 }
 
-function findClear(calls: ClearCall[], name: string): CookieOptions | undefined {
+function findClear(
+  calls: ClearCall[],
+  name: string,
+): CookieOptions | undefined {
   return calls.find(([n]) => n === name)?.[1];
 }
 

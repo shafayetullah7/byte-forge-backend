@@ -1,9 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { AppConfigService } from '@/libs/modules/app-config/app-config.service';
-import {
-  constructStripeWebhookEvent,
-  type Stripe,
-} from './stripe-sdk';
+import { constructStripeWebhookEvent, type Stripe } from './stripe-sdk';
 
 @Injectable()
 export class StripeWebhookVerifier {
@@ -25,7 +22,9 @@ export class StripeWebhookVerifier {
       return constructStripeWebhookEvent(payload, signature, webhookSecret);
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : 'Invalid Stripe webhook signature';
+        error instanceof Error
+          ? error.message
+          : 'Invalid Stripe webhook signature';
       throw new BadRequestException(message);
     }
   }

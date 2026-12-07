@@ -21,9 +21,7 @@ describe('parseAllowedOrigins', () => {
 
   it('dedupes origins', () => {
     expect(
-      parseAllowedOrigins(
-        'http://localhost:3000,http://localhost:3000/',
-      ),
+      parseAllowedOrigins('http://localhost:3000,http://localhost:3000/'),
     ).toEqual(['http://localhost:3000']);
   });
 
