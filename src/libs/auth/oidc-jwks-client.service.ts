@@ -1,5 +1,9 @@
-import { createRemoteJWKSet, jwtVerify } from 'jose';
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { createRemoteJWKSet, errors, jwtVerify } from 'jose';
+import {
+  Injectable,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { AppConfigService } from '@/libs/modules/app-config/app-config.service';
 import { assertOidcAtHash } from '@/libs/auth/oidc/oidc-id-token-hash.util';
 
@@ -85,7 +89,24 @@ export class OidcJwksClientService {
 
     // jose handles unknown-key rotation using its own cooldown. Invalid
     // signatures must not trigger an unconditional remote key-set reload.
-    return jwtVerify(token, this.getVerifier(), options);
+    try {
+      return await jwtVerify(token, this.getVerifier(), options);
+    } catch (error) {
+      if (
+        error instanceof errors.JWTExpired ||
+        error instanceof errors.JWTClaimValidationFailed ||
+        error instanceof errors.JWTInvalid ||
+        error instanceof errors.JWSInvalid ||
+        error instanceof errors.JWSSignatureVerificationFailed ||
+        error instanceof errors.JOSEAlgNotAllowed ||
+        error instanceof errors.JWKSNoMatchingKey
+      ) {
+        throw new UnauthorizedException('Invalid or expired token');
+      }
+      // Remote JWKS failures, malformed key sets and unexpected infrastructure
+      // errors must fail closed without misclassifying the user's credentials.
+      throw new ServiceUnavailableException('OIDC token verification unavailable');
+    }
   }
 
   private getVerifier(): ReturnType<typeof createRemoteJWKSet> {

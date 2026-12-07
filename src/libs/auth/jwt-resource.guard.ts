@@ -3,6 +3,7 @@ import {
   ExecutionContext,
   Injectable,
   UnauthorizedException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { OidcJwksClientService } from '@/libs/auth/oidc-jwks-client.service';
@@ -73,11 +74,14 @@ export class JwtResourceGuard implements CanActivate {
       });
       return true;
     } catch (error) {
-      if (error instanceof UnauthorizedException) {
+      if (
+        error instanceof UnauthorizedException ||
+        error instanceof ServiceUnavailableException
+      ) {
         throw error;
       }
 
-      throw new UnauthorizedException('Invalid or expired access token');
+      throw new ServiceUnavailableException('OIDC token verification unavailable');
     }
   }
 }

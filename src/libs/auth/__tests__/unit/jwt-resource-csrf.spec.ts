@@ -1,4 +1,8 @@
-import type { ExecutionContext } from '@nestjs/common';
+import {
+  type ExecutionContext,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtResourceGuard } from '../../jwt-resource.guard';
 
 describe('JWT resource CSRF policy', () => {
@@ -66,5 +70,15 @@ describe('JWT resource CSRF policy', () => {
   it('preserves cookie-authenticated GET access', async () => {
     const { run } = setup({}, { bfAccessToken: 'token' }, 'GET');
     await expect(run()).resolves.toBe(true);
+  });
+
+  it('preserves definitive token rejection and temporary verification errors', async () => {
+    const { run, verifyAccessToken } = setup({ authorization: 'Bearer api' });
+    verifyAccessToken.mockRejectedValueOnce(new UnauthorizedException('Expired'));
+    await expect(run()).rejects.toBeInstanceOf(UnauthorizedException);
+    verifyAccessToken.mockRejectedValueOnce(new ServiceUnavailableException());
+    await expect(run()).rejects.toBeInstanceOf(ServiceUnavailableException);
+    verifyAccessToken.mockRejectedValueOnce(new Error('network failure'));
+    await expect(run()).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 });

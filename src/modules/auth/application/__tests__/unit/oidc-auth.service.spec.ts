@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import {
   ConflictException,
   ForbiddenException,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { OidcAuthService } from '../../oidc-auth.service';
@@ -344,9 +345,11 @@ describe('OidcAuthService', () => {
         json: () =>
           Promise.resolve({ access_token: 'new-access', expires_in: -1 }),
       });
-      await expect(service.refreshSession(req, res)).rejects.toThrow();
+      await expect(service.refreshSession(req, res)).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
       expect(cookieService.setOidcSessionCookies).not.toHaveBeenCalled();
-      expect(cookieService.clearOidcSessionCookies).toHaveBeenCalledWith(res);
+      expect(cookieService.clearOidcSessionCookies).not.toHaveBeenCalled();
     });
 
     it('rejects an invalid refreshed access token', async () => {
@@ -361,8 +364,68 @@ describe('OidcAuthService', () => {
       jwksClient.verifyAccessToken.mockRejectedValue(
         new Error('invalid signature'),
       );
-      await expect(service.refreshSession(req, res)).rejects.toThrow();
+      await expect(service.refreshSession(req, res)).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
       expect(cookieService.setOidcSessionCookies).not.toHaveBeenCalled();
+      expect(cookieService.clearOidcSessionCookies).not.toHaveBeenCalled();
+    });
+
+    it('clears cookies only after an explicitly rejected refresh grant', async () => {
+      (global.fetch as jest.Mock).mockResolvedValue(
+        globalThis.Response.json({ error: 'invalid_grant' }, { status: 400 }),
+      );
+      await expect(service.refreshSession(req, res)).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+      expect(cookieService.clearOidcSessionCookies).toHaveBeenCalledWith(res);
+      expect(cookieService.setOidcSessionCookies).not.toHaveBeenCalled();
+    });
+
+    it.each([400, 401, 429, 500, 503])(
+      'preserves cookies after non-grant provider failure (%i)',
+      async (status) => {
+        (global.fetch as jest.Mock).mockResolvedValue(
+          globalThis.Response.json({ error: 'temporarily_unavailable' }, { status }),
+        );
+        await expect(service.refreshSession(req, res)).rejects.toBeInstanceOf(
+          ServiceUnavailableException,
+        );
+        expect(cookieService.clearOidcSessionCookies).not.toHaveBeenCalled();
+        expect(cookieService.setOidcSessionCookies).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(['TimeoutError', 'TypeError'])(
+      'preserves cookies after provider transport failure (%s)',
+      async (name) => {
+        const error = new Error('private upstream detail');
+        error.name = name;
+        (global.fetch as jest.Mock).mockRejectedValue(error);
+        await expect(service.refreshSession(req, res)).rejects.toBeInstanceOf(
+          ServiceUnavailableException,
+        );
+        expect(cookieService.clearOidcSessionCookies).not.toHaveBeenCalled();
+        expect(cookieService.setOidcSessionCookies).not.toHaveBeenCalled();
+      },
+    );
+
+    it('keeps successful refresh rotation authoritative', async () => {
+      (global.fetch as jest.Mock).mockResolvedValue(
+        globalThis.Response.json({
+          access_token: 'new-access',
+          refresh_token: 'rotated-refresh',
+        }),
+      );
+      jwksClient.verifyAccessToken.mockResolvedValue({
+        payload: { sub: 'user-sub' },
+      });
+      await service.refreshSession(req, res);
+      expect(cookieService.setOidcSessionCookies).toHaveBeenCalledWith(res, {
+        access_token: 'new-access',
+        refresh_token: 'rotated-refresh',
+      });
+      expect(cookieService.clearOidcSessionCookies).not.toHaveBeenCalled();
     });
   });
 

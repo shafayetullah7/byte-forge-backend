@@ -1,4 +1,9 @@
-import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { Request, Response } from 'express';
 import {
@@ -137,17 +142,28 @@ export class OidcAuthService {
       throw new UnauthorizedException('No OIDC refresh token provided');
     }
 
+    let tokens: OidcTokenResponse;
     try {
-      const tokens = await this.refreshTokens(refreshToken.trim());
-      await this.verifyAccessTokenContext(tokens.access_token);
-      this.cookieService.setOidcSessionCookies(res, {
-        ...tokens,
-        refresh_token: tokens.refresh_token ?? refreshToken.trim(),
-      });
+      tokens = await this.refreshTokens(refreshToken.trim());
     } catch (error) {
-      this.cookieService.clearOidcSessionCookies(res);
+      // A rejected grant is definitive. Infrastructure failure is not.
+      if (error instanceof UnauthorizedException) {
+        this.cookieService.clearOidcSessionCookies(res);
+      }
       throw error;
     }
+
+    try {
+      await this.verifyAccessTokenContext(tokens.access_token);
+    } catch {
+      // The provider issued an unverifiable token. Do not install it or
+      // destroy existing cookies because of an upstream response failure.
+      throw new ServiceUnavailableException('OIDC token verification unavailable');
+    }
+    this.cookieService.setOidcSessionCookies(res, {
+      ...tokens,
+      refresh_token: tokens.refresh_token ?? refreshToken.trim(),
+    });
   }
 
   /**
@@ -300,11 +316,25 @@ export class OidcAuthService {
 
     if (!response.ok) {
       this.logger.warn(`OIDC ${operation} failed (${response.status})`);
-      throw new UnauthorizedException(`OIDC ${operation} failed`);
+      const payload: unknown = await response.json().catch(() => undefined);
+      if (
+        (response.status === 400 || response.status === 401) &&
+        typeof payload === 'object' &&
+        payload !== null &&
+        'error' in payload &&
+        payload.error === 'invalid_grant'
+      ) {
+        throw new UnauthorizedException('OIDC grant rejected');
+      }
+      throw new ServiceUnavailableException('OIDC token service unavailable');
     }
 
-    const payload: unknown = await response.json();
-    return parseOidcTokenResponse(payload);
+    try {
+      const payload: unknown = await response.json();
+      return parseOidcTokenResponse(payload);
+    } catch {
+      throw new ServiceUnavailableException('Invalid OIDC token response');
+    }
   }
 
   private async revokeRefreshToken(refreshToken: string): Promise<void> {
@@ -345,9 +375,9 @@ export class OidcAuthService {
       });
     } catch (error) {
       if (isAbortOrTimeout(error)) {
-        throw new UnauthorizedException('OIDC identity provider timed out');
+        throw new ServiceUnavailableException('OIDC identity provider timed out');
       }
-      throw error;
+      throw new ServiceUnavailableException('OIDC identity provider unavailable');
     }
   }
 

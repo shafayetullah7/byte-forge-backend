@@ -7,7 +7,8 @@ import {
   Query,
   Req,
   Res,
-  UnauthorizedException,
+  HttpException,
+  ServiceUnavailableException,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -62,6 +63,8 @@ export class UserOidcController {
   @ApiUserRefreshAuth()
   @ApiOperation({ summary: 'Refresh OIDC access token using refresh cookie' })
   @ApiResponse({ status: 200, description: 'OIDC tokens refreshed' })
+  @ApiResponse({ status: 401, description: 'Refresh grant rejected or missing' })
+  @ApiResponse({ status: 503, description: 'Identity provider unavailable' })
   @UseGuards(UserCsrfGuard)
   @RateLimit({
     name: 'oidc-refresh',
@@ -77,10 +80,10 @@ export class UserOidcController {
     try {
       await this.oidcAuthService.refreshSession(req, res);
     } catch (error) {
-      if (error instanceof UnauthorizedException) {
+      if (error instanceof HttpException) {
         throw error;
       }
-      throw new UnauthorizedException('OIDC refresh failed');
+      throw new ServiceUnavailableException('OIDC refresh unavailable');
     }
 
     return this.responseService.success({
