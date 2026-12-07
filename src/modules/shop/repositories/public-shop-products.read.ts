@@ -5,9 +5,9 @@ import {
   desc,
   eq,
   ilike,
-  inArray,
   or,
   sql,
+  type SQL,
 } from 'drizzle-orm';
 import type { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import {
@@ -25,6 +25,26 @@ export function findPublicShopBySlug(db: DrizzleService, slug: string) {
   return db.client.query.shopTable.findFirst({
     where: eq(shopTable.slug, slug),
   });
+}
+
+export function publicShopProductOrder(
+  sort: ListPublicShopProductsQueryDto['sort'],
+  averageRating: SQL,
+  reviewCount: SQL,
+): SQL[] {
+  const stableOrder = [desc(productsTable.createdAt), asc(productsTable.id)];
+  switch (sort) {
+    case 'rating':
+      return [desc(averageRating), desc(reviewCount), ...stableOrder];
+    case 'popular':
+      return [desc(reviewCount), ...stableOrder];
+    case 'price_asc':
+      return [asc(productVariantsTable.price), ...stableOrder];
+    case 'price_desc':
+      return [desc(productVariantsTable.price), ...stableOrder];
+    default:
+      return stableOrder;
+  }
 }
 
 export async function readPublicShopProducts(
@@ -57,12 +77,31 @@ export async function readPublicShopProducts(
     .from(productsTable)
     .where(baseWhere);
 
-  const orderBy =
-    sort === 'price_asc'
-      ? [asc(productVariantsTable.price)]
-      : sort === 'price_desc'
-        ? [desc(productVariantsTable.price)]
-        : [desc(productsTable.createdAt)];
+  // Aggregate approved reviews for this shop before applying pagination.
+  const reviewStats = db.client
+    .select({
+      productId: reviewsTable.productId,
+      avg: sql<string>`avg(${reviewsTable.rating})`.as('average_rating'),
+      cnt: count().as('review_count'),
+    })
+    .from(reviewsTable)
+    .innerJoin(productsTable, eq(productsTable.id, reviewsTable.productId))
+    .where(
+      and(
+        baseWhere,
+        eq(reviewsTable.status, ReviewStatusEnum.APPROVED),
+        eq(reviewsTable.isRemovedByAdmin, false),
+      ),
+    )
+    .groupBy(reviewsTable.productId)
+    .as('review_stats');
+  const averageRating = sql<number>`coalesce(${reviewStats.avg}, 0)`.mapWith(
+    Number,
+  );
+  const reviewCount = sql<number>`coalesce(${reviewStats.cnt}, 0)`.mapWith(
+    Number,
+  );
+  const orderBy = publicShopProductOrder(sort, averageRating, reviewCount);
 
   const rows = await db.client
     .select({
@@ -75,6 +114,8 @@ export async function readPublicShopProducts(
       stockStatus: productVariantsTable.stockStatus,
       thumbnailUrl: mediaTable.url,
       createdAt: productsTable.createdAt,
+      averageRating,
+      reviewCount,
     })
     .from(productsTable)
     .leftJoin(
@@ -92,36 +133,11 @@ export async function readPublicShopProducts(
       ),
     )
     .leftJoin(mediaTable, eq(mediaTable.id, productsTable.thumbnailId))
+    .leftJoin(reviewStats, eq(reviewStats.productId, productsTable.id))
     .where(baseWhere)
     .orderBy(...orderBy)
     .limit(limit)
     .offset(offset);
 
-  const productIds = rows.map((r) => r.id);
-  const reviewStats = productIds.length
-    ? await db.client
-        .select({
-          productId: reviewsTable.productId,
-          avg: sql<string>`coalesce(avg(${reviewsTable.rating}), 0)`,
-          cnt: count(),
-        })
-        .from(reviewsTable)
-        .where(
-          and(
-            inArray(reviewsTable.productId, productIds),
-            eq(reviewsTable.status, ReviewStatusEnum.APPROVED),
-            eq(reviewsTable.isRemovedByAdmin, false),
-          ),
-        )
-        .groupBy(reviewsTable.productId)
-    : [];
-
-  const reviewMap = new Map(
-    reviewStats.map((r) => [
-      r.productId,
-      { avg: Number(r.avg), cnt: Number(r.cnt) },
-    ]),
-  );
-
-  return { rows, total, reviewMap };
+  return { rows, total };
 }

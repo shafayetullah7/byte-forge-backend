@@ -30,17 +30,17 @@ export class GetPublicShopCampaignQuery {
         )
         .map((product) => {
           const translation = resolveTranslation(product.translations, lang);
-          const variant = product.variants?.[0];
+          const variant = product.variants?.find((item) => item.isBase);
           return {
             id: product.id,
             slug: product.slug,
             name: translation?.name ?? '',
             thumbnailUrl: product.thumbnail?.url ?? '',
-            price: variant?.price ?? 0,
+            price: Number(variant?.price ?? 0),
           };
         }) ?? [];
 
-    return { ...base, slug: campaign.slug, products };
+    return { ...base, products };
   }
 
   private async requireActiveShop(slug: string) {

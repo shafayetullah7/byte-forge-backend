@@ -54,8 +54,8 @@ export class ListPublicShopProductsQuery {
       return paginate<PublicShopProductDto>([], 0, query.page, query.limit);
     }
 
-    const { page, limit, sort } = query;
-    const { rows, total, reviewMap } = await readPublicShopProducts(
+    const { page, limit } = query;
+    const { rows, total } = await readPublicShopProducts(
       this.db,
       shop.id,
       query,
@@ -63,7 +63,6 @@ export class ListPublicShopProductsQuery {
     );
 
     const data: PublicShopProductDto[] = rows.map((row) => {
-      const reviews = reviewMap.get(row.id) ?? { avg: 0, cnt: 0 };
       const stock = mapVariantStockToApi(
         row.availableQuantity,
         row.stockStatus,
@@ -75,20 +74,14 @@ export class ListPublicShopProductsQuery {
         price: Number(row.price ?? 0),
         compareAtPrice: null,
         thumbnailUrl: row.thumbnailUrl ?? null,
-        rating: reviews.avg,
-        reviewCount: reviews.cnt,
+        rating: row.averageRating,
+        reviewCount: row.reviewCount,
         soldCount: 0,
         inStock: stock.inStock,
         productType: row.productType,
         isFeatured: false,
       };
     });
-
-    if (sort === 'rating') {
-      data.sort((a, b) => b.rating - a.rating);
-    } else if (sort === 'popular') {
-      data.sort((a, b) => b.reviewCount - a.reviewCount);
-    }
 
     return paginate(data, total, page, limit);
   }

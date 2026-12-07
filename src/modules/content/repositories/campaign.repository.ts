@@ -521,7 +521,7 @@ export class CampaignRepository {
       .from(shopCampaignsTable)
       .innerJoin(shopTable, eq(shopCampaignsTable.shopId, shopTable.id))
       .where(feedWhere)
-      .orderBy(asc(shopCampaignsTable.endDate))
+      .orderBy(asc(shopCampaignsTable.endDate), asc(shopCampaignsTable.id))
       .limit(limit)
       .offset(offset);
 
@@ -557,7 +557,7 @@ export class CampaignRepository {
       return {
         shopSlug: row.shopSlug,
         shopName: shopTranslation?.name ?? row.shopSlug,
-        campaign: { ...base, slug: campaign.slug },
+        campaign: base,
       };
     });
 

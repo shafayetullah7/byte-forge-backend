@@ -9,6 +9,7 @@ type CampaignTranslation = {
 
 type CampaignRow = {
   id: string;
+  slug: string;
   type: string;
   startDate: Date;
   endDate: Date;
@@ -22,6 +23,7 @@ export function mapPublicShopCampaign(campaign: CampaignRow, lang: string) {
   const translation = resolveTranslation(campaign.translations, lang);
   return {
     id: campaign.id,
+    slug: campaign.slug,
     title: translation?.title ?? '',
     type: campaign.type,
     bannerUrl: campaign.banner?.url ?? '',
