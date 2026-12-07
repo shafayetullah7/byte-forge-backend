@@ -5,7 +5,6 @@ import {
   extractPlanIdFromMetadata,
   isSubscriptionStripeMetadata,
   resolveInvoiceSubscriptionId,
-  resolveStripeId,
 } from './stripe-webhook.util';
 
 @Injectable()
@@ -15,16 +14,12 @@ export class StripeSubscriptionWebhookContextService {
   async resolveShopId(event: Stripe.Event): Promise<string | null> {
     switch (event.type) {
       case 'checkout.session.completed':
-        return this.shopIdFromCheckoutSession(
-          event.data.object as Stripe.Checkout.Session,
-        );
+        return this.shopIdFromCheckoutSession(event.data.object);
       case 'invoice.paid':
-        return this.shopIdFromInvoice(event.data.object as Stripe.Invoice);
+        return this.shopIdFromInvoice(event.data.object);
       case 'customer.subscription.updated':
       case 'customer.subscription.deleted':
-        return this.shopIdFromSubscription(
-          event.data.object as Stripe.Subscription,
-        );
+        return this.shopIdFromSubscription(event.data.object);
       default:
         return null;
     }
@@ -88,18 +83,12 @@ export class StripeSubscriptionWebhookContextService {
   resolvePlanIdFromEvent(event: Stripe.Event): string | null {
     switch (event.type) {
       case 'checkout.session.completed':
-        return extractPlanIdFromMetadata(
-          (event.data.object as Stripe.Checkout.Session).metadata,
-        );
+        return extractPlanIdFromMetadata(event.data.object.metadata);
       case 'invoice.paid':
-        return extractPlanIdFromMetadata(
-          (event.data.object as Stripe.Invoice).metadata,
-        );
+        return extractPlanIdFromMetadata(event.data.object.metadata);
       case 'customer.subscription.updated':
       case 'customer.subscription.deleted':
-        return extractPlanIdFromMetadata(
-          (event.data.object as Stripe.Subscription).metadata,
-        );
+        return extractPlanIdFromMetadata(event.data.object.metadata);
       default:
         return null;
     }

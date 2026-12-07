@@ -5,10 +5,7 @@ import {
   isEntitlementActive,
   SubscriptionStatus,
 } from '../domain';
-import {
-  toSubscriptionPlanResponse,
-  type SubscriptionPlanResponse,
-} from './subscription-plan.mapper';
+import type { SubscriptionPlanResponse } from './subscription-plan.mapper';
 
 export type SellerSubscriptionResponse = {
   status: string;

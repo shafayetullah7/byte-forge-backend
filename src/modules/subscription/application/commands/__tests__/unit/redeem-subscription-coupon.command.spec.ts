@@ -7,10 +7,6 @@ import { SubscriptionBillingProviderEnum } from '@/_db/drizzle/enum/subscription
 import { SubscriptionDurationUnitEnum } from '@/_db/drizzle/enum/subscription-duration-unit.enum';
 import { SubscriptionStatusEnum } from '@/_db/drizzle/enum/subscription-status.enum';
 import { SubscriptionStatus } from '../../../../domain/subscription-status';
-import { ShopSubscriptionRepository } from '../../../../repositories/shop-subscription.repository';
-import { SubscriptionCouponRepository } from '../../../../repositories/subscription-coupon.repository';
-import { SubscriptionInvoiceRepository } from '../../../../repositories/subscription-invoice.repository';
-import { SubscriptionPlanRepository } from '../../../../repositories/subscription-plan.repository';
 import { RedeemSubscriptionCouponCommand } from '../../redeem-subscription-coupon.command';
 
 describe('RedeemSubscriptionCouponCommand', () => {
@@ -51,7 +47,10 @@ describe('RedeemSubscriptionCouponCommand', () => {
   beforeEach(() => {
     jest.useFakeTimers({ now });
     db = {
-      transaction: jest.fn(async (callback) => callback({})),
+      transaction: jest.fn(
+        (callback: (tx: Record<string, never>) => Promise<unknown>) =>
+          callback({}),
+      ),
     };
 
     shopSubscriptionRepository = {

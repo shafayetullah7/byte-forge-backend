@@ -48,7 +48,7 @@ export function extendPeriod(
     return addCalendarMonths(base, durationValue);
   }
 
-  throw new SubscriptionDomainError(`Unsupported duration unit: ${unit}`);
+  throw new SubscriptionDomainError(`Unsupported duration unit: ${String(unit)}`);
 }
 
 /** Rejects coupon redeem while an active paid period is still in effect. */

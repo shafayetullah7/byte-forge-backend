@@ -37,7 +37,10 @@ describe('ProcessStripeSubscriptionWebhookCommand', () => {
 
   beforeEach(() => {
     db = {
-      transaction: jest.fn(async (callback) => callback({})),
+      transaction: jest.fn(
+        (callback: (tx: Record<string, never>) => Promise<unknown>) =>
+          callback({}),
+      ),
     };
     stripeWebhookVerifier = {
       verify: jest.fn().mockReturnValue(event),

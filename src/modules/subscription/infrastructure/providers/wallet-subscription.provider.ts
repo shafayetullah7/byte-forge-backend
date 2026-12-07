@@ -13,19 +13,25 @@ import type {
  */
 @Injectable()
 export class WalletSubscriptionProvider implements IWalletSubscriptionProvider {
-  async createCheckout(
-    _input: WalletSubscriptionCheckoutInput,
+  createCheckout(
+    input: WalletSubscriptionCheckoutInput,
   ): Promise<WalletSubscriptionCheckoutResult> {
-    throw new NotImplementedException(
-      'Wallet subscription checkout is not available in v1. Use Stripe checkout or redeem a coupon.',
+    void input;
+    return Promise.reject(
+      new NotImplementedException(
+        'Wallet subscription checkout is not available in v1. Use Stripe checkout or redeem a coupon.',
+      ),
     );
   }
 
-  async handleCallback(
-    _input: WalletSubscriptionCallbackInput,
+  handleCallback(
+    input: WalletSubscriptionCallbackInput,
   ): Promise<WalletSubscriptionCallbackResult> {
-    throw new NotImplementedException(
-      'Wallet subscription callbacks are not available in v1.',
+    void input;
+    return Promise.reject(
+      new NotImplementedException(
+        'Wallet subscription callbacks are not available in v1.',
+      ),
     );
   }
 }

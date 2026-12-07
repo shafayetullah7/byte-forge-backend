@@ -32,7 +32,10 @@ describe('ExtendShopSubscriptionCommand', () => {
           }),
         }),
       },
-      transaction: jest.fn(async (callback) => callback({})),
+      transaction: jest.fn(
+        (callback: (tx: Record<string, never>) => Promise<unknown>) =>
+          callback({}),
+      ),
     };
 
     shopSubscriptionRepository = {
@@ -76,17 +79,18 @@ describe('ExtendShopSubscriptionCommand', () => {
       shopId,
       expect.anything(),
     );
+    const metadataMatcher: unknown = expect.objectContaining({
+      reason: 'Support goodwill extension',
+      durationValue: 30,
+      durationUnit: 'DAY',
+    });
     expect(subscriptionInvoiceRepository.create).toHaveBeenCalledWith(
       expect.objectContaining({
         shopId,
         provider: SubscriptionBillingProviderEnum.ADMIN,
         status: SubscriptionInvoiceStatusEnum.PAID,
         amountBdt: '0.00',
-        metadata: expect.objectContaining({
-          reason: 'Support goodwill extension',
-          durationValue: 30,
-          durationUnit: 'DAY',
-        }),
+        metadata: metadataMatcher,
       }),
       expect.anything(),
     );

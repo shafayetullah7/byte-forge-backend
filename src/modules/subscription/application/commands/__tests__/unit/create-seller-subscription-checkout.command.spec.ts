@@ -55,7 +55,10 @@ describe('CreateSellerSubscriptionCheckoutCommand', () => {
   beforeEach(() => {
     jest.useFakeTimers({ now: new Date('2026-06-01T00:00:00.000Z') });
     db = {
-      transaction: jest.fn(async (callback) => callback({})),
+      transaction: jest.fn(
+        (callback: (tx: Record<string, never>) => Promise<unknown>) =>
+          callback({}),
+      ),
       client: {
         select: jest.fn().mockReturnValue({
           from: jest.fn().mockReturnValue({
