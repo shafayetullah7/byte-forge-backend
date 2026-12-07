@@ -1,6 +1,7 @@
 import {
   archivePlant,
   findPlantForShop,
+  lockPlantRecord,
 } from '../../repositories/plant-record.persistence';
 import { Injectable, HttpStatus } from '@nestjs/common';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
@@ -21,6 +22,7 @@ export class DeletePlantCommand {
   async execute(userId: string, plantId: string, lang: string) {
     const shop = await this.resolveShop(userId, lang);
     return this.db.transaction(async (tx) => {
+      await lockPlantRecord(plantId, shop.id, tx);
       const product = await findPlantForShop(plantId, shop.id, tx);
 
       if (!product) {

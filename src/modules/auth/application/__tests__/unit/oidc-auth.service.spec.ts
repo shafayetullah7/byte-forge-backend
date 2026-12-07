@@ -87,14 +87,13 @@ describe('OidcAuthService', () => {
   });
 
   describe('completeCallback', () => {
-    const req = {
-      cookies: {
-        bfOidcVerifier: 'verifier',
-        bfOidcState: 'state-1',
-        bfOidcNonce: 'nonce-1',
-        bfOidcReturnTo: '/shop',
-      },
-    } as unknown as Request;
+    const pkceCookies = {
+      bfOidcVerifier: 'verifier',
+      bfOidcState: 'state-1',
+      bfOidcNonce: 'nonce-1',
+      bfOidcReturnTo: '/shop',
+    };
+    const req = { cookies: pkceCookies } as unknown as Request;
     const res = {} as Response;
 
     it('provisions identity before setting session cookies', async () => {
@@ -171,8 +170,8 @@ describe('OidcAuthService', () => {
       mockSuccessfulTokenExchange();
       const guestToken = '11111111-1111-4111-8111-111111111111';
       const guestRequest = {
-        cookies: { ...req.cookies, guestToken },
-      } as Request;
+        cookies: { ...pkceCookies, guestToken },
+      } as unknown as Request;
 
       const redirectUrl = await service.completeCallback(guestRequest, res, {
         code: 'auth-code',
@@ -199,10 +198,10 @@ describe('OidcAuthService', () => {
       mergeGuestCart.execute.mockRejectedValueOnce(new Error('database error'));
       const guestRequest = {
         cookies: {
-          ...req.cookies,
+          ...pkceCookies,
           guestToken: '11111111-1111-4111-8111-111111111111',
         },
-      } as Request;
+      } as unknown as Request;
 
       const redirectUrl = await service.completeCallback(guestRequest, res, {
         code: 'auth-code',
@@ -219,8 +218,8 @@ describe('OidcAuthService', () => {
     it('does not merge an invalid guest credential', async () => {
       mockSuccessfulTokenExchange();
       const guestRequest = {
-        cookies: { ...req.cookies, guestToken: 'invalid' },
-      } as Request;
+        cookies: { ...pkceCookies, guestToken: 'invalid' },
+      } as unknown as Request;
 
       await service.completeCallback(guestRequest, res, {
         code: 'auth-code',

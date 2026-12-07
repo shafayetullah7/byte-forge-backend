@@ -44,10 +44,10 @@ describe('assertCartOwner', () => {
   });
 
   it('rejects missing and empty ownership context', () => {
-    expect(() => assertCartOwner(guestCart, undefined)).toThrow(CustomException);
-    expect(() => assertCartOwner(transferredCart, {})).toThrow(
-      CustomException,
-    );
+    const missingOwner = () => assertCartOwner(guestCart, undefined);
+    expect(missingOwner).toThrow(CustomException);
+    const emptyOwner = () => assertCartOwner(transferredCart, {});
+    expect(emptyOwner).toThrow(CustomException);
   });
 
   it('rejects missing carts', () => {

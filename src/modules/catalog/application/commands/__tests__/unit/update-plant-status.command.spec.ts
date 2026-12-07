@@ -23,6 +23,7 @@ describe('UpdatePlantStatusCommand subscription gate', () => {
   let tx: {
     query: { productsTable: { findFirst: jest.Mock } };
     update: jest.Mock;
+    select: jest.Mock;
   };
 
   beforeEach(() => {
@@ -41,6 +42,13 @@ describe('UpdatePlantStatusCommand subscription gate', () => {
     };
 
     tx = {
+      select: jest.fn().mockReturnValue({
+        from: jest.fn().mockReturnValue({
+          where: jest.fn().mockReturnValue({
+            for: jest.fn().mockResolvedValue([]),
+          }),
+        }),
+      }),
       query: {
         productsTable: {
           findFirst: jest.fn().mockResolvedValue({
@@ -74,6 +82,22 @@ describe('UpdatePlantStatusCommand subscription gate', () => {
       checkSellerSubscription as unknown as CheckSellerSubscriptionQuery,
       i18n as never,
     );
+  });
+
+  it('rejects a foreign or missing plant before checking entitlement', async () => {
+    tx.query.productsTable.findFirst.mockResolvedValueOnce(undefined);
+
+    await expect(
+      command.execute(userId, plantId, ProductStatusEnum.ACTIVE, lang),
+    ).rejects.toMatchObject({
+      statusCode: HttpStatus.NOT_FOUND,
+      errorCode: ErrorCode.NOT_FOUND,
+    } satisfies Partial<CustomException>);
+
+    expect(tx.select).toHaveBeenCalled();
+    expect(checkSellerSubscription.execute).not.toHaveBeenCalled();
+    expect(plantPublishValidator.assertPublishReady).not.toHaveBeenCalled();
+    expect(tx.update).not.toHaveBeenCalled();
   });
 
   it('blocks publish when subscription entitlement is inactive', async () => {

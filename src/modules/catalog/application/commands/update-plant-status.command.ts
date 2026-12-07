@@ -1,5 +1,6 @@
 import {
   findPlantForShop,
+  lockPlantRecord,
   setPlantStatus,
 } from '../../repositories/plant-record.persistence';
 import { assertPlantPublishEntitlement } from '../utils/assert-plant-publish-entitlement';
@@ -33,6 +34,7 @@ export class UpdatePlantStatusCommand {
   ) {
     const shop = await this.resolveShop(userId, lang);
     return this.db.transaction(async (tx) => {
+      await lockPlantRecord(plantId, shop.id, tx);
       const product = await findPlantForShop(plantId, shop.id, tx);
 
       if (!product) {
