@@ -53,6 +53,7 @@ describe('CreateSellerSubscriptionCheckoutCommand', () => {
   let command: CreateSellerSubscriptionCheckoutCommand;
 
   beforeEach(() => {
+    jest.useFakeTimers({ now: new Date('2026-06-01T00:00:00.000Z') });
     db = {
       transaction: jest.fn(async (callback) => callback({})),
       client: {
@@ -100,6 +101,10 @@ describe('CreateSellerSubscriptionCheckoutCommand', () => {
       subscriptionInvoiceRepository as unknown as SubscriptionInvoiceRepository,
       stripeSubscriptionProvider as unknown as StripeSubscriptionProvider,
     );
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   it('creates a Stripe checkout session under shop lock', async () => {

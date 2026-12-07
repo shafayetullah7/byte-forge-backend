@@ -42,9 +42,13 @@ describe('CreatePlantCommand pre-verification draft cap', () => {
   };
 
   beforeEach(() => {
-    checkSellerSubscription = { execute: jest.fn().mockResolvedValue({ active: true }) };
+    checkSellerSubscription = {
+      execute: jest.fn().mockResolvedValue({ active: true }),
+    };
     shopQueryService = {
-      getShopById: jest.fn().mockResolvedValue({ id: shopId, isVerified: false }),
+      getShopById: jest
+        .fn()
+        .mockResolvedValue({ id: shopId, isVerified: false }),
     };
     i18n = {
       t: jest.fn().mockReturnValue('Draft cap reached'),
@@ -59,8 +63,9 @@ describe('CreatePlantCommand pre-verification draft cap', () => {
     };
 
     const db = {
-      transaction: jest.fn(async (callback: (innerTx: typeof tx) => Promise<unknown>) =>
-        callback(tx),
+      transaction: jest.fn(
+        async (callback: (innerTx: typeof tx) => Promise<unknown>) =>
+          callback(tx),
       ),
     };
 
@@ -92,7 +97,10 @@ describe('CreatePlantCommand pre-verification draft cap', () => {
   });
 
   it('does not enforce the cap for verified shops', async () => {
-    shopQueryService.getShopById.mockResolvedValue({ id: shopId, isVerified: true });
+    shopQueryService.getShopById.mockResolvedValue({
+      id: shopId,
+      isVerified: true,
+    });
 
     await expect(
       command.execute(shopId, userId, minimalDto as never, lang),
@@ -107,7 +115,12 @@ describe('CreatePlantCommand pre-verification draft cap', () => {
     checkSellerSubscription.execute.mockResolvedValue({ active: false });
 
     await expect(
-      command.execute(shopId, userId, { ...minimalDto, status: ProductStatusEnum.ACTIVE } as never, lang),
+      command.execute(
+        shopId,
+        userId,
+        { ...minimalDto, status: ProductStatusEnum.ACTIVE } as never,
+        lang,
+      ),
     ).rejects.toMatchObject({
       statusCode: HttpStatus.FORBIDDEN,
       errorCode: ErrorCode.SUBSCRIPTION_REQUIRED,

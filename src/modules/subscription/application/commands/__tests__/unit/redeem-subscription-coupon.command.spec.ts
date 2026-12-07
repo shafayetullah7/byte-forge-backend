@@ -49,6 +49,7 @@ describe('RedeemSubscriptionCouponCommand', () => {
   let command: RedeemSubscriptionCouponCommand;
 
   beforeEach(() => {
+    jest.useFakeTimers({ now });
     db = {
       transaction: jest.fn(async (callback) => callback({})),
     };
@@ -94,9 +95,11 @@ describe('RedeemSubscriptionCouponCommand', () => {
     );
   });
 
-  it('redeems coupon and extends subscription', async () => {
-    jest.useFakeTimers().setSystemTime(now);
+  afterEach(() => {
+    jest.useRealTimers();
+  });
 
+  it('redeems coupon and extends subscription', async () => {
     const result = await command.execute(shopId, { code: 'welcome30' });
 
     expect(shopSubscriptionRepository.acquireShopLock).toHaveBeenCalledWith(
@@ -116,8 +119,6 @@ describe('RedeemSubscriptionCouponCommand', () => {
     );
     expect(result.status).toBe(SubscriptionStatus.ACTIVE);
     expect(result.active).toBe(true);
-
-    jest.useRealTimers();
   });
 
   it('throws 404 when coupon code is unknown', async () => {

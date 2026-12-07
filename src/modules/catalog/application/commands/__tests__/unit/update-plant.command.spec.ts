@@ -19,8 +19,8 @@ describe('UpdatePlantCommand publishing entitlement', () => {
     update: jest.fn(),
   };
   const db = {
-    transaction: jest.fn(async (callback: (innerTx: typeof tx) => Promise<void>) =>
-      callback(tx),
+    transaction: jest.fn(
+      async (callback: (innerTx: typeof tx) => Promise<void>) => callback(tx),
     ),
   };
   let command: UpdatePlantCommand;
@@ -42,7 +42,11 @@ describe('UpdatePlantCommand publishing entitlement', () => {
   });
 
   function setExistingStatus(status: TProductStatus) {
-    tx.query.productsTable.findFirst.mockResolvedValue({ id: plantId, shopId, status });
+    tx.query.productsTable.findFirst.mockResolvedValue({
+      id: plantId,
+      shopId,
+      status,
+    });
   }
 
   it.each([ProductStatusEnum.DRAFT, ProductStatusEnum.ARCHIVED])(
@@ -50,7 +54,13 @@ describe('UpdatePlantCommand publishing entitlement', () => {
     async (status) => {
       setExistingStatus(status);
       await expect(
-        command.execute(shopId, userId, plantId, { ...dto, status: ProductStatusEnum.ACTIVE } as never, lang),
+        command.execute(
+          shopId,
+          userId,
+          plantId,
+          { ...dto, status: ProductStatusEnum.ACTIVE } as never,
+          lang,
+        ),
       ).rejects.toMatchObject({
         statusCode: HttpStatus.FORBIDDEN,
         errorCode: ErrorCode.SUBSCRIPTION_REQUIRED,
@@ -65,7 +75,13 @@ describe('UpdatePlantCommand publishing entitlement', () => {
     setExistingStatus(ProductStatusEnum.DRAFT);
     subscription.execute.mockResolvedValue({ active: true });
     await expect(
-      command.execute(shopId, userId, plantId, { ...dto, status: ProductStatusEnum.ACTIVE } as never, lang),
+      command.execute(
+        shopId,
+        userId,
+        plantId,
+        { ...dto, status: ProductStatusEnum.ACTIVE } as never,
+        lang,
+      ),
     ).rejects.toBe(downstreamError);
     expect(subscription.execute).toHaveBeenCalledWith(shopId);
   });
@@ -74,18 +90,33 @@ describe('UpdatePlantCommand publishing entitlement', () => {
     [ProductStatusEnum.DRAFT, ProductStatusEnum.DRAFT],
     [ProductStatusEnum.ACTIVE, ProductStatusEnum.ACTIVE],
     [ProductStatusEnum.ACTIVE, ProductStatusEnum.ARCHIVED],
-  ] as const)('does not gate non-publishing changes (%s to %s)', async (previous, next) => {
-    setExistingStatus(previous);
-    await expect(
-      command.execute(shopId, userId, plantId, { ...dto, status: next } as never, lang),
-    ).rejects.toBe(downstreamError);
-    expect(subscription.execute).not.toHaveBeenCalled();
-  });
+  ] as const)(
+    'does not gate non-publishing changes (%s to %s)',
+    async (previous, next) => {
+      setExistingStatus(previous);
+      await expect(
+        command.execute(
+          shopId,
+          userId,
+          plantId,
+          { ...dto, status: next } as never,
+          lang,
+        ),
+      ).rejects.toBe(downstreamError);
+      expect(subscription.execute).not.toHaveBeenCalled();
+    },
+  );
 
   it('returns not found for an inaccessible product before evaluating entitlement', async () => {
     tx.query.productsTable.findFirst.mockResolvedValue(null);
     await expect(
-      command.execute(shopId, userId, plantId, { ...dto, status: ProductStatusEnum.ACTIVE } as never, lang),
+      command.execute(
+        shopId,
+        userId,
+        plantId,
+        { ...dto, status: ProductStatusEnum.ACTIVE } as never,
+        lang,
+      ),
     ).rejects.toMatchObject({ statusCode: HttpStatus.NOT_FOUND });
     expect(subscription.execute).not.toHaveBeenCalled();
     expect(tx.update).not.toHaveBeenCalled();
