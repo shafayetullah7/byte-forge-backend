@@ -1,4 +1,7 @@
-import { constructStripeWebhookEvent, createStripeClient } from '../../stripe-sdk';
+import {
+  constructStripeWebhookEvent,
+  createStripeClient,
+} from '../../stripe-sdk';
 
 describe('stripe-sdk', () => {
   it('creates a Stripe client without default-export interop errors', () => {

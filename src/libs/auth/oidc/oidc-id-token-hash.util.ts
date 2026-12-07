@@ -5,7 +5,9 @@ import { createHash } from 'node:crypto';
  * using the hash of the JWS alg (RS256 → SHA-256).
  */
 export function computeOidcAtHash(accessToken: string, alg: string): string {
-  const digest = createHash(hashNameForJwtAlg(alg)).update(accessToken).digest();
+  const digest = createHash(hashNameForJwtAlg(alg))
+    .update(accessToken)
+    .digest();
   return digest.subarray(0, digest.length / 2).toString('base64url');
 }
 

@@ -68,7 +68,9 @@ describe('mapOidcProvisionFailure', () => {
 
   it('maps other UnauthorizedException to provision_failed', () => {
     expect(
-      mapOidcProvisionFailure(new UnauthorizedException('Invalid access token')),
+      mapOidcProvisionFailure(
+        new UnauthorizedException('Invalid access token'),
+      ),
     ).toBe('provision_failed');
   });
 

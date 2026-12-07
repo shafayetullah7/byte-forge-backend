@@ -1,5 +1,8 @@
 import type { TInventory } from '@/_db/drizzle/schema';
-import { StockStatusEnum, type TStockStatus } from '@/_db/drizzle/enum/stock-status.enum';
+import {
+  StockStatusEnum,
+  type TStockStatus,
+} from '@/_db/drizzle/enum/stock-status.enum';
 
 export type StockStatus = TStockStatus;
 

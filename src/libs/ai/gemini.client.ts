@@ -1,11 +1,5 @@
-import {
-  GoogleGenerativeAI,
-  type ResponseSchema,
-} from '@google/generative-ai';
-import {
-  formatAiErrorForLog,
-  plantAiDebugLog,
-} from './ai-error-debug.util';
+import { GoogleGenerativeAI, type ResponseSchema } from '@google/generative-ai';
+import { formatAiErrorForLog, plantAiDebugLog } from './ai-error-debug.util';
 import { AiDisabledError, AiGenerationError } from './ai.errors';
 
 const DEFAULT_TIMEOUT_MS = 120_000;
@@ -61,11 +55,16 @@ export class GeminiClient {
   constructor(
     private readonly apiKey: string,
     private readonly modelName: string,
-    options?: { timeoutMs?: number; maxImageBytes?: number; maxOutputTokens?: number },
+    options?: {
+      timeoutMs?: number;
+      maxImageBytes?: number;
+      maxOutputTokens?: number;
+    },
   ) {
     this.timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.maxImageBytes = options?.maxImageBytes ?? 5 * 1024 * 1024;
-    this.maxOutputTokens = options?.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS;
+    this.maxOutputTokens =
+      options?.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS;
   }
 
   async generateJson<T>(params: GeminiGenerateJsonParams): Promise<T> {
@@ -83,8 +82,9 @@ export class GeminiClient {
       systemInstruction: params.systemInstruction,
     });
 
-    const userParts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> =
-      [{ text: params.userText }];
+    const userParts: Array<
+      { text: string } | { inlineData: { mimeType: string; data: string } }
+    > = [{ text: params.userText }];
 
     if (params.imageUrl) {
       plantAiDebugLog('GeminiClient', 'fetchImage.start', {
@@ -212,7 +212,9 @@ export class GeminiClient {
       );
     }
 
-    const mimeType = response.headers.get('content-type')?.split(';')[0]?.trim() ?? 'image/jpeg';
+    const mimeType =
+      response.headers.get('content-type')?.split(';')[0]?.trim() ??
+      'image/jpeg';
     if (!mimeType.startsWith('image/')) {
       throw new AiGenerationError(
         'Image URL did not return an image content type',
@@ -246,7 +248,9 @@ export type CreateGeminiClientInput = {
   timeoutMs?: number;
 };
 
-export function createGeminiClient(input: CreateGeminiClientInput): GeminiClient {
+export function createGeminiClient(
+  input: CreateGeminiClientInput,
+): GeminiClient {
   if (!input.plantAiEnabled || !input.geminiApiKey?.trim()) {
     throw new AiDisabledError();
   }

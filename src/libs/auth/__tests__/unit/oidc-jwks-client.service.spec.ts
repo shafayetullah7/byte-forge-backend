@@ -1,5 +1,8 @@
 import { jwtVerify } from 'jose';
-import { OidcJwksClientService, OIDC_JWT_ALGORITHMS } from '../../oidc-jwks-client.service';
+import {
+  OidcJwksClientService,
+  OIDC_JWT_ALGORITHMS,
+} from '../../oidc-jwks-client.service';
 
 jest.mock('jose', () => {
   const actual = jest.requireActual('jose');
