@@ -1,9 +1,4 @@
-import {
-  pgTable,
-  timestamp,
-  uuid,
-  varchar,
-} from 'drizzle-orm/pg-core';
+import { pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
 
 /** In-flight admin registrations awaiting gatekeeper OTP verification. */
 export const adminRegistrationPendingTable = pgTable(

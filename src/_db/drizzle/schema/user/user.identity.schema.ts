@@ -23,9 +23,12 @@ export const userIdentityTable = pgTable(
 export type TUserIdentity = typeof userIdentityTable.$inferSelect;
 export type TNewUserIdentity = typeof userIdentityTable.$inferInsert;
 
-export const userIdentityRelations = relations(userIdentityTable, ({ one }) => ({
-  user: one(userTable, {
-    fields: [userIdentityTable.localUserId],
-    references: [userTable.id],
+export const userIdentityRelations = relations(
+  userIdentityTable,
+  ({ one }) => ({
+    user: one(userTable, {
+      fields: [userIdentityTable.localUserId],
+      references: [userTable.id],
+    }),
   }),
-}));
+);

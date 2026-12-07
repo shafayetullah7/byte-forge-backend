@@ -37,9 +37,12 @@ export const plantAiUsageTable = pgTable(
 export type TPlantAiUsage = typeof plantAiUsageTable.$inferSelect;
 export type TNewPlantAiUsage = typeof plantAiUsageTable.$inferInsert;
 
-export const plantAiUsageRelations = relations(plantAiUsageTable, ({ one }) => ({
-  shop: one(shopTable, {
-    fields: [plantAiUsageTable.shopId],
-    references: [shopTable.id],
+export const plantAiUsageRelations = relations(
+  plantAiUsageTable,
+  ({ one }) => ({
+    shop: one(shopTable, {
+      fields: [plantAiUsageTable.shopId],
+      references: [shopTable.id],
+    }),
   }),
-}));
+);

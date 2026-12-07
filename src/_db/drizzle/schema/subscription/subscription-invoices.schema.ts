@@ -96,6 +96,7 @@ export const subscriptionInvoicesRelations = relations(
   }),
 );
 
-export type TSubscriptionInvoice = typeof subscriptionInvoicesTable.$inferSelect;
+export type TSubscriptionInvoice =
+  typeof subscriptionInvoicesTable.$inferSelect;
 export type TNewSubscriptionInvoice =
   typeof subscriptionInvoicesTable.$inferInsert;

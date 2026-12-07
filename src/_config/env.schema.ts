@@ -183,7 +183,11 @@ export const envSchema = z
 
     for (const key of OIDC_PRODUCTION_NON_LOOPBACK_KEYS) {
       const value = data[key];
-      if (typeof value === 'string' && value.length > 0 && isLoopbackUrl(value)) {
+      if (
+        typeof value === 'string' &&
+        value.length > 0 &&
+        isLoopbackUrl(value)
+      ) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: [key],
@@ -196,7 +200,8 @@ export const envSchema = z
     ...data,
     COOKIE_DOMAIN: data.COOKIE_DOMAIN.trim(),
     OIDC_ISSUER: data.OIDC_ISSUER ?? 'http://localhost:3010',
-    OIDC_DEFAULT_RESOURCE: data.OIDC_DEFAULT_RESOURCE ?? 'http://localhost:3005',
+    OIDC_DEFAULT_RESOURCE:
+      data.OIDC_DEFAULT_RESOURCE ?? 'http://localhost:3005',
     OIDC_CLIENT_ID: data.OIDC_CLIENT_ID ?? 'byte-forge-web',
     OIDC_REDIRECT_URI:
       data.OIDC_REDIRECT_URI ??
