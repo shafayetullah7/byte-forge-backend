@@ -93,10 +93,13 @@ describe('OidcJwksClientService', () => {
     afterEach(() => jest.restoreAllMocks());
 
     it('checks every verified access token without caching the result', async () => {
-      const request = jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+      const request = jest
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValue(new Response(null, { status: 204 }));
       await online.verifyAccessToken('token');
       await online.verifyAccessToken('token');
       expect(request).toHaveBeenCalledTimes(2);
+      expect(request.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
       expect(request).toHaveBeenCalledWith(
         new URL('http://localhost:3010/api/v1/oauth/token/status'),
         expect.objectContaining({
@@ -104,30 +107,48 @@ describe('OidcJwksClientService', () => {
           headers: { Authorization: 'Bearer token' },
           redirect: 'error',
           cache: 'no-store',
-          signal: expect.any(AbortSignal),
         }),
       );
     });
 
     it('rejects revoked credentials', async () => {
-      jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 401 }));
-      await expect(online.verifyAccessToken('token')).rejects.toBeInstanceOf(UnauthorizedException);
+      jest
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValue(new Response(null, { status: 401 }));
+      await expect(online.verifyAccessToken('token')).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
     });
 
-    it.each([200, 403, 404, 429, 500, 503])('fails closed on unexpected status %s', async (status) => {
-      jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status }));
-      await expect(online.verifyAccessToken('token')).rejects.toBeInstanceOf(ServiceUnavailableException);
-    });
+    it.each([200, 403, 404, 429, 500, 503])(
+      'fails closed on unexpected status %s',
+      async (status) => {
+        jest
+          .spyOn(globalThis, 'fetch')
+          .mockResolvedValue(new Response(null, { status }));
+        await expect(online.verifyAccessToken('token')).rejects.toBeInstanceOf(
+          ServiceUnavailableException,
+        );
+      },
+    );
 
     it('fails closed when issuer is unreachable', async () => {
-      jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('unavailable'));
-      await expect(online.verifyAccessToken('token')).rejects.toBeInstanceOf(ServiceUnavailableException);
+      jest
+        .spyOn(globalThis, 'fetch')
+        .mockRejectedValue(new Error('unavailable'));
+      await expect(online.verifyAccessToken('token')).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
     });
 
     it('does not send a locally invalid token to the issuer', async () => {
       const request = jest.spyOn(globalThis, 'fetch');
-      jwtVerifyMock.mockRejectedValue(new errors.JWSSignatureVerificationFailed());
-      await expect(online.verifyAccessToken('token')).rejects.toBeInstanceOf(UnauthorizedException);
+      jwtVerifyMock.mockRejectedValue(
+        new errors.JWSSignatureVerificationFailed(),
+      );
+      await expect(online.verifyAccessToken('token')).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
       expect(request).not.toHaveBeenCalled();
     });
   });

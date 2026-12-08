@@ -64,8 +64,16 @@ describe('envSchema OIDC', () => {
     expect(parsed.OIDC_CLIENT_ID).toBe('byte-forge-web');
     expect(parsed.OIDC_HTTP_TIMEOUT_MS).toBe(10_000);
     expect(parsed.OIDC_REQUIRE_ONLINE_TOKEN_STATUS).toBe(false);
-    expect(envSchema.parse({ ...baseEnv, OIDC_REQUIRE_ONLINE_TOKEN_STATUS: 'true' }).OIDC_REQUIRE_ONLINE_TOKEN_STATUS).toBe(true);
-    expect(envSchema.safeParse({ ...baseEnv, OIDC_REQUIRE_ONLINE_TOKEN_STATUS: 'invalid' }).success).toBe(false);
+    expect(
+      envSchema.parse({ ...baseEnv, OIDC_REQUIRE_ONLINE_TOKEN_STATUS: 'true' })
+        .OIDC_REQUIRE_ONLINE_TOKEN_STATUS,
+    ).toBe(true);
+    expect(
+      envSchema.safeParse({
+        ...baseEnv,
+        OIDC_REQUIRE_ONLINE_TOKEN_STATUS: 'invalid',
+      }).success,
+    ).toBe(false);
   });
 
   it('trims COOKIE_DOMAIN', () => {
