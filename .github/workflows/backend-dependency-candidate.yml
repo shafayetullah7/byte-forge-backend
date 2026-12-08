@@ -80,13 +80,13 @@ jobs:
       postgres:
         image: postgres:15-alpine
         env:
-          POSTGRES_USER: ci_candidate
-          POSTGRES_PASSWORD: ci_candidate
-          POSTGRES_DB: ci_candidate
+          POSTGRES_USER: ci_database
+          POSTGRES_PASSWORD: ci_database
+          POSTGRES_DB: ci_database
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U ci_candidate -d ci_candidate"
+          --health-cmd "pg_isready -U ci_database -d ci_database"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -94,9 +94,9 @@ jobs:
       NODE_ENV: test
       DB_HOST: 127.0.0.1
       DB_PORT: '5432'
-      DB_USER: ci_candidate
-      DB_PASSWORD: ci_candidate
-      DB_NAME: ci_candidate
+      DB_USER: ci_database
+      DB_PASSWORD: ci_database
+      DB_NAME: ci_database
       DB_SSL: 'false'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -109,18 +109,18 @@ jobs:
           pnpm db:migrate
           pnpm build
           node scripts/verify-database-runtime.mjs seed
-          docker exec "${{ job.services.postgres.id }}" createdb -U ci_candidate ci_candidate_runtime
-          docker exec "${{ job.services.postgres.id }}" pg_dump -U ci_candidate --schema-only --no-owner --no-privileges ci_candidate | sed -E '/^\\(un)?restrict /d' > "$RUNNER_TEMP/baseline.sql"
+          docker exec "${{ job.services.postgres.id }}" createdb -U ci_database ci_database_fresh
+          docker exec "${{ job.services.postgres.id }}" pg_dump -U ci_database --schema-only --no-owner --no-privileges ci_database | sed -E '/^\\(un)?restrict /d' > "$RUNNER_TEMP/baseline.sql"
       - name: Exercise ORM migrator on existing and fresh databases
         run: |
           node scripts/candidate-runtime-migrate.mjs
           node scripts/verify-database-runtime.mjs verify
-          DB_NAME=ci_candidate_runtime node scripts/candidate-runtime-migrate.mjs
-          DB_NAME=ci_candidate_runtime node scripts/verify-database-runtime.mjs seed
-          DB_NAME=ci_candidate_runtime node scripts/candidate-runtime-migrate.mjs
-          DB_NAME=ci_candidate_runtime node scripts/verify-database-runtime.mjs verify
-          docker exec "${{ job.services.postgres.id }}" pg_dump -U ci_candidate --schema-only --no-owner --no-privileges ci_candidate | sed -E '/^\\(un)?restrict /d' > "$RUNNER_TEMP/existing.sql"
-          docker exec "${{ job.services.postgres.id }}" pg_dump -U ci_candidate --schema-only --no-owner --no-privileges ci_candidate_runtime | sed -E '/^\\(un)?restrict /d' > "$RUNNER_TEMP/runtime.sql"
+          DB_NAME=ci_database_fresh node scripts/candidate-runtime-migrate.mjs
+          DB_NAME=ci_database_fresh node scripts/verify-database-runtime.mjs seed
+          DB_NAME=ci_database_fresh node scripts/candidate-runtime-migrate.mjs
+          DB_NAME=ci_database_fresh node scripts/verify-database-runtime.mjs verify
+          docker exec "${{ job.services.postgres.id }}" pg_dump -U ci_database --schema-only --no-owner --no-privileges ci_database | sed -E '/^\\(un)?restrict /d' > "$RUNNER_TEMP/existing.sql"
+          docker exec "${{ job.services.postgres.id }}" pg_dump -U ci_database --schema-only --no-owner --no-privileges ci_database_fresh | sed -E '/^\\(un)?restrict /d' > "$RUNNER_TEMP/runtime.sql"
           diff -u "$RUNNER_TEMP/baseline.sql" "$RUNNER_TEMP/existing.sql"
           diff -u "$RUNNER_TEMP/baseline.sql" "$RUNNER_TEMP/runtime.sql"
           git diff --exit-code -- src/_db/drizzle/migrations src/_db/drizzle/schema
@@ -128,10 +128,14 @@ jobs:
         run: |
           node --input-type=module -e 'import fs from "node:fs"; const p=JSON.parse(fs.readFileSync("package.json","utf8")); p.devDependencies["drizzle-kit"]=p.dependencies["drizzle-kit"]; delete p.dependencies["drizzle-kit"]; fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n")'
           pnpm install --lockfile-only --no-frozen-lockfile
+          rm -rf node_modules
           pnpm install --frozen-lockfile --prod
           test ! -e node_modules/drizzle-kit
+          test ! -e node_modules/@nestjs/cli
           node scripts/candidate-runtime-migrate.mjs
-          node scripts/verify-database-runtime.mjs verify
+          DB_NAME=ci_database_fresh node scripts/candidate-runtime-migrate.mjs
+          docker exec "${{ job.services.postgres.id }}" pg_dump -U ci_database --schema-only --no-owner --no-privileges ci_database_fresh | sed -E '/^\\(un)?restrict /d' > "$RUNNER_TEMP/production-runtime.sql"
+          diff -u "$RUNNER_TEMP/baseline.sql" "$RUNNER_TEMP/production-runtime.sql"
           mkdir -p "$RUNNER_TEMP/isolation"
           cp package.json pnpm-lock.yaml pnpm-workspace.yaml "$RUNNER_TEMP/isolation/"
           git diff -- package.json pnpm-lock.yaml > "$RUNNER_TEMP/isolation/changes.diff"
@@ -146,5 +150,6 @@ jobs:
             ${{ runner.temp }}/baseline.sql
             ${{ runner.temp }}/existing.sql
             ${{ runner.temp }}/runtime.sql
+            ${{ runner.temp }}/production-runtime.sql
           if-no-files-found: warn
           retention-days: 30
