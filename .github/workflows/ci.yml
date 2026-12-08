@@ -357,15 +357,15 @@ jobs:
           set -euo pipefail
           node scripts/verify-migration-history.mjs
           git ls-files -z src/_db/drizzle/migrations | xargs -0 sha256sum > "$RUNNER_TEMP/migration-hashes.txt"
-      - name: Replay migration history and populate baseline
+      - name: Replay historical Kit migrations and populate baseline
         shell: bash
         run: |
           set -euo pipefail
-          pnpm db:migrate
+          pnpm exec drizzle-kit migrate --config=drizzle.config.ts
           pnpm build
           node scripts/verify-database-runtime.mjs seed
           docker exec "${{ job.services.postgres.id }}" pg_dump -U ci_database --schema-only --no-owner --no-privileges ci_database | sed -E '/^\\(un)?restrict /d' > "$RUNNER_TEMP/database-baseline.sql"
-      - name: Verify migration idempotency and equivalent fresh database
+      - name: Verify Kit-to-ORM migration equivalence and idempotency
         shell: bash
         run: |
           set -euo pipefail
@@ -391,6 +391,30 @@ jobs:
           pnpm db:generate
           git diff --exit-code -- src/_db/drizzle/migrations
           test -z "$(git ls-files --others --exclude-standard src/_db/drizzle/migrations)"
+
+      - name: Verify migration using production-only dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf node_modules
+          pnpm install --frozen-lockfile --prod
+          test ! -e node_modules/drizzle-kit
+          test ! -e node_modules/@nestjs/cli
+          pnpm db:migrate
+          DB_NAME=ci_database_fresh pnpm db:migrate
+          docker exec "${{ job.services.postgres.id }}" pg_dump -U ci_database --schema-only --no-owner --no-privileges ci_database_fresh | sed -E '/^\\(un)?restrict /d' > "$RUNNER_TEMP/database-production-runtime.sql"
+          diff -u "$RUNNER_TEMP/database-baseline.sql" "$RUNNER_TEMP/database-production-runtime.sql"
+          git diff --exit-code -- package.json pnpm-lock.yaml pnpm-workspace.yaml
+      - name: Preserve schema equivalence evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-migration-equivalence-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/migration-hashes.txt
+            ${{ runner.temp }}/database-*.sql
+          if-no-files-found: warn
+          retention-days: 30
 
   integrations-regression:
     name: Offline integration regression
