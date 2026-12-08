@@ -1,4 +1,4 @@
-| R1 | Client compatibility implementation and final storefront built-server smoke passed in [48028149905](https://github.com/shafayetullah7/byte-forge-frontend/actions/runs/48028149905). See [R1 client evidence](r1-client-compatibility.md). | Complete browser checks and real provider integration under R4. Do not weaken backend guards. |
+# Release readiness and outstanding work
 
 **Status: Phase 6.6 architecture review completed on the verified code snapshot; not approved for production.** Evidence inspected on 2026-12-08. This is the current release checklist, not a new implementation plan or permission to merge or deploy.
 
@@ -21,8 +21,8 @@ No live provider, production database or server was accessed. The exact code-bea
 
 | ID | Finding or verification gap | Acceptance |
 | --- | --- | --- |
-| R1 | Client compatibility corrections implemented; admin and backend regression gates verified, storefront final route/checkout verification pending. See [R1 client evidence](r1-client-compatibility.md). | Verify final storefront CI, complete browser checks (login, concurrent refresh, logout/account switching, filters, >10 addresses and checkout), and real provider integration under R4. Do not weaken backend guards. |
-| R2 | Latest OpenAPI comparison reports 225 structural differences versus the historical baseline (earlier register listed 54). This is not 225 proven breaking changes. | Review the current comparison artifact, classify differences and exercise affected client requests/responses. Retain the historical unresolved reference as a baseline limitation. |
+| R1 | Client compatibility implementation and final storefront built-server smoke passed in [48028149905](https://github.com/shafayetullah7/byte-forge-frontend/actions/runs/48028149905). See [R1 client evidence](r1-client-compatibility.md). | Complete browser checks and real provider integration under R4. Do not weaken backend guards. |
+| R2 | Checkout, auth, cart, address and payment documentation reconciled; native shop validation gaps corrected; full operation/field delta report available. See [R2 reconciliation](r2-openapi-reconciliation.md). | Confirm latest CI and disposition remaining historical request/response differences, especially incomplete legacy response DTO schemas and unexercised client requests. Preserve baseline limitation. |
 | R3 | Production configuration, explicit migrations and recovery are not rehearsed on an actual target environment. Legacy default-admin/master seeding is blocked in production. | Confirm intended release base, migration ledger, separate reviewed production provisioning, backup/restore rehearsal, secret and cookie configuration, HTTPS/proxy trust and private database access. Never rewrite migration history or run legacy fixture seeding in production. |
 | R4 | Real provider and browser integration evidence is absent. | Verify OIDC login/refresh/logout, Stripe checkout/webhooks including redelivery, Cloudinary upload/deletion, Gemini and real SMTP as applicable with approved test credentials. |
 | R5 | Earlier advisory findings are no longer reported in the current CI audit. | Resolved for the verified snapshot; continue the automated vulnerability gate and reassess on dependency changes. |
