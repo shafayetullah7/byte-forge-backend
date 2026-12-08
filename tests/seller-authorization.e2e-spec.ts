@@ -29,7 +29,8 @@ import {
   ListSellerOrdersQuery,
 } from '@/modules/order/application/queries';
 import { ResponseService } from '@/libs/modules/response/response.service';
-import { I18nService } from 'nestjs-i18n';
+import { HeaderResolver, I18nModule } from 'nestjs-i18n';
+import { join } from 'node:path';
 import { createNativeSchemaPipe } from '@/libs/schemas/native-schema.pipe';
 
 describe('Seller order HTTP authorization (isolated)', () => {
@@ -76,6 +77,13 @@ describe('Seller order HTTP authorization (isolated)', () => {
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({
+      imports: [
+        I18nModule.forRoot({
+          fallbackLanguage: 'en',
+          loaderOptions: { path: join(__dirname, '../src/i18n/') },
+          resolvers: [new HeaderResolver(['x-locale'])],
+        }),
+      ],
       controllers: [SellerOrdersController],
       providers: [
         JwtResourceGuard,
@@ -107,7 +115,6 @@ describe('Seller order HTTP authorization (isolated)', () => {
           provide: UpdateSellerOrderStatusCommand,
           useValue: { execute: jest.fn() },
         },
-        { provide: I18nService, useValue: { t: () => 'ok' } },
       ],
     }).compile();
     app = module.createNestApplication();
@@ -127,7 +134,9 @@ describe('Seller order HTTP authorization (isolated)', () => {
   });
 
   it('rejects anonymous access without invoking the seller query', async () => {
-    await request(app.getHttpServer()).get(root + '/stats').expect(401);
+    await request(app.getHttpServer())
+      .get(root + '/stats')
+      .expect(401);
     expect(getStats).not.toHaveBeenCalled();
     expect(verifyAccessToken).not.toHaveBeenCalled();
   });

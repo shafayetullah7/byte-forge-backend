@@ -1,9 +1,14 @@
 import { OrdersFilterDtoSchema } from '@/modules/order/controllers/dto/orders-pagination.dto';
 import {
+  CancelBuyerOrderDto,
+  CancelBuyerOrderDtoSchema,
+} from './dto/cancel-order.dto';
+import {
   Controller,
   Get,
   Post,
   Param,
+  ParseUUIDPipe,
   Query,
   Body,
   UseGuards,
@@ -123,7 +128,7 @@ export class BuyerOrdersController {
   @Get(':groupId')
   async getOrderGroup(
     @AuthenticUser() authUser: TAuthenticUser,
-    @Param('groupId') groupId: string,
+    @Param('groupId', ParseUUIDPipe) groupId: string,
     @I18nLang() lang: string,
   ) {
     const data = await this.getOrderGroupQuery.execute(
@@ -150,8 +155,8 @@ export class BuyerOrdersController {
   @Post(':orderId/cancel')
   async cancelOrder(
     @AuthenticUser() authUser: TAuthenticUser,
-    @Param('orderId') orderId: string,
-    @Body() body: { reason?: string },
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body({ schema: CancelBuyerOrderDtoSchema }) body: CancelBuyerOrderDto,
     @I18nLang() lang: string,
   ) {
     await this.cancelBuyerOrderCommand.execute(
@@ -178,7 +183,7 @@ export class BuyerOrdersController {
   @Post(':orderId/confirm-delivery')
   async confirmDelivery(
     @AuthenticUser() authUser: TAuthenticUser,
-    @Param('orderId') orderId: string,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
     @I18nLang() lang: string,
   ) {
     await this.confirmDeliveryCommand.execute(authUser.user.id, orderId);
