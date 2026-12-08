@@ -67,7 +67,9 @@ export class BuyerCheckoutController {
     @CartContextParam() cartContext: CartContextType,
     @I18nLang() lang: string,
   ) {
-    const resolved = await this.resolveCartContext(cartContext);
+    const resolved = await this.resolveBuyerCart(
+      this.requireBuyer(cartContext),
+    );
     const breakdown = await this.calculatePriceBreakdownQuery.executeByCartId(
       resolved.cartId,
       body.addressId,
@@ -103,17 +105,12 @@ export class BuyerCheckoutController {
     @CartContextParam() cartContext: CartContextType,
     @I18nLang() lang: string,
   ) {
-    if (!cartContext.userId) {
-      throw new BadRequestException(
-        'Guest checkout is not supported. Please sign in to place an order.',
-      );
-    }
-
-    const resolved = await this.resolveCartContext(cartContext);
+    const userId = this.requireBuyer(cartContext);
+    const resolved = await this.resolveBuyerCart(userId);
 
     const result = await this.placeOrderCommand.execute({
       cartId: resolved.cartId,
-      userId: cartContext.userId,
+      userId,
       addressId: body.addressId,
       itemIds: body.itemIds,
       paymentMethod: body.paymentMethod,
@@ -127,27 +124,20 @@ export class BuyerCheckoutController {
     });
   }
 
-  private async resolveCartContext(
-    context: CartContextType,
-  ): Promise<{ cartId: string }> {
-    const { userId, guestToken } = context;
-
-    if (userId) {
-      const cart = await this.cartIntegration.getCartByUserId(userId);
-      if (!cart) {
-        throw new NotFoundException('Cart not found');
-      }
-      return { cartId: cart.id };
+  private requireBuyer(context: CartContextType): string {
+    if (!context.userId) {
+      throw new BadRequestException(
+        'Guest checkout is not supported. Please sign in to continue.',
+      );
     }
+    return context.userId;
+  }
 
-    if (guestToken) {
-      const cart = await this.cartIntegration.getCartByGuestToken(guestToken);
-      if (!cart) {
-        throw new NotFoundException('Cart not found');
-      }
-      return { cartId: cart.id };
+  private async resolveBuyerCart(userId: string): Promise<{ cartId: string }> {
+    const cart = await this.cartIntegration.getCartByUserId(userId);
+    if (!cart) {
+      throw new NotFoundException('Cart not found');
     }
-
-    throw new NotFoundException('No valid cart context provided');
+    return { cartId: cart.id };
   }
 }

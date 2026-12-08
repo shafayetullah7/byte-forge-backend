@@ -222,18 +222,16 @@ describe('Buyer HTTP ownership (isolated)', () => {
     expect(orderRepository.getOrderByIdAndUserId).not.toHaveBeenCalled();
   });
 
-  it.each([buyerA, buyerB])(
-    'scopes address reads to %s',
-    async (buyer) => {
-      await request(app.getHttpServer())
-        .get(root + '/addresses/' + resourceId + '?userId=foreign')
-        .set('Authorization', 'Bearer ' + buyer)
-        .expect(404);
-      expect(
-        addressRepository.findOwnedAddressWithLocation,
-      ).toHaveBeenCalledWith(resourceId, buyer);
-    },
-  );
+  it.each([buyerA, buyerB])('scopes address reads to %s', async (buyer) => {
+    await request(app.getHttpServer())
+      .get(root + '/addresses/' + resourceId + '?userId=foreign')
+      .set('Authorization', 'Bearer ' + buyer)
+      .expect(404);
+    expect(addressRepository.findOwnedAddressWithLocation).toHaveBeenCalledWith(
+      resourceId,
+      buyer,
+    );
+  });
 
   it('scopes the address delete SQL predicate to the authenticated buyer', async () => {
     await request(app.getHttpServer())

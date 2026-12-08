@@ -143,6 +143,59 @@ export class CartController {
   @ApiCartAuth()
   @ApiCartCsrf()
   @ApiOperation({
+    summary: 'Bulk update cart items',
+    description:
+      'Updates quantities of multiple cart items in a single request. Set quantity to 0 to remove an item.',
+  })
+  @ApiOkResponseTyped(BulkUpdateResultDto, 'Cart items updated successfully')
+  @ApiUnauthorizedResponse()
+  @ApiBadRequestResponse('Validation failed')
+  @Patch('items/bulk')
+  @UseGuards(CartAccessGuard)
+  async bulkUpdateCartItems(
+    @Body({ schema: BulkUpdateCartItemsDtoSchema }) dto: BulkUpdateCartItemsDto,
+    @CartContextParam() cartContext: CartContextType,
+    @I18nLang() lang: string,
+  ) {
+    const result = await this.cartFacade.bulkUpdateCartItems(
+      cartContext,
+      dto,
+      lang,
+    );
+
+    return this.responseService.success({
+      message: this.i18n.t('message.success.cartItemsBulkUpdated', { lang }),
+      data: result,
+    });
+  }
+
+  @ApiCartAuth()
+  @ApiCartCsrf()
+  @ApiOperation({
+    summary: 'Bulk remove cart items',
+    description: 'Removes multiple items from the cart in a single request',
+  })
+  @ApiOkResponseTyped(BulkRemoveResultDto, 'Cart items removed successfully')
+  @ApiUnauthorizedResponse()
+  @ApiBadRequestResponse('Validation failed')
+  @Delete('items/bulk')
+  @UseGuards(CartAccessGuard)
+  async bulkRemoveCartItems(
+    @Body({ schema: BulkRemoveCartItemsDtoSchema }) dto: BulkRemoveCartItemsDto,
+    @CartContextParam() cartContext: CartContextType,
+    @I18nLang() lang: string,
+  ) {
+    const result = await this.cartFacade.bulkRemoveCartItems(cartContext, dto);
+
+    return this.responseService.success({
+      message: this.i18n.t('message.success.cartItemsBulkRemoved', { lang }),
+      data: result,
+    });
+  }
+
+  @ApiCartAuth()
+  @ApiCartCsrf()
+  @ApiOperation({
     summary: 'Update cart item quantity',
     description: 'Updates the quantity of an existing cart item',
   })
@@ -251,59 +304,6 @@ export class CartController {
 
     return this.responseService.success({
       message: this.i18n.t('message.success.cartValidated', { lang }),
-      data: result,
-    });
-  }
-
-  @ApiCartAuth()
-  @ApiCartCsrf()
-  @ApiOperation({
-    summary: 'Bulk update cart items',
-    description:
-      'Updates quantities of multiple cart items in a single request. Set quantity to 0 to remove an item.',
-  })
-  @ApiOkResponseTyped(BulkUpdateResultDto, 'Cart items updated successfully')
-  @ApiUnauthorizedResponse()
-  @ApiBadRequestResponse('Validation failed')
-  @Patch('items/bulk')
-  @UseGuards(CartAccessGuard)
-  async bulkUpdateCartItems(
-    @Body({ schema: BulkUpdateCartItemsDtoSchema }) dto: BulkUpdateCartItemsDto,
-    @CartContextParam() cartContext: CartContextType,
-    @I18nLang() lang: string,
-  ) {
-    const result = await this.cartFacade.bulkUpdateCartItems(
-      cartContext,
-      dto,
-      lang,
-    );
-
-    return this.responseService.success({
-      message: this.i18n.t('message.success.cartItemsBulkUpdated', { lang }),
-      data: result,
-    });
-  }
-
-  @ApiCartAuth()
-  @ApiCartCsrf()
-  @ApiOperation({
-    summary: 'Bulk remove cart items',
-    description: 'Removes multiple items from the cart in a single request',
-  })
-  @ApiOkResponseTyped(BulkRemoveResultDto, 'Cart items removed successfully')
-  @ApiUnauthorizedResponse()
-  @ApiBadRequestResponse('Validation failed')
-  @Delete('items/bulk')
-  @UseGuards(CartAccessGuard)
-  async bulkRemoveCartItems(
-    @Body({ schema: BulkRemoveCartItemsDtoSchema }) dto: BulkRemoveCartItemsDto,
-    @CartContextParam() cartContext: CartContextType,
-    @I18nLang() lang: string,
-  ) {
-    const result = await this.cartFacade.bulkRemoveCartItems(cartContext, dto);
-
-    return this.responseService.success({
-      message: this.i18n.t('message.success.cartItemsBulkRemoved', { lang }),
       data: result,
     });
   }
