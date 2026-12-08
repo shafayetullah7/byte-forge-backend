@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   critical-tooling:
-    name: Critical tooling patch candidate
+    name: Remaining high-severity tooling patch candidate
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -31,19 +31,22 @@ jobs:
           npm install --global --allow-scripts=pnpm pnpm@12.27.0
           test "$(node --version)" = v26.14.0
           test "$(pnpm --version)" = 12.27.0
-          for pkg in piscina@4.9.4 cross-spawn@7.1.1 @swc/cli@0.8.2 foreground-child@3; do
+          for pkg in brace-expansion@1.1.21 brace-expansion@2.1.7 brace-expansion@5.0.12 js-yaml@3.15.2 fast-uri@3.1.9 form-data@4.0.6 browserslist@4.28.7; do
             npm view "$pkg" version dependencies engines dist.integrity --json
           done
       - name: Resolve narrowly scoped overrides in disposable checkout
         shell: bash
         run: |
           set -euo pipefail
-          ! grep -q '^overrides:' pnpm-workspace.yaml
+          grep -q '^overrides:' pnpm-workspace.yaml
           cat >> pnpm-workspace.yaml <<'YAML'
-
-          overrides:
-            'piscina@4.9.2': 4.9.4
-            'cross-spawn@7.0.6': 7.1.1
+            'brace-expansion@1.1.14': 1.1.21
+            'brace-expansion@2.1.0': 2.1.7
+            'brace-expansion@5.0.5': 5.0.12
+            'js-yaml@3.14.2': 3.15.2
+            'fast-uri@3.1.0': 3.1.9
+            'form-data@4.0.5': 4.0.6
+            'browserslist@4.28.2': 4.28.7
           YAML
           pnpm install --lockfile-only --no-frozen-lockfile
           pnpm install --frozen-lockfile
@@ -53,8 +56,8 @@ jobs:
           cp package.json pnpm-lock.yaml pnpm-workspace.yaml "$RUNNER_TEMP/candidate/"
           git diff -- pnpm-lock.yaml pnpm-workspace.yaml > "$RUNNER_TEMP/candidate/changes.diff"
           (cd "$RUNNER_TEMP/candidate" && sha256sum package.json pnpm-lock.yaml pnpm-workspace.yaml > checksums.txt)
-      - name: Verify critical audit gate
-        run: pnpm audit --dev --audit-level critical
+      - name: Verify high and critical audit gate
+        run: pnpm audit --dev --audit-level high
       - name: Verify tooling and application compatibility
         run: |
           pnpm lint
@@ -67,7 +70,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: backend-critical-tooling-candidate-${{ github.sha }}
+          name: backend-high-tooling-candidate-${{ github.sha }}
           path: ${{ runner.temp }}/candidate/
           if-no-files-found: warn
           retention-days: 30

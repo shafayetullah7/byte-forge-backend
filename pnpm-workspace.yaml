@@ -31,3 +31,7 @@ minimumReleaseAgeExclude:
   - '@swc/core-win32-x64-msvc@1.16.30'
   - '@swc/core@1.16.30'
   - jose@6.3.0
+
+overrides:
+  'piscina@4.9.2': 4.9.4
+  'cross-spawn@7.0.6': 7.1.1
