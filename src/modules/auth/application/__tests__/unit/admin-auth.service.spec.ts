@@ -1,5 +1,9 @@
 import { JwtService } from '@nestjs/jwt';
-import type { ExecutionContext } from '@nestjs/common';
+import {
+  ServiceUnavailableException,
+  UnauthorizedException,
+  type ExecutionContext,
+} from '@nestjs/common';
 import { AdminAuthGuard } from '@/libs/guards/admin-auth-guard/admin-auth.guard';
 import { SessionRepository } from '../../../repositories/session.repository';
 import { AdminAuthService } from '../../admin-auth.service';
@@ -171,5 +175,38 @@ describe('admin token and session binding', () => {
       guard.canActivate(context({ adminRefreshToken: refresh })),
     ).rejects.toThrow('Session expired');
     expect(cookies.setAdminAccessToken).not.toHaveBeenCalled();
+  });
+
+  it('distinguishes invalid refresh tokens from infrastructure failures', async () => {
+    const { service, admin, session, sessions, guard, cookies } = setup();
+    const refresh = await service.generateRefreshToken(admin, session);
+    await expect(service.refreshTokens('invalid')).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    sessions.getAdminSession.mockRejectedValueOnce(new Error('database down'));
+    await expect(service.refreshTokens(refresh)).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
+    sessions.getAdminSession.mockRejectedValueOnce(new Error('database down'));
+    await expect(
+      guard.canActivate(context({ adminRefreshToken: refresh })),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(cookies.setAdminAccessToken).not.toHaveBeenCalled();
+  });
+
+  it('reports session lookup and signing outages as unavailable', async () => {
+    const { service, admin, session, sessions, guard } = setup();
+    const access = await service.generateAccessToken(admin, session);
+    const refresh = await service.generateRefreshToken(admin, session);
+    sessions.getAdminSession.mockRejectedValueOnce(new Error('database down'));
+    await expect(
+      guard.canActivate(context({ adminAccessToken: access })),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    jest
+      .spyOn(service, 'generateAccessToken')
+      .mockRejectedValueOnce(new Error('signing unavailable'));
+    await expect(service.refreshTokens(refresh)).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
   });
 });

@@ -1,4 +1,8 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import type { CreateAdminSession } from '../controllers/types/create.admin.session.type';
 import { AppConfigService } from '@/libs/modules/app-config/app-config.service';
 import { HashingService } from '@/libs/modules/hashing/hashing.service';
@@ -169,12 +173,23 @@ export class AdminAuthService {
   }
 
   async refreshTokens(currentRefreshToken: string) {
+    let payload: AdminTokenClaims;
     try {
-      const payload = await this.verifyAdminToken(
-        currentRefreshToken,
-        'refresh',
-      );
+      payload = await this.verifyAdminToken(currentRefreshToken, 'refresh');
+    } catch (error) {
+      if (
+        error instanceof UnauthorizedException ||
+        (error instanceof Error &&
+          ['JsonWebTokenError', 'TokenExpiredError', 'NotBeforeError'].includes(
+            error.name,
+          ))
+      ) {
+        throw new UnauthorizedException('Invalid refresh token');
+      }
+      throw new ServiceUnavailableException('Session verification unavailable');
+    }
 
+    try {
       const adminSession = await this.adminSessionService.getAdminSession(
         payload.sessionId,
       );
@@ -183,11 +198,7 @@ export class AdminAuthService {
         throw new UnauthorizedException('Invalid session');
       }
 
-      const isRevoked =
-        adminSession.session.revoked || adminSession.session.logoutAt;
-      const isExpired = adminSession.session.expiresAt <= new Date();
-
-      if (isRevoked || isExpired) {
+      if (!this.adminSessionService.isSessionActive(adminSession.session)) {
         throw new UnauthorizedException('Session revoked or expired');
       }
 
@@ -201,8 +212,11 @@ export class AdminAuthService {
         admin: adminSession.admin,
         session: adminSession.session,
       };
-    } catch {
-      throw new UnauthorizedException('Invalid refresh token');
+    } catch (error) {
+      if (error instanceof UnauthorizedException) {
+        throw error;
+      }
+      throw new ServiceUnavailableException('Session verification unavailable');
     }
   }
 }

@@ -2,6 +2,7 @@ import {
   CanActivate,
   ExecutionContext,
   Injectable,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
@@ -56,15 +57,24 @@ export class AdminAuthGuard implements CanActivate {
           refreshResult.tokens.accessToken,
         );
         refreshedAccessToken = refreshResult.tokens.accessToken;
-      } catch {
-        throw new UnauthorizedException('Session expired');
+      } catch (error) {
+        if (error instanceof UnauthorizedException) {
+          throw new UnauthorizedException('Session expired');
+        }
+        throw new ServiceUnavailableException(
+          'Session verification unavailable',
+        );
       }
     }
 
     // 3. Session Validation in DB
-    const adminSession = await this.adminSessionService.getAdminSession(
-      payload.sessionId,
-    );
+    const adminSession = await this.adminSessionService
+      .getAdminSession(payload.sessionId)
+      .catch(() => {
+        throw new ServiceUnavailableException(
+          'Session verification unavailable',
+        );
+      });
 
     if (!adminSession || adminSession.admin.id !== payload.sub) {
       throw new UnauthorizedException('Invalid session');
