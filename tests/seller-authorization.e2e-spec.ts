@@ -62,9 +62,12 @@ describe('Seller order HTTP authorization (isolated)', () => {
     ),
   );
   const getStats = jest.fn().mockResolvedValue({ total: 0 });
-  const getOrder = jest.fn().mockImplementation(() => {
-    throw new UnauthorizedException('Unexpected fixture read');
-  });
+  const getSellerOrderDetail = jest.fn().mockResolvedValue(null);
+  const getOrder = new GetSellerOrderQuery(
+    { getSellerOrderDetail } as never,
+    {} as never,
+    {} as never,
+  );
   const cancel = jest
     .fn<Promise<{ id: string }>, [unknown, string, string, unknown, unknown]>()
     .mockResolvedValue({ id: orderId });
@@ -95,7 +98,7 @@ describe('Seller order HTTP authorization (isolated)', () => {
         },
         { provide: ShopQueryService, useValue: { getShopByOwnerId } },
         { provide: GetSellerOrderStatsQuery, useValue: { execute: getStats } },
-        { provide: GetSellerOrderQuery, useValue: { execute: getOrder } },
+        { provide: GetSellerOrderQuery, useValue: getOrder },
         { provide: ListSellerOrdersQuery, useValue: { execute: list } },
         { provide: CancelSellerOrderCommand, useValue: { execute: cancel } },
         { provide: ShipSellerOrderCommand, useValue: { execute: jest.fn() } },
@@ -159,6 +162,20 @@ describe('Seller order HTTP authorization (isolated)', () => {
       .expect(200);
     expect(getStats).toHaveBeenLastCalledWith(otherShop.id);
   });
+
+  it.each([seller, other])(
+    'returns not-found for an order outside the shop of %s',
+    async (identity) => {
+      await request(app.getHttpServer())
+        .get(root + '/' + orderId)
+        .set('Authorization', 'Bearer ' + identity)
+        .expect(404);
+      expect(getSellerOrderDetail).toHaveBeenCalledWith(
+        orderId,
+        identity === seller ? shop.id : otherShop.id,
+      );
+    },
+  );
 
   it('rejects cookie-authenticated mutations without a CSRF header', async () => {
     await request(app.getHttpServer())
