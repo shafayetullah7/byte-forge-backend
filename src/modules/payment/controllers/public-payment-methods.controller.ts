@@ -1,5 +1,8 @@
 import { Controller, Get } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { z } from 'zod';
+import { ApiSuccessSchema } from '@/libs/decorators/swagger.decorators';
+import { PublicPaymentMethodSchema } from './dto/payment-method-response.schemas';
 import { ResponseService } from '@/libs/modules/response/response.service';
 import { ListActivePaymentMethodsQuery } from '../application/queries';
 
@@ -16,7 +19,11 @@ export class PublicPaymentMethodsController {
     description:
       'Returns payment methods enabled for checkout. Inactive catalog entries are excluded.',
   })
-  @ApiResponse({ status: 200, description: 'Active payment methods retrieved' })
+  @ApiSuccessSchema(
+    200,
+    z.array(PublicPaymentMethodSchema),
+    'Active payment methods retrieved',
+  )
   @Get()
   async findActive() {
     const data = await this.listActivePaymentMethodsQuery.execute();

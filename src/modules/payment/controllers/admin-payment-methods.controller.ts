@@ -12,9 +12,11 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { AdminAuthGuard } from '@/libs/guards/admin-auth-guard/admin-auth.guard';
-import { ApiAdminAuth } from '@/libs/decorators/swagger.decorators';
+import { z } from 'zod';
+import { PaymentMethodSchema } from './dto/payment-method-response.schemas';
+import { ApiAdminAuth, ApiSuccessSchema } from '@/libs/decorators/swagger.decorators';
 import {
   ApiBadRequestResponse,
   ApiNotFoundResponse,
@@ -53,7 +55,7 @@ export class AdminPaymentMethodsController {
   ) {}
 
   @ApiOperation({ summary: 'List platform payment methods' })
-  @ApiResponse({ status: 200, description: 'Payment methods retrieved' })
+  @ApiSuccessSchema(200, z.array(PaymentMethodSchema), 'Payment methods retrieved')
   @Get()
   async findAll(
     @Query({ schema: ListPaymentMethodsQueryDtoSchema })
@@ -67,7 +69,7 @@ export class AdminPaymentMethodsController {
   }
 
   @ApiOperation({ summary: 'Get payment method by ID' })
-  @ApiResponse({ status: 200, description: 'Payment method retrieved' })
+  @ApiSuccessSchema(200, PaymentMethodSchema, 'Payment method retrieved')
   @ApiNotFoundResponse('Payment method')
   @Get(':id')
   async findOne(
@@ -82,7 +84,7 @@ export class AdminPaymentMethodsController {
   }
 
   @ApiOperation({ summary: 'Register a platform payment method' })
-  @ApiResponse({ status: 201, description: 'Payment method created' })
+  @ApiSuccessSchema(201, PaymentMethodSchema, 'Payment method created')
   @ApiBadRequestResponse()
   @Post()
   async create(
@@ -100,7 +102,7 @@ export class AdminPaymentMethodsController {
   }
 
   @ApiOperation({ summary: 'Update payment method display fields' })
-  @ApiResponse({ status: 200, description: 'Payment method updated' })
+  @ApiSuccessSchema(200, PaymentMethodSchema, 'Payment method updated')
   @ApiBadRequestResponse()
   @ApiNotFoundResponse('Payment method')
   @Patch(':id')
@@ -122,7 +124,7 @@ export class AdminPaymentMethodsController {
   }
 
   @ApiOperation({ summary: 'Activate payment method for checkout' })
-  @ApiResponse({ status: 200, description: 'Payment method activated' })
+  @ApiSuccessSchema(200, PaymentMethodSchema, 'Payment method activated')
   @ApiNotFoundResponse('Payment method')
   @Patch(':id/activate')
   async activate(
@@ -137,7 +139,7 @@ export class AdminPaymentMethodsController {
   }
 
   @ApiOperation({ summary: 'Deactivate payment method' })
-  @ApiResponse({ status: 200, description: 'Payment method deactivated' })
+  @ApiSuccessSchema(200, PaymentMethodSchema, 'Payment method deactivated')
   @ApiBadRequestResponse()
   @ApiNotFoundResponse('Payment method')
   @Patch(':id/deactivate')

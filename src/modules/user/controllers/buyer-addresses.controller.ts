@@ -13,14 +13,14 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { I18nLang, I18nService } from 'nestjs-i18n';
 import { AuthenticUser } from '@/libs/decorators/authentic-user.decorator';
 import {
   ApiAuth,
-  ApiCreatedResponseTyped,
-  ApiOkResponseTyped,
-  ApiPaginatedResponse,
+  ApiCreatedSuccessSchema,
+  ApiPaginatedSuccessSchema,
+  ApiSuccessSchema,
 } from '@/libs/decorators/swagger.decorators';
 import {
   ApiBadRequestResponse,
@@ -41,7 +41,8 @@ import { CreateAddressDto } from './dto/create-address.dto';
 import { UpdateAddressDto } from './dto/update-address.dto';
 import { AddressIdParamsDto } from './dto/address-params.dto';
 import { AddressPaginationDto } from './dto/list-addresses-query.dto';
-import { AddressResponseDto } from './response/address-response.dto';
+import { z } from 'zod';
+import { AddressResponseSchema } from './response/address-response.dto';
 
 @ApiTags('📍 User Addresses')
 @Controller({ path: 'user/buyer/addresses', version: '1' })
@@ -60,7 +61,10 @@ export class BuyerAddressesController {
 
   @ApiAuth()
   @ApiOperation({ summary: 'Create a new address' })
-  @ApiCreatedResponseTyped(AddressResponseDto, 'Address created successfully')
+  @ApiCreatedSuccessSchema(
+    AddressResponseSchema,
+    'Address created successfully',
+  )
   @ApiBadRequestResponse()
   @ApiUnauthorizedResponse()
   @Post()
@@ -81,7 +85,7 @@ export class BuyerAddressesController {
 
   @ApiAuth()
   @ApiOperation({ summary: 'List all addresses' })
-  @ApiPaginatedResponse(AddressResponseDto)
+  @ApiPaginatedSuccessSchema(AddressResponseSchema)
   @ApiUnauthorizedResponse()
   @Get()
   async findAll(
@@ -108,7 +112,7 @@ export class BuyerAddressesController {
 
   @ApiAuth()
   @ApiOperation({ summary: 'Get address by ID' })
-  @ApiOkResponseTyped(AddressResponseDto, 'Address retrieved successfully')
+  @ApiSuccessSchema(200, AddressResponseSchema, 'Address retrieved successfully')
   @ApiUnauthorizedResponse()
   @ApiNotFoundResponse('Address')
   @Get(':id')
@@ -130,7 +134,7 @@ export class BuyerAddressesController {
 
   @ApiAuth()
   @ApiOperation({ summary: 'Update an address' })
-  @ApiOkResponseTyped(AddressResponseDto, 'Address updated successfully')
+  @ApiSuccessSchema(200, AddressResponseSchema, 'Address updated successfully')
   @ApiBadRequestResponse()
   @ApiUnauthorizedResponse()
   @ApiNotFoundResponse('Address')
@@ -154,7 +158,7 @@ export class BuyerAddressesController {
 
   @ApiAuth()
   @ApiOperation({ summary: 'Delete an address' })
-  @ApiOkResponse({ description: 'Address deleted successfully' })
+  @ApiSuccessSchema(200, z.object({}), 'Address deleted successfully')
   @ApiUnauthorizedResponse()
   @ApiNotFoundResponse('Address')
   @Delete(':id')
@@ -172,7 +176,7 @@ export class BuyerAddressesController {
 
   @ApiAuth()
   @ApiOperation({ summary: 'Set address as default' })
-  @ApiOkResponseTyped(AddressResponseDto, 'Default address set successfully')
+  @ApiSuccessSchema(200, AddressResponseSchema, 'Default address set successfully')
   @ApiUnauthorizedResponse()
   @ApiNotFoundResponse('Address')
   @Patch(':id/default')

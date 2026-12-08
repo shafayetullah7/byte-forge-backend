@@ -14,7 +14,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { I18nLang, I18nService } from 'nestjs-i18n';
 import { CartAccessGuard } from '@/libs/guards/cart-access-guard/cart-access.guard';
 import { CartContextParam } from '@/libs/decorators/cart-context.decorator';
@@ -23,7 +23,7 @@ import { ResponseService } from '@/libs/modules/response/response.service';
 import {
   ApiCartAuth,
   ApiCartCsrf,
-  ApiOkResponseTyped,
+  ApiSuccessSchema,
 } from '@/libs/decorators/swagger.decorators';
 import {
   ApiBadRequestResponse,
@@ -38,15 +38,16 @@ import { CartItemIdParamsDto } from './dto/cart-item-id.params.dto';
 import { BulkUpdateCartItemsDto } from './dto/bulk-update-items.dto';
 import { BulkRemoveCartItemsDto } from './dto/bulk-remove-items.dto';
 import { MergeCartDto } from './dto/merge-cart.dto';
+import { z } from 'zod';
 import {
-  CartDto,
-  CartItemDto,
-  CartValidationResultDto,
-  BulkUpdateResultDto,
-  BulkRemoveResultDto,
-  MergeCartResultDto,
-  CartCountDto,
-} from './dto/cart-response.dto';
+  BulkRemoveCartSchema,
+  BulkUpdateCartSchema,
+  CartCountSchema,
+  CartItemSchema,
+  CartSchema,
+  CartValidationSchema,
+  MergeCartSchema,
+} from './dto/cart-response.schemas';
 
 @ApiTags('🛒 Cart Management')
 @Controller({ path: 'user/buyer/cart', version: '1' })
@@ -63,7 +64,7 @@ export class CartController {
     description:
       "Returns the authenticated user's cart with all items, totals, stock status, and variant attributes",
   })
-  @ApiOkResponseTyped(CartDto, 'Cart retrieved successfully')
+  @ApiSuccessSchema(200, CartSchema.nullable(), 'Cart retrieved successfully')
   @ApiUnauthorizedResponse()
   @Get()
   @UseGuards(CartAccessGuard)
@@ -92,7 +93,7 @@ export class CartController {
     description:
       'Returns a lightweight cart summary with item count and total quantity. Used for navbar badge display.',
   })
-  @ApiOkResponseTyped(CartCountDto, 'Cart count retrieved successfully')
+  @ApiSuccessSchema(200, CartCountSchema, 'Cart count retrieved successfully')
   @ApiUnauthorizedResponse()
   @Get('count')
   @UseGuards(CartAccessGuard)
@@ -115,11 +116,7 @@ export class CartController {
     description:
       "Adds a product variant to the user's cart. If the variant already exists in the cart, the quantity is incremented.",
   })
-  @ApiResponse({
-    status: 201,
-    description: 'Item added to cart successfully',
-    type: CartItemDto,
-  })
+  @ApiSuccessSchema(201, CartItemSchema, 'Item added to cart successfully')
   @ApiBadRequestResponse(
     'Validation failed / Insufficient stock / Product unavailable',
   )
@@ -147,7 +144,7 @@ export class CartController {
     description:
       'Updates quantities of multiple cart items in a single request. Set quantity to 0 to remove an item.',
   })
-  @ApiOkResponseTyped(BulkUpdateResultDto, 'Cart items updated successfully')
+  @ApiSuccessSchema(200, BulkUpdateCartSchema, 'Cart items updated successfully')
   @ApiUnauthorizedResponse()
   @ApiBadRequestResponse('Validation failed')
   @Patch('items/bulk')
@@ -175,7 +172,7 @@ export class CartController {
     summary: 'Bulk remove cart items',
     description: 'Removes multiple items from the cart in a single request',
   })
-  @ApiOkResponseTyped(BulkRemoveResultDto, 'Cart items removed successfully')
+  @ApiSuccessSchema(200, BulkRemoveCartSchema, 'Cart items removed successfully')
   @ApiUnauthorizedResponse()
   @ApiBadRequestResponse('Validation failed')
   @Delete('items/bulk')
@@ -199,11 +196,7 @@ export class CartController {
     summary: 'Update cart item quantity',
     description: 'Updates the quantity of an existing cart item',
   })
-  @ApiResponse({
-    status: 200,
-    description: 'Cart item updated successfully',
-    type: CartItemDto,
-  })
+  @ApiSuccessSchema(200, CartItemSchema, 'Cart item updated successfully')
   @ApiBadRequestResponse(
     'Validation failed / Insufficient stock / Product unavailable',
   )
@@ -237,10 +230,7 @@ export class CartController {
     summary: 'Remove item from cart',
     description: "Removes a specific item from the user's cart",
   })
-  @ApiResponse({
-    status: 200,
-    description: 'Item removed from cart successfully',
-  })
+  @ApiSuccessSchema(200, z.null(), 'Item removed from cart successfully')
   @ApiUnauthorizedResponse()
   @ApiNotFoundResponse('Cart item not found')
   @ApiForbiddenResponse('Permission denied')
@@ -265,10 +255,7 @@ export class CartController {
     summary: 'Clear entire cart',
     description: "Removes all items from the user's cart",
   })
-  @ApiResponse({
-    status: 200,
-    description: 'Cart cleared successfully',
-  })
+  @ApiSuccessSchema(200, z.null(), 'Cart cleared successfully')
   @ApiUnauthorizedResponse()
   @ApiNotFoundResponse('Cart not found')
   @Delete()
@@ -292,7 +279,7 @@ export class CartController {
     description:
       'Checks if all items in the cart are still available and purchasable. Useful before checkout.',
   })
-  @ApiOkResponseTyped(CartValidationResultDto, 'Cart validated successfully')
+  @ApiSuccessSchema(201, CartValidationSchema, 'Cart validated successfully')
   @ApiUnauthorizedResponse()
   @Post('validate')
   @UseGuards(CartAccessGuard)
@@ -315,7 +302,7 @@ export class CartController {
     description:
       'Merges locally stored items into the resolved guest or signed-in cart.',
   })
-  @ApiOkResponseTyped(MergeCartResultDto, 'Cart merged successfully')
+  @ApiSuccessSchema(201, MergeCartSchema, 'Cart merged successfully')
   @ApiUnauthorizedResponse()
   @ApiBadRequestResponse('Validation failed')
   @Post('merge')

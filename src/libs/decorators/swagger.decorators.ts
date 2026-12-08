@@ -121,3 +121,14 @@ export const ApiSuccessSchema = (
 
 export const ApiCreatedSuccessSchema = (data: z.ZodType, description: string) =>
   ApiSuccessSchema(201, data, description);
+
+export const ApiPaginatedSuccessSchema = (item: z.ZodType) =>
+  ApiOkResponse({
+    schema: {
+      ...z.toJSONSchema(
+        PaginatedSuccessResponseSchema.extend({ data: z.array(item) }),
+        { target: 'openapi-3.0' },
+      ),
+      type: 'object',
+    },
+  } as Parameters<typeof ApiOkResponse>[0]);

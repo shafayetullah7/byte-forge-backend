@@ -172,7 +172,7 @@ function verifyLocalReferences(value) {
 }
 verifyLocalReferences(document);
 for (const [path, itemName] of [
-  ['/api/v1/user/buyer/addresses', 'AddressResponseDto'],
+  ['/api/v1/user/buyer/addresses', null],
   ['/api/v1/user/seller/products', 'ProductListItemResponseDto'],
   ['/api/v1/user/seller/plants', 'PlantListItemResponseDto'],
 ]) {
@@ -182,12 +182,37 @@ for (const [path, itemName] of [
     assert.ok(schema.required?.includes(field), 'required pagination field: ' + field);
   }
   assert.equal(schema.properties.data.type, 'array');
-  assert.equal(schema.properties.data.items.$ref, '#/components/schemas/' + itemName);
+  if (itemName) {
+    assert.equal(schema.properties.data.items.$ref, '#/components/schemas/' + itemName);
+  } else {
+    for (const field of ['id', 'type', 'districtId', 'divisionId', 'isDefault']) {
+      assert.ok(schema.properties.data.items.required.includes(field));
+    }
+  }
   assert.deepEqual([...schema.properties.meta.required].sort(), ['limit', 'page', 'pages', 'total']);
   assert.equal(schema.properties.warnings.type, 'array');
   assert.equal(schema.required.includes('warnings'), false);
 }
 
+// Public payment and guest cart responses must match documented envelope keys.
+for (const path of ['/api/v1/payment-methods', '/api/v1/user/buyer/cart/count', '/api/v1/user/buyer/cart']) {
+  const schema = document.paths[path].get.responses['200'].content['application/json'].schema;
+  const response = await request(path, { headers: { origin } });
+  assert.equal(response.status, 200, path);
+  const body = await response.json();
+  assert.equal(body.success, true);
+  assert.deepEqual(Object.keys(body).filter(key => key !== 'warnings').sort(),
+    schema.required.filter(key => key !== 'warnings').sort(), path + ' success envelope');
+  if (path.endsWith('/count')) {
+    assert.deepEqual(Object.keys(body.data).sort(), schema.properties.data.required.sort());
+  }
+  if (path === '/api/v1/payment-methods') {
+    assert.ok(Array.isArray(body.data));
+    for (const method of body.data) {
+      assert.deepEqual(Object.keys(method).sort(), schema.properties.data.items.required.sort());
+    }
+  }
+}
 // Shared error decorators must document the same envelope as the HTTP filter.
 let documentedErrors = 0;
 for (const methods of Object.values(document.paths ?? {})) {
