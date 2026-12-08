@@ -1,4 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
+import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { InventoryRepository } from '../../inventory.repository';
 import {
@@ -9,7 +10,9 @@ import {
 describe('seller inventory shop isolation', () => {
   it('scopes variant inventory reads to the requested shop', async () => {
     const execute = jest.fn().mockResolvedValue([]);
-    const where = jest.fn().mockReturnValue({ execute });
+    const where = jest
+      .fn<{ execute: typeof execute }, [SQL]>()
+      .mockReturnValue({ execute });
     const from = jest.fn().mockReturnValue({ where });
     const select = jest.fn().mockReturnValue({ from });
     const db = { client: { select } } as never;
@@ -26,7 +29,9 @@ describe('seller inventory shop isolation', () => {
     const offset = jest.fn().mockReturnValue({ execute });
     const limit = jest.fn().mockReturnValue({ offset });
     const orderBy = jest.fn().mockReturnValue({ limit });
-    const where = jest.fn().mockReturnValue({ execute, orderBy });
+    const where = jest
+      .fn<{ execute: typeof execute; orderBy: typeof orderBy }, [SQL]>()
+      .mockReturnValue({ execute, orderBy });
     const from = jest.fn().mockReturnValue({ where });
     const select = jest.fn().mockReturnValue({ from });
     const db = { client: { select } } as never;

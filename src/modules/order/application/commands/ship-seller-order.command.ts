@@ -14,6 +14,7 @@ import { OrderStatus } from '../../domain/order-status';
 import { OrderRepository } from '../../repositories/order.repository';
 import type { ShipSellerOrderParams } from './command.params';
 import {
+  assertSellerOrderActor,
   assertSellerSubscriptionAllowsFulfillment,
   mapSellerOrderResponse,
   requireLockedSellerOrder,
@@ -40,6 +41,7 @@ export class ShipSellerOrderCommand {
     params: ShipSellerOrderParams,
     lang: string,
   ) {
+    assertSellerOrderActor(shop, sellerUserId);
     const { result, emitPayload } = await this.db.transaction(async (tx) => {
       await assertSellerSubscriptionAllowsFulfillment(
         this.checkSellerSubscription,

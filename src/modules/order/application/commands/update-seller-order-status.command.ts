@@ -13,6 +13,7 @@ import { OrderPaymentService } from '@/modules/payment/application/order-payment
 import { OrderRepository } from '../../repositories/order.repository';
 import type { UpdateSellerOrderStatusParams } from './command.params';
 import {
+  assertSellerOrderActor,
   assertSellerSubscriptionAllowsFulfillment,
   mapSellerOrderResponse,
   requireLockedSellerOrder,
@@ -39,6 +40,7 @@ export class UpdateSellerOrderStatusCommand {
     params: UpdateSellerOrderStatusParams,
     lang: string,
   ) {
+    assertSellerOrderActor(shop, sellerUserId);
     const { result, emitPayload } = await this.db.transaction(async (tx) => {
       await assertSellerSubscriptionAllowsFulfillment(
         this.checkSellerSubscription,

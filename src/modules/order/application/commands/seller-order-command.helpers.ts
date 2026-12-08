@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   HttpStatus,
   NotFoundException,
 } from '@nestjs/common';
@@ -100,6 +101,16 @@ export function requireSellerOrderDetail(
     throw new NotFoundException(message);
   }
   return order;
+}
+
+/** Keep the trusted shop context and mutation audit actor bound together. */
+export function assertSellerOrderActor(
+  shop: TAuthorizedShop,
+  actorId: string,
+): void {
+  if (!actorId || !shop.id || shop.ownerId !== actorId) {
+    throw new ForbiddenException('No active shop found for this seller');
+  }
 }
 
 /** Resolve the seller-owned order under its existing write lock. */

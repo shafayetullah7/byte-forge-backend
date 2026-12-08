@@ -12,6 +12,7 @@ import { OrderRepository } from '../../repositories/order.repository';
 import { persistOrderCancellation } from './persist-order-cancellation';
 import type { CancelSellerOrderParams } from './command.params';
 import {
+  assertSellerOrderActor,
   mapSellerOrderResponse,
   requireLockedSellerOrder,
   requireSellerOrderDetail,
@@ -36,6 +37,7 @@ export class CancelSellerOrderCommand {
     params: CancelSellerOrderParams,
     lang: string,
   ) {
+    assertSellerOrderActor(shop, sellerUserId);
     const { result, emitPayload } = await this.db.transaction(async (tx) => {
       const order = await requireLockedSellerOrder(
         this.orderRepository,
