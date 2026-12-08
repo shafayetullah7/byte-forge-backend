@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
+import { ImageMimeType } from '@/_db/drizzle/enum/mime.type.enum';
 import type { DrizzleTx } from '@/libs/db/types';
 import { MediaRepository } from '../repositories/media.repository';
 
-/** Media-owned operations for attaching user uploads to other domains. */
+/** Media-owned operations for attaching uploads to other domains. */
 @Injectable()
 export class MediaReferenceService {
   constructor(private readonly mediaRepository: MediaRepository) {}
@@ -13,6 +14,31 @@ export class MediaReferenceService {
 
   verifyMediaOwnership(mediaIds: string[], userId: string, tx: DrizzleTx) {
     return this.mediaRepository.verifyMediaOwnership(mediaIds, userId, tx);
+  }
+
+  verifyAdminMediaOwnership(
+    mediaIds: string[],
+    adminId: string,
+    tx: DrizzleTx,
+  ) {
+    return this.mediaRepository.verifyAdminMediaOwnership(mediaIds, adminId, tx);
+  }
+
+  async isLockedAdminImageReference(
+    mediaId: string,
+    tx: DrizzleTx,
+  ): Promise<boolean> {
+    const records = await this.mediaRepository.findAdminMediaDetailsByIds(
+      [mediaId],
+      { tx, lock: true },
+    );
+    return (
+      records.length === 1 &&
+      this.mediaRepository.areValidMediaType(
+        records.map((record) => record.media),
+        [...ImageMimeType],
+      )
+    );
   }
 
   incrementMediaUsage(mediaIds: string[], tx: DrizzleTx) {

@@ -4,20 +4,19 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { MediaRepository } from '@/modules/media/repositories/media.repository';
-import { ImageMimeType } from '@/_db/drizzle/enum/mime.type.enum';
+import { MediaReferenceService } from '@/modules/media/application/media-reference.service';
 import type { DrizzleTx } from '@/libs/db/types';
 
 @Injectable()
 export class PaymentMethodLogoService {
-  constructor(private readonly mediaRepository: MediaRepository) {}
+  constructor(private readonly mediaReference: MediaReferenceService) {}
 
   async validateLogoId(
     logoId: string,
     adminId: string,
     tx: DrizzleTx,
   ): Promise<void> {
-    const existence = await this.mediaRepository.checkMediaExistence(
+    const existence = await this.mediaReference.checkMediaExistence(
       [logoId],
       tx,
     );
@@ -28,7 +27,7 @@ export class PaymentMethodLogoService {
       );
     }
 
-    const isOwner = await this.mediaRepository.verifyAdminMediaOwnership(
+    const isOwner = await this.mediaReference.verifyAdminMediaOwnership(
       [logoId],
       adminId,
       tx,
@@ -38,18 +37,7 @@ export class PaymentMethodLogoService {
       throw new ForbiddenException('Logo media must be uploaded by an admin');
     }
 
-    const records = await this.mediaRepository.findAdminMediaDetailsByIds(
-      [logoId],
-      { tx, lock: true },
-    );
-
-    if (
-      records.length !== 1 ||
-      !this.mediaRepository.areValidMediaType(
-        records.map((record) => record.media),
-        [...ImageMimeType],
-      )
-    ) {
+    if (!(await this.mediaReference.isLockedAdminImageReference(logoId, tx))) {
       throw new BadRequestException('Logo must be an admin-uploaded image');
     }
   }
@@ -66,7 +54,7 @@ export class PaymentMethodLogoService {
 
     if (newLogoId === null) {
       if (oldLogoId) {
-        await this.mediaRepository.decrementMediaUsage([oldLogoId], tx);
+        await this.mediaReference.decrementMediaUsage([oldLogoId], tx);
       }
       return null;
     }
@@ -78,10 +66,10 @@ export class PaymentMethodLogoService {
     await this.validateLogoId(newLogoId, adminId, tx);
 
     if (oldLogoId) {
-      await this.mediaRepository.decrementMediaUsage([oldLogoId], tx);
+      await this.mediaReference.decrementMediaUsage([oldLogoId], tx);
     }
 
-    await this.mediaRepository.incrementMediaUsage([newLogoId], tx);
+    await this.mediaReference.incrementMediaUsage([newLogoId], tx);
     return newLogoId;
   }
 }

@@ -80,4 +80,34 @@ describe('MediaReferenceService', () => {
       false,
     );
   });
+  it('validates locked admin image references using the same transaction', async () => {
+    const media = { id: 'logo', mimeType: 'image/png' };
+    const repository = {
+      verifyAdminMediaOwnership: jest.fn().mockResolvedValue(true),
+      findAdminMediaDetailsByIds: jest.fn().mockResolvedValue([{ media }]),
+      areValidMediaType: jest.fn().mockReturnValue(true),
+    };
+    const service = new MediaReferenceService(repository as never);
+    const tx = {} as never;
+    await expect(
+      service.verifyAdminMediaOwnership(['logo'], 'admin', tx),
+    ).resolves.toBe(true);
+    await expect(service.isLockedAdminImageReference('logo', tx)).resolves.toBe(
+      true,
+    );
+    expect(repository.verifyAdminMediaOwnership).toHaveBeenCalledWith(
+      ['logo'],
+      'admin',
+      tx,
+    );
+    expect(repository.findAdminMediaDetailsByIds).toHaveBeenCalledWith(
+      ['logo'],
+      { tx, lock: true },
+    );
+    repository.findAdminMediaDetailsByIds.mockResolvedValueOnce([]);
+    await expect(service.isLockedAdminImageReference('missing', tx)).resolves.toBe(
+      false,
+    );
+    expect(repository.areValidMediaType).toHaveBeenCalledTimes(1);
+  });
 });
