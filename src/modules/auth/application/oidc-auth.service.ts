@@ -228,24 +228,6 @@ export class OidcAuthService {
 </html>`;
   }
 
-  /** @deprecated Use completeFederatedLogout — kept for tests building URL params. */
-  beginFederatedLogout(req: Request, res: Response, returnTo?: string): string;
-  beginFederatedLogout(_req: Request, res: Response): string {
-    this.cookieService.clearOidcSessionCookies(res);
-    this.cookieService.clearOidcPkceCookies(res);
-    this.cookieService.clearGuestTokenCookie(res);
-
-    const postLogoutRedirectUri = this.appConfig.oidcPostLogoutRedirectUri;
-    const issuer = this.appConfig.oidcIssuer.replace(/\/$/, '');
-    const params = new URLSearchParams({
-      client_id: this.appConfig.oidcClientId,
-      post_logout_redirect_uri: postLogoutRedirectUri,
-      state: randomUUID(),
-    });
-
-    return `${issuer}/session/end?${params.toString()}`;
-  }
-
   /** Clear storefront credentials; IdP session may remain (fast re-login). */
   endLocalSession(res: Response): void {
     this.cookieService.clearOidcSessionCookies(res);

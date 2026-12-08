@@ -1,6 +1,7 @@
-// Exercise real installed SDKs using synthetic data only. No network requests.
+// Exercise real installed SDKs using synthetic data only. No external network requests.
 import assert from 'node:assert/strict';
 import { createHmac, randomBytes } from 'node:crypto';
+import { verifyOidcStatusContract } from './verify-oidc-status-contract.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -92,4 +93,5 @@ try {
 console.log('Stripe SDK API version: ' + stripeApiVersion);
 assert.equal(stripeApiVersion, fixture.stripeApiVersion, 'Stripe default API version changed; review before accepting SDK upgrade');
 if (mode === 'capture') writeFileSync(fixturePath, JSON.stringify(fixture) + '\n');
+await verifyOidcStatusContract();
 console.log('Offline integration checks passed (bcrypt, JWT, Stripe webhook, Cloudinary, email).');

@@ -70,7 +70,9 @@ export class AdminAuthGuard implements CanActivate {
       throw new UnauthorizedException('Invalid session');
     }
 
-    const active = this.adminSessionService.isSessionActive(adminSession.session);
+    const active = this.adminSessionService.isSessionActive(
+      adminSession.session,
+    );
     if (!active) {
       throw new UnauthorizedException('Session expired');
     }

@@ -595,23 +595,6 @@ describe('OidcAuthService', () => {
       expect(html).toMatch(/name="state" value="all\.[^"]+"/);
     });
 
-    it('beginFederatedLogout builds URL with client_id for legacy callers', () => {
-      const req = {
-        cookies: { bfIdToken: 'id-token.jwt' },
-      } as unknown as Request;
-      const res = {} as Response;
-
-      const url = service.beginFederatedLogout(req, res);
-
-      expect(cookieService.clearOidcSessionCookies).toHaveBeenCalledWith(res);
-      const parsed = new URL(url);
-      expect(parsed.searchParams.get('id_token_hint')).toBeNull();
-      expect(parsed.searchParams.get('client_id')).toBe('byte-forge-web');
-      expect(parsed.searchParams.get('post_logout_redirect_uri')).toBe(
-        'http://localhost:3000/',
-      );
-    });
-
     it('endLocalSession clears OIDC cookies without building redirect', () => {
       const res = {} as Response;
       service.endLocalSession(res);
