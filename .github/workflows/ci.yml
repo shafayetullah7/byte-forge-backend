@@ -121,7 +121,33 @@ jobs:
           NODE_ENV=development docker compose --env-file .env.development config --quiet
           NODE_ENV=test docker compose --env-file .env.test config --quiet
           NODE_ENV=production DOCKER_BUILD_TARGET=production docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production config --quiet
-          NODE_ENV=test docker compose --env-file .env.test config --format json | python3 -c 'import json,sys; c=json.load(sys.stdin); s=c["services"]; assert c["name"]=="byte-forge-test"; assert s["app"]["environment"]["NODE_ENV"]=="test"; assert s["db"]["environment"]["POSTGRES_DB"]=="byte_forge_test"; assert any(v.get("source")=="pgdata_test" and v.get("target")=="/var/lib/postgresql/data" for v in s["db"]["volumes"]); assert c["volumes"]["pgdata_test"]["name"] not in [c["volumes"]["pgdata_development"]["name"],c["volumes"]["pgdata_production"]["name"]]; assert s["app"]["build"]["target"]=="development"; assert s["app"]["environment"]["MAIL_PROVIDER"]=="console"; assert s["app"]["environment"]["PLANT_AI_ENABLED"]=="false"'
+          # Compose may omit unused named volumes from each rendered model.
+          NODE_ENV=development docker compose --env-file .env.development config --format json > "$RUNNER_TEMP/bf-compose-dev.json"
+          NODE_ENV=test docker compose --env-file .env.test config --format json > "$RUNNER_TEMP/bf-compose-test.json"
+          NODE_ENV=production DOCKER_BUILD_TARGET=production docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production config --format json > "$RUNNER_TEMP/bf-compose-prod.json"
+          python3 - "$RUNNER_TEMP/bf-compose-dev.json" "$RUNNER_TEMP/bf-compose-test.json" "$RUNNER_TEMP/bf-compose-prod.json" <<'PY'
+          import json, sys
+          configs = []
+          for path in sys.argv[1:]:
+              with open(path) as file:
+                  configs.append(json.load(file))
+          names = []
+          for mode, config in zip(("development", "test", "production"), configs):
+              source = "pgdata_" + mode
+              mounts = config["services"]["db"]["volumes"]
+              assert any(v.get("source") == source and v.get("target") == "/var/lib/postgresql/data" for v in mounts), mode
+              names.append(config["volumes"][source]["name"])
+          assert len(set(names)) == 3, "Database volumes must be distinct"
+          test = configs[1]
+          services = test["services"]
+          app = services["app"]
+          assert test["name"] == "byte-forge-test"
+          assert services["db"]["environment"]["POSTGRES_DB"] == "byte_forge_test"
+          assert app["environment"]["NODE_ENV"] == "test"
+          assert app["build"]["target"] == "development"
+          assert app["environment"]["MAIL_PROVIDER"] == "console"
+          assert app["environment"]["PLANT_AI_ENABLED"] == "false"
+          PY
           for file in .env.development .env.test .env.production .env.staging; do git check-ignore -q "$file"; done
           for file in .env.example .env.test.example .env.production.example; do if git check-ignore -q "$file"; then echo "Example unexpectedly ignored: $file"; exit 1; fi; done
       - name: Build development image and verify file ownership
