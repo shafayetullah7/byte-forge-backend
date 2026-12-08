@@ -92,7 +92,10 @@ export class BuyerCheckoutController {
     description:
       'Creates orders for selected cart items with the specified payment method. Groups items by shop into separate orders under one order group.',
   })
-  @ApiCreatedSuccessSchema(PlaceOrderResponseSchema, 'Order placed successfully')
+  @ApiCreatedSuccessSchema(
+    PlaceOrderResponseSchema,
+    'Order placed successfully',
+  )
   @ApiUnauthorizedResponse()
   @ApiBadRequestResponse(
     'Invalid request, insufficient stock, or unsupported payment method',

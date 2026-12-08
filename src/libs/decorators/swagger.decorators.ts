@@ -105,7 +105,10 @@ export const ApiCreatedResponseTyped = <T>(
 export const ApiCreatedSuccessSchema = (data: z.ZodType, description: string) =>
   ApiCreatedResponse({
     description,
-    schema: z.toJSONSchema(SuccessResponseSchema.extend({ data }), {
-      target: 'openapi-3.0',
-    }) as Parameters<typeof ApiCreatedResponse>[0]['schema'],
-  });
+    schema: {
+      ...z.toJSONSchema(SuccessResponseSchema.extend({ data }), {
+        target: 'openapi-3.0',
+      }),
+      type: 'object',
+    },
+  } as Parameters<typeof ApiCreatedResponse>[0]);
