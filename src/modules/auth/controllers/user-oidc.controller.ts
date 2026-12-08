@@ -14,7 +14,10 @@ import {
 import {
   ApiCartCsrf,
   ApiUserRefreshAuth,
+  ApiSuccessSchema,
 } from '@/libs/decorators/swagger.decorators';
+import { z } from 'zod';
+import { ApiErrorResponse } from '@/libs/decorators/api-error.decorator';
 import { UserCsrfGuard } from '@/libs/security/user-csrf.guard';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
@@ -62,12 +65,10 @@ export class UserOidcController {
 
   @ApiUserRefreshAuth()
   @ApiOperation({ summary: 'Refresh OIDC access token using refresh cookie' })
-  @ApiResponse({ status: 200, description: 'OIDC tokens refreshed' })
-  @ApiResponse({
-    status: 401,
-    description: 'Refresh grant rejected or missing',
-  })
-  @ApiResponse({ status: 503, description: 'Identity provider unavailable' })
+  @ApiSuccessSchema(201, z.null(), 'OIDC tokens refreshed')
+  @ApiErrorResponse(401, 'Refresh grant rejected or missing')
+  @ApiErrorResponse(403, 'Invalid CSRF token or origin')
+  @ApiErrorResponse(503, 'Identity provider unavailable')
   @UseGuards(UserCsrfGuard)
   @RateLimit({
     name: 'oidc-refresh',
@@ -102,6 +103,7 @@ export class UserOidcController {
   @ApiResponse({
     status: 200,
     description: 'HTML that auto-submits to the identity provider end_session',
+    content: { 'text/html': { schema: { type: 'string' } } },
   })
   @ApiCartCsrf()
   @UseGuards(UserCsrfGuard)
@@ -114,6 +116,7 @@ export class UserOidcController {
     res.type('html').send(html);
   }
 
+  @ApiErrorResponse(405, 'Federated logout requires POST')
   @Get('logout')
   federatedLogoutGet(): never {
     throw new MethodNotAllowedException('Federated logout requires POST');

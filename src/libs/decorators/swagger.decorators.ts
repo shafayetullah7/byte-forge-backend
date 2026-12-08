@@ -7,6 +7,7 @@ import {
   ApiExtraModels,
   ApiOkResponse,
   ApiCreatedResponse,
+  ApiResponse,
   getSchemaPath,
 } from '@nestjs/swagger';
 import { z } from 'zod';
@@ -101,9 +102,14 @@ export const ApiCreatedResponseTyped = <T>(
     description: description || 'Resource created successfully',
   });
 
-/** Document a schema-backed created response including the runtime envelope. */
-export const ApiCreatedSuccessSchema = (data: z.ZodType, description: string) =>
-  ApiCreatedResponse({
+/** Document a schema-backed response including the runtime envelope. */
+export const ApiSuccessSchema = (
+  status: number,
+  data: z.ZodType,
+  description: string,
+) =>
+  ApiResponse({
+    status,
     description,
     schema: {
       ...z.toJSONSchema(SuccessResponseSchema.extend({ data }), {
@@ -111,4 +117,7 @@ export const ApiCreatedSuccessSchema = (data: z.ZodType, description: string) =>
       }),
       type: 'object',
     },
-  } as Parameters<typeof ApiCreatedResponse>[0]);
+  } as Parameters<typeof ApiResponse>[0]);
+
+export const ApiCreatedSuccessSchema = (data: z.ZodType, description: string) =>
+  ApiSuccessSchema(201, data, description);

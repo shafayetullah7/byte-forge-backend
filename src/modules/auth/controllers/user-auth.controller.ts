@@ -2,15 +2,21 @@ import { Controller, Get, Post, Res, UseGuards } from '@nestjs/common';
 import { UserCsrfGuard } from '@/libs/security/user-csrf.guard';
 import { Response } from 'express';
 import { I18nContext, I18nService } from 'nestjs-i18n';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { ResponseService } from '@/libs/modules/response/response.service';
 import { JwtResourceGuard } from '@/libs/auth/jwt-resource.guard';
 import { OidcAccessToken } from '@/libs/decorators/oidc-access-token.decorator';
 import { OidcAccessTokenContext } from '@/libs/types/oidc-access-token.type';
 import { OidcIdentityProvisionerService } from '../application/oidc-identity-provisioner.service';
 import { OidcAuthService } from '../application/oidc-auth.service';
-import { ApiAuth, ApiCartCsrf } from '@/libs/decorators/swagger.decorators';
-import { ApiUnauthorizedResponse } from '@/libs/decorators/api-error.decorator';
+import {
+  ApiAuth,
+  ApiCartCsrf,
+  ApiSuccessSchema,
+} from '@/libs/decorators/swagger.decorators';
+import { z } from 'zod';
+import { OidcUserResponseSchema } from './dto/auth-response.schemas';
+import { ApiErrorResponse, ApiUnauthorizedResponse } from '@/libs/decorators/api-error.decorator';
 
 @ApiTags('👤 User Auth')
 @Controller({ path: 'user/auth', version: '1' })
@@ -24,7 +30,8 @@ export class UserAuthController {
 
   @ApiAuth()
   @ApiOperation({ summary: 'Check OIDC authentication' })
-  @ApiResponse({ status: 200, description: 'OIDC user authenticated' })
+  @ApiSuccessSchema(200, OidcUserResponseSchema, 'OIDC user authenticated')
+  @ApiErrorResponse(503, 'Identity verification unavailable')
   @ApiUnauthorizedResponse()
   @UseGuards(JwtResourceGuard)
   @Get('oidc-check')
@@ -51,7 +58,8 @@ export class UserAuthController {
     description:
       'Clears Byte Forge OIDC cookies on this app. Aponika session may remain for fast re-login.',
   })
-  @ApiResponse({ status: 200, description: 'User successfully logged out' })
+  @ApiSuccessSchema(201, z.null(), 'User successfully logged out')
+  @ApiErrorResponse(403, 'Invalid CSRF token or origin')
   @ApiCartCsrf()
   @UseGuards(UserCsrfGuard)
   @Post('logout')

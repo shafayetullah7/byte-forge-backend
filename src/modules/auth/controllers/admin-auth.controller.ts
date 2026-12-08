@@ -13,13 +13,21 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import * as crypto from 'crypto';
+import { z } from 'zod';
+import {
+  AdminAccountSchema,
+  AdminOtpResponseSchema,
+  AdminProfileSchema,
+  AdminSessionResponseSchema,
+} from './dto/auth-response.schemas';
 import { Request, Response } from 'express';
 import { I18nContext, I18nService } from 'nestjs-i18n';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthenticAdminUser } from '@/libs/decorators/authentic-admin.decorator';
 import {
   ApiAdminAuth,
   ApiAdminRefreshAuth,
+  ApiSuccessSchema,
 } from '@/libs/decorators/swagger.decorators';
 import {
   ApiBadRequestResponse,
@@ -64,10 +72,7 @@ export class AdminAuthController {
     description:
       'Starts admin registration. Sends a one-time code to the gatekeeper email configured in ADMIN_REGISTRATION_OTP_EMAIL.',
   })
-  @ApiResponse({
-    status: 200,
-    description: 'Registration OTP sent to gatekeeper',
-  })
+  @ApiSuccessSchema(201, AdminOtpResponseSchema, 'Registration OTP sent')
   @ApiBadRequestResponse()
   @ApiConflictResponse('Email or username already exists', 'DUPLICATE_ENTRY')
   @ApiErrorResponse(429, 'Rate limit exceeded', 'TOO_MANY_REQUESTS')
@@ -101,7 +106,7 @@ export class AdminAuthController {
     description:
       'Creates an admin account after OTP verification. Payload must match the registration request that received the OTP.',
   })
-  @ApiResponse({ status: 201, description: 'Admin successfully registered' })
+  @ApiSuccessSchema(201, AdminAccountSchema, 'Admin successfully registered')
   @ApiBadRequestResponse('INVALID_OTP')
   @HttpCode(HttpStatus.CREATED)
   @RateLimit({
@@ -132,7 +137,7 @@ export class AdminAuthController {
     summary: 'Admin login',
     description: 'Authenticates admin and sets HttpOnly session cookies.',
   })
-  @ApiResponse({ status: 200, description: 'Admin successfully logged in' })
+  @ApiSuccessSchema(201, AdminSessionResponseSchema, 'Admin logged in')
   @ApiUnauthorizedResponse()
   @RateLimit({
     name: 'admin-login',
@@ -174,7 +179,7 @@ export class AdminAuthController {
 
   @ApiAdminAuth()
   @ApiOperation({ summary: 'Check if admin is authenticated' })
-  @ApiResponse({ status: 200, description: 'Admin is authenticated' })
+  @ApiSuccessSchema(200, AdminProfileSchema, 'Admin is authenticated')
   @ApiUnauthorizedResponse()
   @UseGuards(AdminAuthGuard)
   @Get('check')
@@ -192,7 +197,9 @@ export class AdminAuthController {
     summary: 'Refresh access token',
     description: 'Refreshes the access token using refresh token.',
   })
-  @ApiResponse({ status: 200, description: 'Tokens refreshed successfully' })
+  @ApiSuccessSchema(201, AdminSessionResponseSchema, 'Access token refreshed')
+  @ApiErrorResponse(503, 'Session verification unavailable')
+  @ApiErrorResponse(403, 'Invalid CSRF token or origin')
   @ApiUnauthorizedResponse()
   @ApiAdminRefreshAuth()
   @UseGuards(AdminCsrfGuard)
@@ -230,7 +237,8 @@ export class AdminAuthController {
 
   @ApiAdminAuth()
   @ApiOperation({ summary: 'Admin logout' })
-  @ApiResponse({ status: 200, description: 'Admin successfully logged out' })
+  @ApiSuccessSchema(201, z.null(), 'Admin successfully logged out')
+  @ApiErrorResponse(403, 'Invalid CSRF token or origin')
   @ApiUnauthorizedResponse()
   @UseGuards(AdminAuthGuard)
   @Post('logout')

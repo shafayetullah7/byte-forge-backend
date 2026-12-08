@@ -110,7 +110,7 @@ try {
     headers: { origin, 'content-type': 'application/json' },
     body: JSON.stringify({ email, password }),
   });
-  assert.ok(login.ok, 'Admin fixture login must succeed');
+  assert.equal(login.status, 201, 'Admin fixture login must succeed');
   const loginBody = await login.json();
   assert.equal(loginBody.data.admin.id, id);
   assert.equal(Object.hasOwn(loginBody.data, 'tokens'), false);
@@ -136,7 +136,7 @@ try {
   const refreshed = await request(auth + '/refresh', {
     method: 'POST', headers: headers({ 'x-xsrf-token': jar.get('xsrf-token') }),
   });
-  assert.ok(refreshed.ok, 'Admin fixture refresh must succeed');
+  assert.equal(refreshed.status, 201, 'Admin fixture refresh must succeed');
   const refreshBody = await refreshed.json();
   assert.equal(refreshBody.data.admin.id, id);
   assert.equal(Object.hasOwn(refreshBody.data, 'tokens'), false);
@@ -145,7 +145,7 @@ try {
   const logout = await request(auth + '/logout', {
     method: 'POST', headers: revokedCookies,
   });
-  assert.ok(logout.ok, 'Admin fixture logout must succeed');
+  assert.equal(logout.status, 201, 'Admin fixture logout must succeed');
   await expectStatus(await request(auth + '/check', { headers: revokedCookies }), 401);
   await expectStatus(await request(auth + '/refresh', {
     method: 'POST', headers: revokedCookies,

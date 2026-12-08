@@ -133,6 +133,19 @@ for (const [route, field, required] of [
     assert.equal(payload.properties.orderNumbers.items.type, 'string');
   }
 }
+// Verify token-free authentication envelopes and actual response statuses.
+for (const [path, method, status, keys] of [
+  ['admin/auth/login', 'post', 201, ['admin']],
+  ['admin/auth/refresh', 'post', 201, ['admin']],
+  ['admin/auth/check', 'get', 200, ['id', 'firstName', 'lastName', 'userName', 'avatar']],
+  ['admin/auth/register/request-otp', 'post', 201, ['expiresAt']],
+  ['user/auth/oidc-check', 'get', 200, ['id', 'firstName', 'lastName', 'userName', 'email', 'emailVerified', 'createdAt', 'updatedAt']],
+]) {
+  const schema = document.paths['/api/v1/' + path][method].responses[String(status)]?.content?.['application/json']?.schema;
+  assert.ok(schema, path + ' success response');
+  assert.deepEqual([...schema.properties.data.required].sort(), [...keys].sort());
+  assert.ok(schema.required.includes('data'));
+}
 const cartGet = document.paths['/api/v1/user/buyer/cart'].get;
 assert.ok(cartGet.security.some(entry => Object.keys(entry).length === 0));
 assert.ok(cartGet.security.some(entry => Object.hasOwn(entry, 'guestCookie')));
