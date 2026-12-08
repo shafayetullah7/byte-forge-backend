@@ -62,7 +62,17 @@ for (const [key, previous] of before) {
     JSON.stringify(normalize(previous[field], baseline, new Set(), field === 'security')) !== JSON.stringify(normalize(current[field], candidate, new Set(), field === 'security')));
   if (fields.length) changed.push({ operation: key, fields });
 }
-const report = { baselineOperations: before.size, candidateOperations: after.size, removed, added, changed, unresolvedBaselineRefs: [...unresolvedBaseline].sort() };
+const fieldCounts = Object.fromEntries(
+  ['parameters', 'requestBody', 'responses', 'security'].map(field => [
+    field, changed.filter(entry => entry.fields.includes(field)).length,
+  ]),
+);
+const reviewGroups = {
+  securityOnly: changed.filter(entry => entry.fields.length === 1 && entry.fields[0] === 'security').map(entry => entry.operation),
+  requestContract: changed.filter(entry => entry.fields.some(field => field === 'parameters' || field === 'requestBody')).map(entry => entry.operation),
+  responseContract: changed.filter(entry => entry.fields.includes('responses')).map(entry => entry.operation),
+};
+const report = { fieldCounts, reviewGroups, baselineOperations: before.size, candidateOperations: after.size, removed, added, changed, unresolvedBaselineRefs: [...unresolvedBaseline].sort() };
 writeFileSync(reportFile, JSON.stringify(report, null, 2) + '\n');
 console.log(JSON.stringify(report, null, 2));
 assert.equal(removed.length, 0, 'Removed API operations require explicit review');

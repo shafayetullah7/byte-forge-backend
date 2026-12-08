@@ -10,6 +10,7 @@ import {
   getSchemaPath,
 } from '@nestjs/swagger';
 import { z } from 'zod';
+import { SuccessResponseSchema } from '../modules/response/dto/success.response.dto';
 import { PaginatedSuccessResponseSchema } from '../modules/response/dto/paginated.success.response.dto';
 
 /** OIDC access via a bearer header or the application access cookie. */
@@ -98,4 +99,13 @@ export const ApiCreatedResponseTyped = <T>(
   ApiCreatedResponse({
     type,
     description: description || 'Resource created successfully',
+  });
+
+/** Document a schema-backed created response including the runtime envelope. */
+export const ApiCreatedSuccessSchema = (data: z.ZodType, description: string) =>
+  ApiCreatedResponse({
+    description,
+    schema: z.toJSONSchema(SuccessResponseSchema.extend({ data }), {
+      target: 'openapi-3.0',
+    }) as Parameters<typeof ApiCreatedResponse>[0]['schema'],
   });

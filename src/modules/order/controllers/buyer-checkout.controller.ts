@@ -17,7 +17,7 @@ import { OrderCartIntegration } from '@/libs/integrations/order';
 import {
   ApiAuth,
   ApiCartCsrf,
-  ApiOkResponseTyped,
+  ApiCreatedSuccessSchema,
 } from '@/libs/decorators/swagger.decorators';
 import {
   ApiBadRequestResponse,
@@ -29,8 +29,8 @@ import { PlaceOrderCommand } from '../application/commands';
 import { CalculatePriceBreakdownQuery } from '../application/queries/calculate-price-breakdown.query';
 import { CalculatePriceBreakdownBodyDto } from './dto/calculate-price-breakdown-body.dto';
 import { PlaceOrderBodyDto } from './dto/place-order-body.dto';
-import { PriceBreakdownResponseDto } from './dto/price-breakdown-response.dto';
-import { PlaceOrderResponseDto } from './dto/place-order-response.dto';
+import { PriceBreakdownResponseSchema } from './dto/price-breakdown-response.dto';
+import { PlaceOrderResponseSchema } from './dto/place-order-response.dto';
 
 @ApiTags('💳 Checkout')
 @Controller({ path: 'user/buyer/checkout', version: '1' })
@@ -50,8 +50,8 @@ export class BuyerCheckoutController {
     description:
       'Calculates the complete price breakdown for selected cart items using the shipping address district of the signed-in buyer. Guest checkout is not supported.',
   })
-  @ApiOkResponseTyped(
-    PriceBreakdownResponseDto,
+  @ApiCreatedSuccessSchema(
+    PriceBreakdownResponseSchema,
     'Price breakdown calculated successfully',
   )
   @ApiUnauthorizedResponse()
@@ -92,7 +92,7 @@ export class BuyerCheckoutController {
     description:
       'Creates orders for selected cart items with the specified payment method. Groups items by shop into separate orders under one order group.',
   })
-  @ApiOkResponseTyped(PlaceOrderResponseDto, 'Order placed successfully')
+  @ApiCreatedSuccessSchema(PlaceOrderResponseSchema, 'Order placed successfully')
   @ApiUnauthorizedResponse()
   @ApiBadRequestResponse(
     'Invalid request, insufficient stock, or unsupported payment method',

@@ -80,3 +80,15 @@ test('reports historical unresolved references and rejects removed operations', 
   assert.deepEqual(result.report.unresolvedBaselineRefs, ['#/$defs/Missing']);
   assert.notEqual(compare(document(), { paths: {} }).status, 0);
 });
+
+test('groups structural differences for review without declaring compatibility', () => {
+  const before = document({ type: 'string' });
+  const after = document({ type: 'number' });
+  after.paths['/items'].get.security = [{ cookie: [] }];
+  const result = compare(before, after);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.report.fieldCounts, { parameters: 0, requestBody: 0, responses: 1, security: 1 });
+  assert.deepEqual(result.report.reviewGroups.responseContract, ['GET /items']);
+  assert.deepEqual(result.report.reviewGroups.securityOnly, []);
+  assert.deepEqual(result.report.reviewGroups.requestContract, []);
+});

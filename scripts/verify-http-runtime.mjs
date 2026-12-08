@@ -114,6 +114,25 @@ for (const path of ['/api/v1/user/profile', '/api/v1/user/auth/oidc-check', '/ap
 for (const path of ['/api/v1/user/buyer/checkout/place-order', '/api/v1/user/buyer/checkout/price-breakdown']) {
   assertUserSecurity(document.paths[path].post);
 }
+// Checkout POST handlers return Nest's default 201 with a success envelope.
+for (const [route, field, required] of [
+  ['price-breakdown', 'breakdown', ['subtotal', 'shipping', 'tax', 'total', 'shopBreakdowns']],
+  ['place-order', 'orderGroup', ['orderGroupId', 'orderNumbers', 'totalAmount', 'orders']],
+]) {
+  const op = document.paths['/api/v1/user/buyer/checkout/' + route].post;
+  const schema = op.responses['201']?.content?.['application/json']?.schema;
+  assert.ok(schema, route + ' must document actual created response');
+  for (const key of ['success', 'message', 'timestamp', 'data']) {
+    assert.ok(schema.required.includes(key), route + ' envelope ' + key);
+  }
+  const payload = schema.properties.data.properties[field];
+  assert.deepEqual([...payload.required].sort(), [...required].sort());
+  if (field === 'orderGroup') {
+    assert.deepEqual([...payload.properties.orders.items.required].sort(),
+      ['orderId', 'orderNumber', 'shopId', 'shopName', 'total', 'itemCount'].sort());
+    assert.equal(payload.properties.orderNumbers.items.type, 'string');
+  }
+}
 const cartGet = document.paths['/api/v1/user/buyer/cart'].get;
 assert.ok(cartGet.security.some(entry => Object.keys(entry).length === 0));
 assert.ok(cartGet.security.some(entry => Object.hasOwn(entry, 'guestCookie')));
