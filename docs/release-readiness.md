@@ -1,21 +1,21 @@
 # Release readiness and outstanding work
 
-**Status: backend cleanup verification in progress; not approved for production.** Evidence inspected on 2026-12-06. This is the current release checklist, not a new implementation plan or permission to merge or deploy.
+**Status: Phase 6.6 architecture review completed on the verified code snapshot; not approved for production.** Evidence inspected on 2026-12-08. This is the current release checklist, not a new implementation plan or permission to merge or deploy.
 
 ## Verified backend evidence
 
 | Check | Latest inspected evidence |
 | --- | --- |
-| Complete CI | [47631900036](https://github.com/shafayetullah7/byte-forge-backend/actions/runs/47631900036), all 13 jobs passed on documentation commit 2030bd6; prior code-bearing commit dda0c79 also passed all 13 in [47631618048](https://github.com/shafayetullah7/byte-forge-backend/actions/runs/47631618048) |
-| Latest module documentation | [47632094485](https://github.com/shafayetullah7/byte-forge-backend/actions/runs/47632094485) passed 12 jobs at inspection; container job still running |
-| Unit tests | 667 tests in 137 suites passed in run 47632094485 |
-| Architecture | 37 local Nest modules, no static cycles; 12 schema-import warnings, no lint errors (108 warnings in original modernization evidence) |
-| Inventory | No unresolved local imports, nonliteral imports or source-file candidates without static importers in the latest inventory; heuristic export candidates are not proof of dead code |
-| API contract | 232 baseline operations, 233 candidate operations, zero removals, added GET /health/ready; 225 existing operations reported with structural differences (217 security, 140 responses, 38 parameters, 30 request bodies; overlapping counts), one unresolved historical reference |
-| Production image | 207,938,768 bytes (~198.3 MiB) in run 47631618048; no comparative image-size baseline |
-| Dependency gate | Zero high/critical advisories; one low and one moderate advisory remain in run 47632094485 |
+| Complete CI | [48001992607](https://github.com/shafayetullah7/byte-forge-backend/actions/runs/48001992607), all 13 jobs passed on code snapshot `fc3f220cbb91628de5d92dbb7e1e777b21ee0d22` |
+| Latest architecture evidence | See [Phase 6.6 final verification](phase-6.6-verification.md); documentation-only closure follows the verified code snapshot |
+| Unit tests | 729 tests in 145 suites passed; separate HTTP contract smoke: 38 tests in 4 suites |
+| Architecture | 37 local Nest modules, no static cycles; 10 schema-import warnings, no lint errors (108 warnings in original modernization evidence) |
+| Inventory | 1,520 tracked files, 1,216 code files; no unresolved local imports, nonliteral imports or files without static importers; 247 exported-name heuristic candidates |
+| API contract | Historical comparison: 232 baseline operations, 233 candidate operations, zero removals, added GET /health/ready; 225 structural differences, not proven breaking changes. [Latest comparison artifact](https://github.com/shafayetullah7/byte-forge-backend/actions/runs/48001992607/artifacts/16142141328) generated; full artifact not re-inspected during closure |
+| Production image | 195,425,075 bytes (~186.4 MiB) in run 48001992607, compared with historical 207,938,768 bytes (~198.3 MiB); CI measurements, not production memory or latency |
+| Dependency gate | Both production and development dependency audits reported no known vulnerabilities in run 48001992607 |
 
-No live provider, production database or server was accessed. The final branch HEAD still needs its own uninterrupted CI run.
+No live provider, production database or server was accessed. The exact code-bearing snapshot passed all 13 jobs. Documentation-only changes do not establish a new CI result; recheck the actual merge candidate before release.
 
 ## Release-blocking acceptance work
 
@@ -25,24 +25,17 @@ No live provider, production database or server was accessed. The final branch H
 | R2 | Latest OpenAPI comparison reports 225 structural differences versus the historical baseline (earlier register listed 54). This is not 225 proven breaking changes. | Review the current comparison artifact, classify differences and exercise affected client requests/responses. Retain the historical unresolved reference as a baseline limitation. |
 | R3 | Production configuration, explicit migrations and recovery are not rehearsed on an actual target environment. Legacy default-admin/master seeding is blocked in production. | Confirm intended release base, migration ledger, separate reviewed production provisioning, backup/restore rehearsal, secret and cookie configuration, HTTPS/proxy trust and private database access. Never rewrite migration history or run legacy fixture seeding in production. |
 | R4 | Real provider and browser integration evidence is absent. | Verify OIDC login/refresh/logout, Stripe checkout/webhooks including redelivery, Cloudinary upload/deletion, Gemini and real SMTP as applicable with approved test credentials. |
-| R5 | Two transitive advisory findings remain. | Review exposure and upstream fixes, record remediation or explicit risk acceptance; keep high/critical gate. |
+| R5 | Earlier advisory findings are no longer reported in the current CI audit. | Resolved for the verified snapshot; continue the automated vulnerability gate and reassess on dependency changes. |
 | R6 | No production load baseline, monitoring or operational recovery exercise. | Measure representative latency, concurrency, database pool/locks, resource use and readiness; define alerting, retention and rollback. No deployment automation is configured. |
-| R7 | Final candidate has not completed combined CI. | All 13 jobs green on the exact final candidate, review migration/contract reports and confirm intended merge target. |
+| R7 | Combined CI passed on the final Phase 6.6 code snapshot. | Recheck the actual merge candidate and review migration/contract artifacts before production approval. |
 
 ## Dependency review
 
-The current production audit reports these two advisories through Drizzle Kit, retained for explicit production migrations:
-
-| Severity | Advisory | Fixed version | Remaining decision |
-| --- | --- | --- | --- |
-| Moderate | [GHSA-67mh-4wv8-2f99](https://github.com/advisories/GHSA-67mh-4wv8-2f99), esbuild development server through @esbuild-kit/esm-loader and @esbuild-kit/core-utils | >=0.25.0 | Review migration tooling use and compatible upstream remediation. |
-| Low | [GHSA-g7r4-m6w7-qqqr](https://github.com/advisories/GHSA-g7r4-m6w7-qqqr), esbuild Windows development server via tsx | >=0.28.1 | Alpine production does not establish absence of Windows development exposure; review tooling use. |
-
-The earlier moment advisory is no longer reported in the current audit. No finding is suppressed or treated as risk-accepted. Do not force incompatible overrides or remove the migration CLI just to achieve a clean report.
+The 2026-12-08 production and development audits reported no known vulnerabilities. Earlier esbuild advisory findings GHSA-67mh-4wv8-2f99 and GHSA-g7r4-m6w7-qqqr are historical, not current audit findings. No claim of vulnerability-free software is made; the gate depends on known advisories and current dependency resolution. Preserve explicit migration tooling and avoid incompatible overrides.
 
 ## Tracked technical debt (not automatic refactor tasks)
 
-- Boundary exceptions: existing foreign repository consumers (admin session guard, payment media and platform shop-follow), schema-derived mapping contracts and direct read dependencies. Retain efficient read models and transaction semantics; address concrete coupling rather than force zero warnings.
+- Boundary exceptions: the identified admin session guard, payment/media and platform/shop-follow direct repository dependencies were encapsulated; inventory settings and plant shop identity reads moved under owner modules. Ten remaining lint warnings concern schema-derived auth, cart and shop type contracts. Preserve deliberate set-based reporting joins and transaction semantics; do not force zero warnings with aliases or copied row shapes.
 - Process-local request limits and reusable admin refresh tokens: review security requirements before adding distributed rate limiting or refresh rotation. Multi-replica deployment requires shared abuse controls.
 - Best-effort notifications and provider reconciliation: assess durable outbox only if delivery guarantees become a requirement; avoid blanket retries of ambiguous external writes.
 - Remaining full endpoint authorization matrix, frontend rendering/XSS review, image OS and development dependency audit, historical secret scanning and operational security checks. No OWASP compliance certification is claimed.
