@@ -57,6 +57,54 @@ try {
     await expectStatus(await request(path), 401);
   }
 
+  // Discover the entire documented admin surface, including future additions.
+  // Only the explicitly public entry points and refresh's separate contract
+  // are exempt. Never send an authenticated mutation with a valid session.
+  const swagger = await expectStatus(await request('/swagger-json'), 200);
+  const document = await swagger.json();
+  const exempt = new Set([
+    'POST ' + auth + '/login',
+    'POST ' + auth + '/register',
+    'POST ' + auth + '/register/request-otp',
+    'POST ' + auth + '/refresh',
+  ]);
+  const methods = new Set(['get', 'post', 'put', 'patch', 'delete']);
+  const operations = [];
+  for (const [path, item] of Object.entries(document.paths)) {
+    if (!path.startsWith('/api/v1/admin/')) continue;
+    for (const [method, operation] of Object.entries(item)) {
+      if (!methods.has(method)) continue;
+      const key = method.toUpperCase() + ' ' + path;
+      if (exempt.has(key)) continue;
+      assert.ok(
+        operation.security?.some(entry => Object.hasOwn(entry, 'adminAccessCookie')),
+        key + ' must document admin access authentication',
+      );
+      operations.push({
+        key,
+        path: path.replace(/\{[^}]+\}/g, '00000000-0000-4000-8000-000000000001'),
+        method: method.toUpperCase(),
+      });
+    }
+  }
+  assert.ok(operations.length >= 30, 'Admin surface discovery must not be empty or partial');
+  const fixtureXsrf = 'admin-matrix-fixture';
+  for (const { key, path, method } of operations) {
+    const unsafe = method !== 'GET';
+    const anonymous = await request(path, { method, headers: { origin } });
+    assert.equal(anonymous.status, unsafe ? 403 : 401, key + ' anonymous');
+    await anonymous.arrayBuffer();
+    if (unsafe) {
+      const noCredentials = await request(path, {
+        method,
+        headers: { origin, cookie: 'xsrf-token=' + fixtureXsrf, 'x-xsrf-token': fixtureXsrf },
+      });
+      assert.equal(noCredentials.status, 401, key + ' CSRF alone cannot authorize');
+      await noCredentials.arrayBuffer();
+    }
+  }
+  console.log('Anonymous and CSRF-only authorization matrix: ' + operations.length + ' documented admin operations');
+
   const login = await request(auth + '/login', {
     method: 'POST',
     headers: { origin, 'content-type': 'application/json' },
@@ -102,6 +150,13 @@ try {
   await expectStatus(await request(auth + '/refresh', {
     method: 'POST', headers: revokedCookies,
   }), 401);
+
+  for (const { key, path, method } of operations) {
+    const response = await request(path, { method, headers: revokedCookies });
+    assert.equal(response.status, 401, key + ' revoked session');
+    await response.arrayBuffer();
+  }
+  console.log('Revoked-session authorization matrix: ' + operations.length + ' documented admin operations');
 
   // Validation failures also consume quota. No real login or external request.
   const limitedEmail = 'rate-' + id + '@example.com';
