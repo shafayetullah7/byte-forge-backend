@@ -18,6 +18,7 @@ This is the navigation index for the current Byte Forge backend. The repository 
 
 These documents record evidence at particular commits, not permanent guarantees.
 
+- [Phase 6.6 architecture verification](phase-6.6-verification.md): final verified architecture checkpoint.
 - [Backend cleanup plan and evidence](backend-cleanup-plan.md): latest cleanup phases, decisions and residual debt.
 - [Modernization verification](modernization-verification.md): prior modernization regression evidence.
 - [Release readiness and outstanding work](release-readiness.md): current prioritized register and acceptance checklist.

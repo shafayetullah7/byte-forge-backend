@@ -39,7 +39,7 @@ The 2026-12-08 production and development audits reported no known vulnerabiliti
 - Process-local request limits and reusable admin refresh tokens: review security requirements before adding distributed rate limiting or refresh rotation. Multi-replica deployment requires shared abuse controls.
 - Best-effort notifications and provider reconciliation: assess durable outbox only if delivery guarantees become a requirement; avoid blanket retries of ambiguous external writes.
 - Remaining full endpoint authorization matrix, frontend rendering/XSS review, image OS and development dependency audit, historical secret scanning and operational security checks. No OWASP compliance certification is claimed.
-- Missing dedicated test environment template and legacy Compose test lifecycle; use the canonical CI and pnpm test commands. Production provisioning is R3, not the legacy default seed.
+- Dedicated test environment template is now provided; legacy Compose test lifecycle remains an application startup workflow, not the automated test suite. Use the canonical CI and pnpm test commands. Production provisioning is R3, not the legacy default seed.
 - Performance improvements so far are structural; no claim of measured production throughput. Keep the measured cache decision (clean installs faster than the pilot).
 
 ## Sources and ownership

@@ -116,11 +116,14 @@ jobs:
         run: |
           set -euo pipefail
           cp .env.example .env.development
+          cp .env.test.example .env.test
           cp .env.production.example .env.production
           NODE_ENV=development docker compose --env-file .env.development config --quiet
+          NODE_ENV=test docker compose --env-file .env.test config --quiet
           NODE_ENV=production DOCKER_BUILD_TARGET=production docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production config --quiet
-          git check-ignore .env.development .env.production .env.staging
-          ! git check-ignore .env.example .env.production.example
+          NODE_ENV=test docker compose --env-file .env.test config --format json | python3 -c 'import json,sys; c=json.load(sys.stdin); s=c["services"]; assert c["name"]=="byte-forge-test"; assert s["app"]["environment"]["NODE_ENV"]=="test"; assert s["db"]["environment"]["POSTGRES_DB"]=="byte_forge_test"; assert any(v.get("source")=="pgdata_test" and v.get("target")=="/var/lib/postgresql/data" for v in s["db"]["volumes"]); assert c["volumes"]["pgdata_test"]["name"] not in [c["volumes"]["pgdata_development"]["name"],c["volumes"]["pgdata_production"]["name"]]; assert s["app"]["build"]["target"]=="development"; assert s["app"]["environment"]["MAIL_PROVIDER"]=="console"; assert s["app"]["environment"]["PLANT_AI_ENABLED"]=="false"'
+          for file in .env.development .env.test .env.production .env.staging; do git check-ignore -q "$file"; done
+          for file in .env.example .env.test.example .env.production.example; do if git check-ignore -q "$file"; then echo "Example unexpectedly ignored: $file"; exit 1; fi; done
       - name: Build development image and verify file ownership
         shell: bash
         run: |
