@@ -30,6 +30,7 @@ import {
 } from '@/modules/order/application/queries';
 import { ResponseService } from '@/libs/modules/response/response.service';
 import { I18nService } from 'nestjs-i18n';
+import { createNativeSchemaPipe } from '@/libs/schemas/native-schema.pipe';
 
 describe('Seller order HTTP authorization (isolated)', () => {
   let app: INestApplication<App>;
@@ -113,6 +114,7 @@ describe('Seller order HTTP authorization (isolated)', () => {
     app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
     app.setGlobalPrefix('api');
     app.use(cookieParser());
+    app.useGlobalPipes(createNativeSchemaPipe());
     await app.init();
   });
 
@@ -196,6 +198,30 @@ describe('Seller order HTTP authorization (isolated)', () => {
       .send({ reason: 'test' })
       .expect(403);
     expect(cancel).not.toHaveBeenCalled();
+  });
+
+  it('rejects malformed mutation input before the command runs', async () => {
+    await request(app.getHttpServer())
+      .patch(root + '/' + orderId + '/cancel')
+      .set('Authorization', 'Bearer ' + seller)
+      .send({ reason: '' })
+      .expect(400);
+    expect(cancel).not.toHaveBeenCalled();
+  });
+
+  it('accepts explicit bearer authorization without ambient CSRF cookies', async () => {
+    await request(app.getHttpServer())
+      .patch(root + '/' + orderId + '/cancel')
+      .set('Authorization', 'Bearer ' + other)
+      .send({ reason: 'test' })
+      .expect(200);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(cancel.mock.calls[0].slice(0, 4)).toEqual([
+      otherShop,
+      orderId,
+      other,
+      { reason: 'test', expectedUpdatedAt: undefined },
+    ]);
   });
 
   it('forwards verified actor and shop on a valid cookie mutation', async () => {
