@@ -36,6 +36,7 @@ export class GetProductInventoryService {
       const variantIds = variants.map((v) => v.id);
       const inventoryRecords = await readInventoryForVariants(
         this.db,
+        shopId,
         variantIds,
       );
 

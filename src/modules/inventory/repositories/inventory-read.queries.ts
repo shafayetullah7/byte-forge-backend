@@ -9,13 +9,19 @@ import type { MovementFilterParams } from './inventory.repository.types';
 
 export async function readInventoryForVariants(
   db: DrizzleService,
+  shopId: string,
   variantIds: string[],
 ) {
   if (variantIds.length === 0) return [];
   return db.client
     .select()
     .from(inventoryTable)
-    .where(inArray(inventoryTable.variantId, variantIds))
+    .where(
+      and(
+        eq(inventoryTable.shopId, shopId),
+        inArray(inventoryTable.variantId, variantIds),
+      ),
+    )
     .execute();
 }
 
@@ -46,13 +52,17 @@ export async function readProductInventoryRecords(
 
 export async function readInventoryMovementPage(
   db: DrizzleService,
+  shopId: string,
   inventoryIds: string[],
   filters: MovementFilterParams,
   page: number,
   limit: number,
 ) {
+  if (inventoryIds.length === 0) return { total: 0, movements: [] };
+
   // Build where conditions
   const conditions = [
+    eq(inventoryMovementsTable.shopId, shopId),
     inArray(inventoryMovementsTable.inventoryId, inventoryIds),
   ];
 

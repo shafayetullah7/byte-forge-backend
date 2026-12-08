@@ -66,6 +66,7 @@ export class GetStockMovementsService {
 
       const { total, movements } = await readInventoryMovementPage(
         this.db,
+        shopId,
         inventoryIds,
         filters,
         page,

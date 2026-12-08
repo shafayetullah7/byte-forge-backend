@@ -61,7 +61,6 @@ export class SellerInventoryService {
       page,
       limit,
     );
-    console.log(result);
     return result;
   }
 

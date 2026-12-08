@@ -10,7 +10,7 @@ import {
   TNewInventoryMovement,
 } from '@/_db/drizzle/schema/inventory';
 import type { DrizzleTx } from '@/libs/db/types';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type {
   MovementFilterParams,
   PaginatedMovementsResult,
@@ -84,6 +84,9 @@ export class InventoryRepository {
       .execute();
 
     if (existing) {
+      if (existing.shopId !== shopId) {
+        throw new NotFoundException('Inventory not found');
+      }
       return existing;
     }
 
