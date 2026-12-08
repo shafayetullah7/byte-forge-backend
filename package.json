@@ -41,7 +41,7 @@
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
-    "db:migrate": "drizzle-kit migrate --config=drizzle.config.ts",
+    "db:migrate": "node scripts/runtime-migrate.mjs",
     "db:studio:docker": "node scripts/compose-command.mjs active studio",
     "db:migrate:docker": "node scripts/compose-command.mjs active migrate",
     "db:seed": "node dist/_db/seeds/main.js",
@@ -62,7 +62,6 @@
     "cloudinary": "2.11.0",
     "cookie-parser": "1.4.7",
     "dotenv": "18.0.10",
-    "drizzle-kit": "0.31.11",
     "drizzle-orm": "0.45.4",
     "drizzle-seed": "0.3.1",
     "jose": "6.3.0",
@@ -110,7 +109,8 @@
     "tsconfig-paths": "4.2.0",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "typescript-eslint": "8.74.0",
-    "typescript-native": "npm:typescript@7.0.2"
+    "typescript-native": "npm:typescript@7.0.2",
+    "drizzle-kit": "0.31.11"
   },
   "jest": {
     "moduleFileExtensions": [

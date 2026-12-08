@@ -30,9 +30,8 @@ FROM base AS production
 RUN pnpm install --frozen-lockfile --prod
 
 COPY --chown=node:node --from=builder /app/dist ./dist
-COPY --chown=node:node --from=builder /app/drizzle.config.ts ./drizzle.config.ts
+COPY --chown=node:node --from=builder /app/scripts/runtime-migrate.mjs ./scripts/runtime-migrate.mjs
 COPY --chown=node:node --from=builder /app/src/_db/drizzle/migrations ./src/_db/drizzle/migrations
-COPY --chown=node:node --from=builder /app/src/_db/drizzle/schema ./src/_db/drizzle/schema
 RUN chown node:node /app
 USER node
 

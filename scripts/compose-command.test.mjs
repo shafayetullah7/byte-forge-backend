@@ -45,6 +45,10 @@ test('production uses the override, production build target and explicit env fil
   assert.equal(result.env.DOCKER_BUILD_TARGET, 'production');
 });
 
+test('production rejects development-only Drizzle Studio', () => {
+  assert.throws(() => composeInvocation('production', 'studio', {}), /not installed in production/);
+});
+
 test('logs use the same Compose environment without executing a database command', () => {
   assert.deepEqual(composeInvocation('test', 'logs', {}).args, [
     'compose', '-f', 'docker-compose.yml', '--env-file', '.env.test', 'logs', '-f', 'app',

@@ -28,6 +28,9 @@ export function composeInvocation(mode, command, env) {
   if (!modes.has(mode) || (!Object.hasOwn(commands, command) && !['up', 'build'].includes(command))) {
     throw new Error('Invalid Compose environment or command.');
   }
+  if (command === 'studio' && mode === 'production') {
+    throw new Error('Drizzle Studio is not installed in production.');
+  }
   if (command === 'seed' && mode === 'production') {
     throw new Error('Legacy development seeding is disabled in production');
   }

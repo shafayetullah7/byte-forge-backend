@@ -138,7 +138,7 @@ jobs:
           export NODE_ENV=production DOCKER_BUILD_TARGET=production
           docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production build app
           docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production run --rm --no-deps --entrypoint sh app -ec 'test "$(id -u)" != 0; test -f dist/main.js; test ! -e .env.production; test "$(node --version)" = "v26.14.0"; test "$(pnpm --version)" = "12.27.0"; node -e "const bcrypt = require(\"bcrypt\"); if (!bcrypt.compareSync(\"test\", bcrypt.hashSync(\"test\", 4))) process.exit(1)"'
-          docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production run --rm --no-deps --entrypoint sh app -ec 'test ! -e node_modules/@nestjs/cli; test -f dist/_db/seeds/main.js; test -f drizzle.config.ts; test -d src/_db/drizzle/migrations; node -e "require(\"./dist/_db/drizzle/schema\")"; if output=$(pnpm db:seed 2>&1); then echo "Production seed unexpectedly succeeded"; exit 1; fi; printf "%s\n" "$output" | grep -F "Legacy development seeding is disabled in production"; if output=$(node dist/_db/seeds/admin.seed.js 2>&1); then echo "Production admin seed unexpectedly succeeded"; exit 1; fi; printf "%s\n" "$output" | grep -F "Default admin seeding is disabled in production"'
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production run --rm --no-deps --entrypoint sh app -ec 'test ! -e node_modules/@nestjs/cli; test -f dist/_db/seeds/main.js; test ! -e node_modules/drizzle-kit; test ! -e drizzle.config.ts; test ! -d src/_db/drizzle/schema; test -f scripts/runtime-migrate.mjs; test -d src/_db/drizzle/migrations; node -e "require(\"./dist/_db/drizzle/schema\")"; if output=$(pnpm db:seed 2>&1); then echo "Production seed unexpectedly succeeded"; exit 1; fi; printf "%s\n" "$output" | grep -F "Legacy development seeding is disabled in production"; if output=$(node dist/_db/seeds/admin.seed.js 2>&1); then echo "Production admin seed unexpectedly succeeded"; exit 1; fi; printf "%s\n" "$output" | grep -F "Default admin seeding is disabled in production"'
           docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production config --format json | python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; app=s["app"]; assert not s["db"].get("ports"), "Production database must not publish a host port"; assert not app.get("volumes"), "Production must not mount source"; assert app["build"]["target"] == "production"; assert app["user"] == "1000:1000"; assert app["init"]; assert "ALL" in app["cap_drop"]; assert app.get("healthcheck", {}).get("test"), "Readiness check required"'
 
       - name: Exercise production image with PostgreSQL and graceful shutdown
@@ -274,9 +274,9 @@ jobs:
           persist-credentials: false
       - name: Setup backend toolchain
         uses: ./.github/actions/setup-backend
-      - name: Reject high and critical production dependency advisories
-        run: pnpm audit --prod --audit-level high
-      # Retain advisory details at every severity without weakening the high/critical gate.
+      - name: Reject all known production dependency advisories
+        run: pnpm audit --prod --audit-level low
+      # Retain advisory details at every severity.
       - name: Record complete production advisory report
         if: always()
         shell: bash

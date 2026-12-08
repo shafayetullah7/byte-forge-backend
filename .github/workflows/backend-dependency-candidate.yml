@@ -8,7 +8,7 @@ on:
       - 'package.json'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
-      - 'scripts/candidate-runtime-migrate.mjs'
+      - 'scripts/runtime-migrate.mjs'
   workflow_dispatch:
 
 permissions:
@@ -109,18 +109,18 @@ jobs:
       - name: Establish original migration baseline
         run: |
           node scripts/verify-migration-history.mjs
-          pnpm db:migrate
+          pnpm exec drizzle-kit migrate --config=drizzle.config.ts
           pnpm build
           node scripts/verify-database-runtime.mjs seed
           docker exec "${{ job.services.postgres.id }}" createdb -U ci_database ci_database_fresh
           docker exec "${{ job.services.postgres.id }}" pg_dump -U ci_database --schema-only --no-owner --no-privileges ci_database | sed -E '/^\\(un)?restrict /d' > "$RUNNER_TEMP/baseline.sql"
       - name: Exercise ORM migrator on existing and fresh databases
         run: |
-          node scripts/candidate-runtime-migrate.mjs
+          pnpm db:migrate
           node scripts/verify-database-runtime.mjs verify
-          DB_NAME=ci_database_fresh node scripts/candidate-runtime-migrate.mjs
+          DB_NAME=ci_database_fresh pnpm db:migrate
           DB_NAME=ci_database_fresh node scripts/verify-database-runtime.mjs seed
-          DB_NAME=ci_database_fresh node scripts/candidate-runtime-migrate.mjs
+          DB_NAME=ci_database_fresh pnpm db:migrate
           DB_NAME=ci_database_fresh node scripts/verify-database-runtime.mjs verify
           docker exec "${{ job.services.postgres.id }}" pg_dump -U ci_database --schema-only --no-owner --no-privileges ci_database | sed -E '/^\\(un)?restrict /d' > "$RUNNER_TEMP/existing.sql"
           docker exec "${{ job.services.postgres.id }}" pg_dump -U ci_database --schema-only --no-owner --no-privileges ci_database_fresh | sed -E '/^\\(un)?restrict /d' > "$RUNNER_TEMP/runtime.sql"
@@ -129,19 +129,17 @@ jobs:
           git diff --exit-code -- src/_db/drizzle/migrations src/_db/drizzle/schema
       - name: Test production dependency separation in disposable checkout
         run: |
-          node --input-type=module -e 'import fs from "node:fs"; const p=JSON.parse(fs.readFileSync("package.json","utf8")); p.devDependencies["drizzle-kit"]=p.dependencies["drizzle-kit"]; delete p.dependencies["drizzle-kit"]; fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n")'
-          pnpm install --lockfile-only --no-frozen-lockfile
           rm -rf node_modules
           pnpm install --frozen-lockfile --prod
           test ! -e node_modules/drizzle-kit
           test ! -e node_modules/@nestjs/cli
-          node scripts/candidate-runtime-migrate.mjs
-          DB_NAME=ci_database_fresh node scripts/candidate-runtime-migrate.mjs
+          pnpm db:migrate
+          DB_NAME=ci_database_fresh pnpm db:migrate
           docker exec "${{ job.services.postgres.id }}" pg_dump -U ci_database --schema-only --no-owner --no-privileges ci_database_fresh | sed -E '/^\\(un)?restrict /d' > "$RUNNER_TEMP/production-runtime.sql"
           diff -u "$RUNNER_TEMP/baseline.sql" "$RUNNER_TEMP/production-runtime.sql"
           mkdir -p "$RUNNER_TEMP/isolation"
           cp package.json pnpm-lock.yaml pnpm-workspace.yaml "$RUNNER_TEMP/isolation/"
-          git diff -- package.json pnpm-lock.yaml > "$RUNNER_TEMP/isolation/changes.diff"
+          git diff --exit-code -- package.json pnpm-lock.yaml pnpm-workspace.yaml
           pnpm audit --prod --audit-level low --json > "$RUNNER_TEMP/isolation/production-audit.json"
       - name: Preserve isolation evidence
         if: always()
