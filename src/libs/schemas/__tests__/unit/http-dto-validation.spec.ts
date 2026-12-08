@@ -1,5 +1,7 @@
 import { ArgumentMetadata } from '@nestjs/common';
 import { z } from 'zod';
+import { PendingVerificationsQuerySchema } from '@/modules/shop/controllers/dto/pending-verifications-query.dto';
+import { AdminRejectShopDtoSchema } from '@/modules/shop/controllers/dto/admin-reject-shop.dto';
 import { loginLocalAdminSchema } from '@/modules/auth/controllers/dto/login.local.admin.dto';
 import {
   createNativeSchemaPipe,
@@ -150,5 +152,31 @@ describe('Native Standard Schema validation pilot', () => {
         });
       }
     }
+  });
+});
+
+describe('Admin shop request contracts', () => {
+  it('preserves pending-verification default and coerces pagination', () => {
+    expect(PendingVerificationsQuerySchema.parse({})).toEqual({
+      page: 1,
+      limit: 20,
+    });
+    expect(
+      PendingVerificationsQuerySchema.parse({ page: '2', limit: '5' }),
+    ).toEqual({ page: 2, limit: 5 });
+    expect(
+      PendingVerificationsQuerySchema.safeParse({ page: '0', limit: '101' })
+        .success,
+    ).toBe(false);
+  });
+
+  it('rejects missing and short rejection reasons', () => {
+    expect(AdminRejectShopDtoSchema.safeParse({}).success).toBe(false);
+    expect(
+      AdminRejectShopDtoSchema.safeParse({ reason: 'short' }).success,
+    ).toBe(false);
+    expect(
+      AdminRejectShopDtoSchema.parse({ reason: '  Invalid documents  ' }),
+    ).toEqual({ reason: 'Invalid documents' });
   });
 });

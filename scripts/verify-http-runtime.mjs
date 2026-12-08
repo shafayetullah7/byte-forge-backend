@@ -156,6 +156,25 @@ for (const path of ['/api/v1/tree-categories', '/api/v1/tags', '/api/v1/campaign
   assert.ok(!document.paths[path].get.security?.length, 'public route must not require credentials: ' + path);
 }
 
+// All admin-authenticated mutations document the required CSRF header.
+// Existing controller-specific response declarations are preserved.
+let adminMutations = 0;
+for (const item of Object.values(document.paths)) {
+  for (const method of ['post', 'put', 'patch', 'delete']) {
+    const op = item[method];
+    if (!op?.security?.some(entry => 'adminAccessCookie' in entry || 'adminRefreshCookie' in entry)) continue;
+    adminMutations++;
+    assert.ok(op.parameters.some(p => p.in === 'header' && p.name === 'x-xsrf-token' && p.required));
+    for (const status of ['401', '403', '503']) assert.ok(op.responses[status], 'Admin guard response ' + status);
+  }
+}
+assert.ok(adminMutations > 20);
+const pending = document.paths['/api/v1/admin/shops/pending-verifications'].get;
+assert.ok(pending.parameters.some(p => p.name === 'limit' && p.schema?.default === 20));
+const reject = document.paths['/api/v1/admin/shops/{id}/reject'].post;
+assert.ok(reject.requestBody?.content?.['application/json']?.schema);
+const plantUpdate = document.paths['/api/v1/user/seller/plants/{id}'].patch;
+assert.ok(plantUpdate.requestBody?.content?.['application/json']?.schema?.anyOf?.length === 2);
 // Validate every local OpenAPI reference; prevents regression of the pagination
 // response component defect found during the NestJS validation migration.
 function verifyLocalReferences(value) {

@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { documentGuardContracts } from './swagger-security-contract';
 
 export function setupSwagger(app: INestApplication): void {
   const config = new DocumentBuilder()
@@ -89,9 +90,7 @@ export function setupSwagger(app: INestApplication): void {
     .addTag('📂 Public - Categories', 'Browse category tree and details')
     .build();
 
-  SwaggerModule.setup(
-    'swagger',
-    app,
-    SwaggerModule.createDocument(app, config),
-  );
+  const document = SwaggerModule.createDocument(app, config);
+  documentGuardContracts(document);
+  SwaggerModule.setup('swagger', app, document);
 }

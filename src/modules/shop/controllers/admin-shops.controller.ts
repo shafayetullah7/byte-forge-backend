@@ -21,7 +21,10 @@ import {
 } from '@/libs/decorators/api-error.decorator';
 import { ApiPagination } from '@/libs/decorators/api-pagination.decorator';
 import { ResponseService } from '@/libs/modules/response/response.service';
-import { PaginationParams } from '@/libs/schemas/pagination.schema';
+import {
+  PendingVerificationsQuerySchema,
+  type PendingVerificationsQuery,
+} from './dto/pending-verifications-query.dto';
 import {
   ApproveShopCommand,
   DeactivateShopCommand,
@@ -37,7 +40,10 @@ import {
   ListAdminShopsQuery,
 } from '../application/queries';
 import { AdminDeactivateShopDto } from './dto/admin-deactivate-shop.dto';
-import { AdminRejectShopDto } from './dto/admin-reject-shop.dto';
+import {
+  AdminRejectShopDtoSchema,
+  type AdminRejectShopDto,
+} from './dto/admin-reject-shop.dto';
 import { AdminShopIdParamDto } from './dto/admin-shop-id-param.dto';
 import { AdminShopQueryDto } from './dto/admin-shop-query.dto';
 import { AdminSuspendShopDto } from './dto/admin-suspend-shop.dto';
@@ -62,11 +68,14 @@ export class AdminShopsController {
   @ApiAdminAuth()
   @ApiOperation({ summary: 'Get all pending shop verifications' })
   @ApiResponse({ status: 200, description: 'Pending verifications retrieved' })
-  @ApiPagination()
+  @ApiBadRequestResponse()
   @ApiUnauthorizedResponse()
   @Get('pending-verifications')
   @UseGuards(AdminAuthGuard)
-  async getPendingVerifications(@Query() query: PaginationParams) {
+  async getPendingVerifications(
+    @Query({ schema: PendingVerificationsQuerySchema })
+    query: PendingVerificationsQuery,
+  ) {
     const verifications =
       await this.getPendingVerificationsQuery.execute(query);
     return this.responseService.paginated({
@@ -78,7 +87,7 @@ export class AdminShopsController {
 
   @ApiAdminAuth()
   @ApiOperation({ summary: 'Approve a shop verification' })
-  @ApiResponse({ status: 200, description: 'Shop approved' })
+  @ApiResponse({ status: 201, description: 'Shop approved' })
   @ApiBadRequestResponse()
   @ApiNotFoundResponse('Shop')
   @Post(':id/approve')
@@ -95,14 +104,14 @@ export class AdminShopsController {
 
   @ApiAdminAuth()
   @ApiOperation({ summary: 'Reject a shop verification' })
-  @ApiResponse({ status: 200, description: 'Shop rejected' })
+  @ApiResponse({ status: 201, description: 'Shop rejected' })
   @ApiBadRequestResponse()
   @ApiNotFoundResponse('Shop')
   @Post(':id/reject')
   @UseGuards(AdminAuthGuard)
   async rejectShop(
     @Param({ schema: AdminShopIdParamDtoSchema }) params: AdminShopIdParamDto,
-    @Body() dto: AdminRejectShopDto,
+    @Body({ schema: AdminRejectShopDtoSchema }) dto: AdminRejectShopDto,
   ) {
     const verification = await this.rejectShopCommand.execute(params.id, dto);
     return this.responseService.success({
@@ -186,7 +195,7 @@ export class AdminShopsController {
 
   @ApiAdminAuth()
   @ApiOperation({ summary: 'Suspend an active shop' })
-  @ApiResponse({ status: 200, description: 'Shop suspended' })
+  @ApiResponse({ status: 201, description: 'Shop suspended' })
   @ApiBadRequestResponse()
   @ApiNotFoundResponse('Shop')
   @Post(':id/suspend')
@@ -207,7 +216,7 @@ export class AdminShopsController {
     summary: 'Deactivate a shop permanently',
     description: 'Deactivates a shop. This action is irreversible.',
   })
-  @ApiResponse({ status: 200, description: 'Shop deactivated' })
+  @ApiResponse({ status: 201, description: 'Shop deactivated' })
   @ApiBadRequestResponse()
   @ApiNotFoundResponse('Shop')
   @Post(':id/deactivate')
@@ -225,7 +234,7 @@ export class AdminShopsController {
 
   @ApiAdminAuth()
   @ApiOperation({ summary: 'Reactivate a suspended or deactivated shop' })
-  @ApiResponse({ status: 200, description: 'Shop reactivated' })
+  @ApiResponse({ status: 201, description: 'Shop reactivated' })
   @ApiNotFoundResponse('Shop')
   @Post(':id/reactivate')
   @UseGuards(AdminAuthGuard)

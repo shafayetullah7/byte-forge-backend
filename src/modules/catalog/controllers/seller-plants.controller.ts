@@ -15,7 +15,14 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiQuery,
+  ApiBody,
+} from '@nestjs/swagger';
+import { z } from 'zod';
 import { I18nLang, I18nService } from 'nestjs-i18n';
 import { ProductStatusEnum, TProductStatus } from '@/_db/drizzle/enum';
 import { AuthenticUser } from '@/libs/decorators/authentic-user.decorator';
@@ -305,6 +312,17 @@ export class SellerPlantsController {
   @ApiUnauthorizedResponse()
   @ApiNotFoundResponse('Plant not found')
   @ApiConflictResponse('Slug or SKU already exists')
+  @ApiBody({
+    schema: {
+      ...z.toJSONSchema(
+        z.union([UpdatePlantStatusDtoSchema.strict(), UpdatePlantDtoSchema]),
+        { target: 'openapi-3.0', io: 'input' },
+      ),
+      type: 'object',
+      description:
+        'Status-only or complete catalog update. Stock fields are rejected on variant updates; base-variant and translation refinements are validated at runtime.',
+    },
+  } as Parameters<typeof ApiBody>[0])
   @Patch(':id')
   @UseGuards(VerifiedUserAuthGuard)
   async updatePlant(
