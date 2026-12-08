@@ -289,6 +289,8 @@ jobs:
           cat "$RUNNER_TEMP/production-audit.json"
           cat "$RUNNER_TEMP/production-audit.stderr" >&2
           node -e 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"))' "$RUNNER_TEMP/production-audit.json"
+      - name: Reject high and critical development dependency advisories
+        run: pnpm audit --dev --audit-level high
       - name: Record complete development advisory report
         if: always()
         shell: bash
@@ -380,6 +382,8 @@ jobs:
           diff -u "$RUNNER_TEMP/database-baseline.sql" "$RUNNER_TEMP/database-fresh.sql"
           sha256sum -c "$RUNNER_TEMP/migration-hashes.txt"
           git diff --exit-code -- src/_db/drizzle/migrations src/_db/drizzle/schema
+      - name: Verify runtime migration refusal and lock release
+        run: DB_NAME=ci_database_fresh node scripts/verify-runtime-migration-safety.mjs
       - name: Check schema generation without committing migrations
         shell: bash
         run: |
