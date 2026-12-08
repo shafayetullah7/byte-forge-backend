@@ -8,7 +8,6 @@ import { Request, Response } from 'express';
 import { AdminSessionService } from '@/modules/auth/application/admin-session.service';
 import { AdminAuthService } from '@/modules/auth/application/admin-auth.service';
 import { AccessAdminAuth } from '@/libs/types';
-import { SessionRepository } from '@/modules/auth/repositories/session.repository';
 import { CookieService } from '@/libs/modules/cookie/cookie.service';
 import { AppConfigService } from '@/libs/modules/app-config/app-config.service';
 import { assertAdminCsrfToken } from '@/libs/security/csrf';
@@ -19,7 +18,6 @@ type RequestWithUser = Request & { user?: AccessAdminAuth };
 export class AdminAuthGuard implements CanActivate {
   constructor(
     private readonly adminSessionService: AdminSessionService,
-    private readonly sessionRepository: SessionRepository,
     private readonly adminAuthService: AdminAuthService,
     private readonly cookieService: CookieService,
     private readonly configService: AppConfigService,
@@ -72,7 +70,7 @@ export class AdminAuthGuard implements CanActivate {
       throw new UnauthorizedException('Invalid session');
     }
 
-    const active = this.sessionRepository.isSessionActive(adminSession.session);
+    const active = this.adminSessionService.isSessionActive(adminSession.session);
     if (!active) {
       throw new UnauthorizedException('Session expired');
     }

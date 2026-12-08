@@ -105,9 +105,9 @@ describe('MediaReferenceService', () => {
       { tx, lock: true },
     );
     repository.findAdminMediaDetailsByIds.mockResolvedValueOnce([]);
-    await expect(service.isLockedAdminImageReference('missing', tx)).resolves.toBe(
-      false,
-    );
+    await expect(
+      service.isLockedAdminImageReference('missing', tx),
+    ).resolves.toBe(false);
     expect(repository.areValidMediaType).toHaveBeenCalledTimes(1);
   });
 });

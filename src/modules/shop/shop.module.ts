@@ -27,6 +27,7 @@ import {
   UpsertMyShopInfoCommand,
 } from './application/commands';
 import { SellerShopProfileService } from './application/seller-shop-profile.service';
+import { ShopFollowerCountQuery } from './application/queries/shop-follower-count.query';
 import { ShopProfileSectionService } from './application/shop-profile-section.service';
 import {
   GetAdminShopByIdQuery,
@@ -81,6 +82,7 @@ import {
     ShopStorefrontRepository,
     ShopShippingRatesRepository,
     ShopFollowRepository,
+    ShopFollowerCountQuery,
     ShopProfileSectionService,
     SellerShopProfileService,
     GetShopStatusQuery,
@@ -128,7 +130,7 @@ import {
     ShopVerificationHistoryRepository,
     ShopStorefrontRepository,
     ShopShippingRatesRepository,
-    ShopFollowRepository,
+    ShopFollowerCountQuery,
     GetShopStatusQuery,
     GetMyShopQuery,
     GetStorefrontQuery,

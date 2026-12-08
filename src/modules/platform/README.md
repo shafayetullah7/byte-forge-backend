@@ -13,13 +13,13 @@ Cross-cutting platform endpoints: health check, admin i18n languages, seller ana
 
 ## Seller analytics placement
 
-Seller analytics lives in **Platform** (not Shop) because it aggregates read-only metrics across order, shop follow, and content modules via `SellerAnalyticsRepository`, `ShopFollowRepository`, and `ContentQueryService`. Shop remains the owner of shop identity and verification; platform owns cross-domain reporting facades.
+Seller analytics lives in **Platform** (not Shop) because it aggregates read-only metrics across order, shop follow, and content modules via `SellerAnalyticsRepository`, `ShopFollowerCountQuery`, and `ContentQueryService`. Shop remains the owner of shop identity and verification; platform owns cross-domain reporting facades.
 
 ## Cross-module access
 
 | Dependency | Used for |
 |------------|----------|
-| `ShopModule` | `ShopFollowRepository` |
+| `ShopModule` | `ShopFollowerCountQuery` |
 | `ContentModule` | `ContentQueryService` (campaign/article counts) |
 | `DrizzleModule` | Order metrics + product enrichment for top sellers |
 

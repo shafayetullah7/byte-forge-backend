@@ -72,7 +72,6 @@ import {
     AdminCsrfGuard,
   ],
   exports: [
-    SessionRepository,
     AdminAuthService,
     AdminSessionService,
     OidcIdentityProvisionerService,

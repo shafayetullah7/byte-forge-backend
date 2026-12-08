@@ -62,7 +62,7 @@ Authorize `nonce` is stored in an httpOnly cookie and checked against the `id_to
 | Consumer | API |
 |----------|-----|
 | `UserAuthGuard`, `CartAccessGuard` | `OidcIdentityProvisionerService`, `JwtResourceGuard` |
-| `AdminAuthGuard` | `AdminAuthService`, `AdminSessionService`, `SessionRepository` |
+| `AdminAuthGuard` | `AdminAuthService`, `AdminSessionService` |
 | Auth → `UserModule` | `CreateUserCommand`, `UserQueryService` (via `UserModule` import) |
 | `NotificationModule` | `UserQueryService` (buyer/owner email from `users.email`) |
 

@@ -3,6 +3,7 @@ import type { ExecutionContext } from '@nestjs/common';
 import { AdminAuthGuard } from '@/libs/guards/admin-auth-guard/admin-auth.guard';
 import { SessionRepository } from '../../../repositories/session.repository';
 import { AdminAuthService } from '../../admin-auth.service';
+import { AdminSessionService } from '../../admin-session.service';
 
 describe('admin token and session binding', () => {
   const jwt = new JwtService();
@@ -21,8 +22,13 @@ describe('admin token and session binding', () => {
       logoutAt: null,
       expiresAt: new Date(Date.now() + 60_000),
     };
+    const sessionService = new AdminSessionService(
+      {} as never,
+      new SessionRepository({} as never),
+    );
     const sessions = {
       getAdminSession: jest.fn().mockResolvedValue({ admin, session }),
+      isSessionActive: sessionService.isSessionActive.bind(sessionService),
     };
     const config = {
       jwtAdminAccessSecret: accessSecret,
@@ -41,7 +47,6 @@ describe('admin token and session binding', () => {
     const cookies = { setAdminAccessToken: jest.fn() };
     const guard = new AdminAuthGuard(
       sessions as never,
-      new SessionRepository({} as never),
       service,
       cookies as never,
       { allowedOrigins: ['https://admin.example.com'] } as never,

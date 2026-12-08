@@ -10,6 +10,7 @@ export async function verifyPlatformRuntime(db, schema, require) {
   const { SellerAnalyticsRepository } = require('../dist/modules/platform/repositories/seller-analytics.repository');
   const { GetSellerAnalyticsOverviewQuery } = require('../dist/modules/platform/application/queries/get-seller-analytics-overview.query');
   const { ShopFollowRepository } = require('../dist/modules/shop/repositories/shop-follow.repository');
+  const { ShopFollowerCountQuery } = require('../dist/modules/shop/application/queries/shop-follower-count.query');
   const { ContentQueryService } = require('../dist/modules/content/application/queries/content.query');
   const { ArticleRepository } = require('../dist/modules/content/repositories/article.repository');
   const { CampaignRepository } = require('../dist/modules/content/repositories/campaign.repository');
@@ -35,7 +36,7 @@ export async function verifyPlatformRuntime(db, schema, require) {
   const createLanguage = new CreateLanguageCommand(languages);
   const updateLanguage = new UpdateLanguageCommand(languages);
   const analytics = new SellerAnalyticsRepository(executor);
-  const overview = new GetSellerAnalyticsOverviewQuery(analytics, new ShopFollowRepository(executor), new ContentQueryService(new ArticleRepository(executor), new CampaignRepository(executor)));
+  const overview = new GetSellerAnalyticsOverviewQuery(analytics, new ShopFollowerCountQuery(new ShopFollowRepository(executor)), new ContentQueryService(new ArticleRepository(executor), new CampaignRepository(executor)));
   const code = 'x-' + randomUUID().slice(0, 8);
   const owners = [randomUUID(), randomUUID()];
   const shops = [randomUUID(), randomUUID()];

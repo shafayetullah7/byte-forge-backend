@@ -40,6 +40,12 @@ export class AdminSessionService {
     return readAdminSession(this.drizzle, sessionId);
   }
 
+  isSessionActive(
+    session: Parameters<SessionRepository['isSessionActive']>[0],
+  ): boolean {
+    return this.sessionRepository.isSessionActive(session);
+  }
+
   async revokeSession(sessionId: string) {
     return await this.sessionRepository.update(
       { revoked: true, logoutAt: new Date() },

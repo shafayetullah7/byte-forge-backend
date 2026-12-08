@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ContentQueryService } from '@/modules/content/application/queries/content.query';
-import { ShopFollowRepository } from '@/modules/shop/repositories';
+import { ShopFollowerCountQuery } from '@/modules/shop/application/queries/shop-follower-count.query';
 import { resolveTranslation } from '@/libs/utils/resolve-translation.util';
 import { SellerAnalyticsRepository } from '../../repositories';
 
@@ -8,7 +8,7 @@ import { SellerAnalyticsRepository } from '../../repositories';
 export class GetSellerAnalyticsOverviewQuery {
   constructor(
     private readonly sellerAnalyticsRepository: SellerAnalyticsRepository,
-    private readonly shopFollowRepository: ShopFollowRepository,
+    private readonly shopFollowerCount: ShopFollowerCountQuery,
     private readonly contentQueryService: ContentQueryService,
   ) {}
 
@@ -25,7 +25,7 @@ export class GetSellerAnalyticsOverviewQuery {
     ] = await Promise.all([
       this.sellerAnalyticsRepository.getOrdersLast30Days(shopId, since, until),
       this.sellerAnalyticsRepository.getTopProducts(shopId, since, until),
-      this.shopFollowRepository.countByShopId(shopId),
+      this.shopFollowerCount.execute(shopId),
       this.contentQueryService.countApprovedCampaignsByShopId(shopId),
       this.contentQueryService.countApprovedArticlesByShopId(shopId),
     ]);

@@ -21,7 +21,11 @@ export class MediaReferenceService {
     adminId: string,
     tx: DrizzleTx,
   ) {
-    return this.mediaRepository.verifyAdminMediaOwnership(mediaIds, adminId, tx);
+    return this.mediaRepository.verifyAdminMediaOwnership(
+      mediaIds,
+      adminId,
+      tx,
+    );
   }
 
   async isLockedAdminImageReference(
