@@ -51,12 +51,13 @@ export class SubmitArticleCommand {
         );
       }
 
-      const updated = await this.articleRepository.updateModerationStatus(
+      const updated = await this.articleRepository.updateSellerModerationStatus(
+        shopId,
         articleId,
         ShopContentModerationStatusEnum.PENDING,
-        { rejectedReason: null },
         tx,
       );
+      if (!updated) throw new NotFoundException('Article not found');
 
       const article = await this.articleRepository.findByIdForShop(
         shopId,

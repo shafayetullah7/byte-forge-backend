@@ -23,12 +23,13 @@ export class ArchiveArticleCommand {
       );
       if (!existing) throw new NotFoundException('Article not found');
 
-      await this.articleRepository.updateModerationStatus(
+      const updated = await this.articleRepository.updateSellerModerationStatus(
+        shopId,
         articleId,
         ShopContentModerationStatusEnum.ARCHIVED,
-        undefined,
         tx,
       );
+      if (!updated) throw new NotFoundException('Article not found');
 
       const article = await this.articleRepository.findByIdForShop(
         shopId,

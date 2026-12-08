@@ -46,12 +46,13 @@ export class SubmitCampaignCommand {
         );
       }
 
-      const updated = await this.campaignRepository.updateModerationStatus(
+      const updated = await this.campaignRepository.updateSellerModerationStatus(
+        shopId,
         campaignId,
         ShopContentModerationStatusEnum.PENDING,
-        { rejectedReason: null },
         tx,
       );
+      if (!updated) throw new NotFoundException('Campaign not found');
 
       const campaign = await this.campaignRepository.findByIdForShop(
         shopId,

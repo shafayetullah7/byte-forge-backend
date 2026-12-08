@@ -13,6 +13,8 @@ export class ArchiveCampaignCommand {
 
   async execute(shopId: string, campaignId: string) {
     return this.db.transaction(async (tx) => {
+      const shop = await this.campaignRepository.lockShop(shopId, tx);
+      if (!shop) throw new NotFoundException('Shop not found');
       await this.campaignRepository.lockCampaign(campaignId, tx, shopId);
       const existing = await this.campaignRepository.findByIdForShop(
         shopId,
@@ -21,12 +23,13 @@ export class ArchiveCampaignCommand {
       );
       if (!existing) throw new NotFoundException('Campaign not found');
 
-      await this.campaignRepository.updateModerationStatus(
+      const updated = await this.campaignRepository.updateSellerModerationStatus(
+        shopId,
         campaignId,
         ShopContentModerationStatusEnum.ARCHIVED,
-        undefined,
         tx,
       );
+      if (!updated) throw new NotFoundException('Campaign not found');
 
       const campaign = await this.campaignRepository.findByIdForShop(
         shopId,

@@ -370,6 +370,31 @@ export class ArticleRepository {
       .returning();
   }
 
+  async updateSellerModerationStatus(
+    shopId: string,
+    articleId: string,
+    status:
+      | typeof ShopContentModerationStatusEnum.PENDING
+      | typeof ShopContentModerationStatusEnum.ARCHIVED,
+    tx: DrizzleTx,
+  ) {
+    const [updated] = await tx
+      .update(shopArticlesTable)
+      .set({
+        moderationStatus: status,
+        rejectedReason:
+          status === ShopContentModerationStatusEnum.PENDING ? null : undefined,
+      })
+      .where(
+        and(
+          eq(shopArticlesTable.id, articleId),
+          eq(shopArticlesTable.shopId, shopId),
+        ),
+      )
+      .returning();
+    return updated;
+  }
+
   async updateModerationStatus(
     articleId: string,
     status: (typeof ShopContentModerationStatusEnum)[keyof typeof ShopContentModerationStatusEnum],

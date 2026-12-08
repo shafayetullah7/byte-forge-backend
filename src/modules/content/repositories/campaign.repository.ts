@@ -455,6 +455,31 @@ export class CampaignRepository {
     return rows.length === productIds.length;
   }
 
+  async updateSellerModerationStatus(
+    shopId: string,
+    campaignId: string,
+    status:
+      | typeof ShopContentModerationStatusEnum.PENDING
+      | typeof ShopContentModerationStatusEnum.ARCHIVED,
+    tx: DrizzleTx,
+  ) {
+    const [updated] = await tx
+      .update(shopCampaignsTable)
+      .set({
+        moderationStatus: status,
+        rejectedReason:
+          status === ShopContentModerationStatusEnum.PENDING ? null : undefined,
+      })
+      .where(
+        and(
+          eq(shopCampaignsTable.id, campaignId),
+          eq(shopCampaignsTable.shopId, shopId),
+        ),
+      )
+      .returning();
+    return updated;
+  }
+
   async updateModerationStatus(
     campaignId: string,
     status: (typeof ShopContentModerationStatusEnum)[keyof typeof ShopContentModerationStatusEnum],
