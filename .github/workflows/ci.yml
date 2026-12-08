@@ -289,7 +289,20 @@ jobs:
           cat "$RUNNER_TEMP/production-audit.json"
           cat "$RUNNER_TEMP/production-audit.stderr" >&2
           node -e 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"))' "$RUNNER_TEMP/production-audit.json"
-      - name: Preserve production advisory report
+      - name: Record complete development advisory report
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          pnpm audit --dev --audit-level low --json > "$RUNNER_TEMP/development-audit.json" 2> "$RUNNER_TEMP/development-audit.stderr"
+          status=$?
+          set -e
+          printf '%s\n' "$status" > "$RUNNER_TEMP/development-audit-exit.txt"
+          cat "$RUNNER_TEMP/development-audit.json"
+          cat "$RUNNER_TEMP/development-audit.stderr" >&2
+          test "$status" -eq 0 || test "$status" -eq 1
+          node -e 'const r=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); if(r.error || !r.metadata?.vulnerabilities) throw Error("Invalid development audit report")' "$RUNNER_TEMP/development-audit.json"
+      - name: Preserve dependency advisory reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -298,6 +311,9 @@ jobs:
             ${{ runner.temp }}/production-audit.json
             ${{ runner.temp }}/production-audit.stderr
             ${{ runner.temp }}/production-audit-exit.txt
+            ${{ runner.temp }}/development-audit.json
+            ${{ runner.temp }}/development-audit.stderr
+            ${{ runner.temp }}/development-audit-exit.txt
           if-no-files-found: error
           retention-days: 30
 
