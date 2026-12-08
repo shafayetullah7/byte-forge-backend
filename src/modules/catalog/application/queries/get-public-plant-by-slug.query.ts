@@ -3,9 +3,8 @@ import {
   findPlantSeo,
 } from '../../repositories/plant-detail.read';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
 import { DrizzleService } from '@/_db/drizzle/drizzle.service';
-import { shopTable } from '@/_db/drizzle/schema/shop';
+import { getShopPublicIdentity } from '@/modules/shop/application/queries/shop-public-identity.query';
 import { resolveTranslation } from '@/libs/utils/resolve-translation.util';
 import { mapVariantStockToApi } from '../../mappers/variant-stock.mapper';
 
@@ -138,17 +137,7 @@ export class GetPublicPlantBySlugQuery {
         throw new NotFoundException(`Plant with slug "${slug}" not found`);
       }
 
-      const shop = await this.db.client.query.shopTable.findFirst({
-        where: eq(shopTable.id, product.shopId),
-        with: {
-          logo: {
-            columns: { id: true, url: true },
-          },
-          translations: {
-            columns: { locale: true, name: true },
-          },
-        },
-      });
+      const shop = await getShopPublicIdentity(this.db, product.shopId);
 
       if (!shop || shop.status !== 'ACTIVE') {
         throw new NotFoundException(`Plant with slug "${slug}" not found`);

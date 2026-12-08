@@ -1,7 +1,6 @@
-import { inArray } from 'drizzle-orm';
 import type { DrizzleService } from '@/_db/drizzle/drizzle.service';
 import type { DrizzleTx } from '@/libs/db/types';
-import { inventoryTable } from '@/_db/drizzle/schema';
+import { queryVariantInventorySettings } from '@/modules/inventory/application/queries/variant-inventory-settings.query';
 
 export const DEFAULT_LOW_STOCK_THRESHOLD = 5;
 export const DEFAULT_TRACK_INVENTORY = true;
@@ -20,16 +19,7 @@ export async function loadVariantInventorySettings(
     return new Map();
   }
 
-  const rows = await db
-    .getExecutor(tx)
-    .select({
-      variantId: inventoryTable.variantId,
-      trackInventory: inventoryTable.trackInventory,
-      lowStockThreshold: inventoryTable.lowStockThreshold,
-    })
-    .from(inventoryTable)
-    .where(inArray(inventoryTable.variantId, variantIds))
-    .execute();
+  const rows = await queryVariantInventorySettings(db, variantIds, tx);
 
   return new Map(
     rows.map((row) => [
