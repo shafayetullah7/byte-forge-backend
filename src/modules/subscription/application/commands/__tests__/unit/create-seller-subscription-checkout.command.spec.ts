@@ -207,9 +207,9 @@ describe('CreateSellerSubscriptionCheckoutCommand', () => {
         url: 'https://checkout.stripe.com/session',
       });
 
-      await expect(
-        command.execute(shopId, userId, { planId }),
-      ).rejects.toThrow('Checkout attempt requires reconciliation');
+      await expect(command.execute(shopId, userId, { planId })).rejects.toThrow(
+        'Checkout attempt requires reconciliation',
+      );
       expect(subscriptionInvoiceRepository.update).not.toHaveBeenCalled();
       expect(subscriptionInvoiceRepository.create).not.toHaveBeenCalled();
     },
