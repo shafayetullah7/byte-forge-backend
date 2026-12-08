@@ -114,3 +114,16 @@ test('reviews query parameters by name, not incidental array positions', () => {
     kind: 'request-constraint', change: 'modified', before: 100, after: 50,
   }]);
 });
+
+test('retains security scheme changes independently of operation requirements', () => {
+  const before = document();
+  const after = document();
+  before.components = { securitySchemes: { session: { type: 'apiKey', in: 'cookie', name: 'old' } } };
+  after.components = { securitySchemes: { session: { type: 'apiKey', in: 'cookie', name: 'new' } } };
+  const result = compare(before, after);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.report.changed, []);
+  assert.deepEqual(result.report.securitySchemeChanges, [{
+    field: 'security', path: '/session/name', kind: 'security-metadata', change: 'modified', before: 'old', after: 'new',
+  }]);
+});

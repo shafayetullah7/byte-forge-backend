@@ -16,7 +16,10 @@ import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { AdminAuthGuard } from '@/libs/guards/admin-auth-guard/admin-auth.guard';
 import { z } from 'zod';
 import { PaymentMethodSchema } from './dto/payment-method-response.schemas';
-import { ApiAdminAuth, ApiSuccessSchema } from '@/libs/decorators/swagger.decorators';
+import {
+  ApiAdminAuth,
+  ApiSuccessSchema,
+} from '@/libs/decorators/swagger.decorators';
 import {
   ApiBadRequestResponse,
   ApiNotFoundResponse,

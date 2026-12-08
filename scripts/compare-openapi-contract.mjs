@@ -86,7 +86,11 @@ function collectDeltas(field, previous, current, path = '') {
         new Set(entries.map(([key]) => key)).size === entries.length ? Object.fromEntries(entries) : null;
     };
     const a = asMap(previous), b = asMap(current);
-    if (a && b && !equal(a, b)) return collectDeltas(field, a, b, '/by-name');
+    if (a && b) {
+      const named = collectDeltas(field, a, b, '/by-name');
+      if (named.length) return named;
+      return [{ field, path: '/', kind: 'parameter-order-only', change: 'modified', before: previous, after: current }];
+    }
   }
   return [{
     field, path: path || '/',
@@ -133,7 +137,8 @@ const detailCounts = Object.create(null);
 for (const entry of operationDetails) for (const delta of entry.deltas) {
   detailCounts[delta.kind] = (detailCounts[delta.kind] ?? 0) + 1;
 }
-const report = { fieldCounts, reviewGroups, detailCounts, baselineOperations: before.size, candidateOperations: after.size, removed, added, changed, unresolvedBaselineRefs: [...unresolvedBaseline].sort() };
+const securitySchemeChanges = collectDeltas('security', normalize(baseline.components?.securitySchemes, baseline, new Set(), true), normalize(candidate.components?.securitySchemes, candidate, new Set(), true));
+const report = { fieldCounts, reviewGroups, detailCounts, securitySchemeChanges, baselineOperations: before.size, candidateOperations: after.size, removed, added, changed, unresolvedBaselineRefs: [...unresolvedBaseline].sort() };
 writeFileSync(reportFile, JSON.stringify({ ...report, operationDetails }, null, 2) + '\n');
 console.log(JSON.stringify(report, null, 2));
 assert.equal(removed.length, 0, 'Removed API operations require explicit review');
