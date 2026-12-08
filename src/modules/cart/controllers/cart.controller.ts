@@ -144,7 +144,11 @@ export class CartController {
     description:
       'Updates quantities of multiple cart items in a single request. Set quantity to 0 to remove an item.',
   })
-  @ApiSuccessSchema(200, BulkUpdateCartSchema, 'Cart items updated successfully')
+  @ApiSuccessSchema(
+    200,
+    BulkUpdateCartSchema,
+    'Cart items updated successfully',
+  )
   @ApiUnauthorizedResponse()
   @ApiBadRequestResponse('Validation failed')
   @Patch('items/bulk')
@@ -172,7 +176,11 @@ export class CartController {
     summary: 'Bulk remove cart items',
     description: 'Removes multiple items from the cart in a single request',
   })
-  @ApiSuccessSchema(200, BulkRemoveCartSchema, 'Cart items removed successfully')
+  @ApiSuccessSchema(
+    200,
+    BulkRemoveCartSchema,
+    'Cart items removed successfully',
+  )
   @ApiUnauthorizedResponse()
   @ApiBadRequestResponse('Validation failed')
   @Delete('items/bulk')

@@ -112,7 +112,11 @@ export class BuyerAddressesController {
 
   @ApiAuth()
   @ApiOperation({ summary: 'Get address by ID' })
-  @ApiSuccessSchema(200, AddressResponseSchema, 'Address retrieved successfully')
+  @ApiSuccessSchema(
+    200,
+    AddressResponseSchema,
+    'Address retrieved successfully',
+  )
   @ApiUnauthorizedResponse()
   @ApiNotFoundResponse('Address')
   @Get(':id')
@@ -176,7 +180,11 @@ export class BuyerAddressesController {
 
   @ApiAuth()
   @ApiOperation({ summary: 'Set address as default' })
-  @ApiSuccessSchema(200, AddressResponseSchema, 'Default address set successfully')
+  @ApiSuccessSchema(
+    200,
+    AddressResponseSchema,
+    'Default address set successfully',
+  )
   @ApiUnauthorizedResponse()
   @ApiNotFoundResponse('Address')
   @Patch(':id/default')

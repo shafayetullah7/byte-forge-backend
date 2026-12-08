@@ -50,17 +50,74 @@ function normalize(value, doc, visited = new Set(), preserveKeys = false) {
     .filter(key => preserveKeys || !annotations.has(key))
     .map(key => [key, normalize(value[key], doc, visited, !preserveKeys && keyedMaps.has(key))]));
 }
+// Keep the original structural comparison, but preserve exact normalized
+// field differences in a separate review section of the artifact. A delta
+// is evidence about documentation, never automatic runtime compatibility.
+const escapePointer = value => String(value).replaceAll('~', '~0').replaceAll('/', '~1');
+const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const constraintNames = new Set([
+  'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum',
+  'minLength', 'maxLength', 'minItems', 'maxItems', 'minProperties',
+  'maxProperties', 'pattern', 'format', 'enum', 'required', 'default',
+  'nullable', 'additionalProperties', 'multipleOf',
+]);
+function deltaKind(field, path, beforeValue, afterValue) {
+  if (beforeValue?.unresolvedHistoricalRef || afterValue?.unresolvedHistoricalRef) return 'historical-reference';
+  if (field === 'security') return 'security-metadata';
+  if (field === 'responses' && /^\/([45][0-9][0-9])(?:\/|$)/.test(path)) return 'error-contract';
+  if (field === 'responses') return 'success-or-other-response';
+  if (constraintNames.has(path.split('/').at(-1))) return 'request-constraint';
+  return 'request-shape';
+}
+function collectDeltas(field, previous, current, path = '') {
+  if (equal(previous, current)) return [];
+  if (object(previous) && object(current) &&
+      !previous.unresolvedHistoricalRef && !current.unresolvedHistoricalRef) {
+    return [...new Set([...Object.keys(previous), ...Object.keys(current)])].sort().flatMap(key =>
+      collectDeltas(field, previous[key], current[key], path + '/' + escapePointer(key)));
+  }
+  // Parameter arrays are named by location and name; preserve genuinely
+  // ambiguous or positional arrays instead of treating them as maps.
+  if (field === 'parameters' && path === '' && Array.isArray(previous) && Array.isArray(current)) {
+    const asMap = list => {
+      const entries = list.map(p => [p && p.in + ':' + p.name, p]);
+      return entries.every(([key, p]) => key && typeof p.in === 'string' && typeof p.name === 'string') &&
+        new Set(entries.map(([key]) => key)).size === entries.length ? Object.fromEntries(entries) : null;
+    };
+    const a = asMap(previous), b = asMap(current);
+    if (a && b && !equal(a, b)) return collectDeltas(field, a, b, '/by-name');
+  }
+  return [{
+    field, path: path || '/',
+    kind: deltaKind(field, path, previous, current),
+    change: previous === undefined ? 'added' : current === undefined ? 'removed' : 'modified',
+    ...(previous === undefined ? {} : { before: previous }),
+    ...(current === undefined ? {} : { after: current }),
+  }];
+}
 const before = operations(baseline);
 const after = operations(candidate);
 const removed = [...before.keys()].filter(key => !after.has(key));
 const added = [...after.keys()].filter(key => !before.has(key));
 const changed = [];
+const operationDetails = [];
 for (const [key, previous] of before) {
   if (!after.has(key)) continue;
   const current = after.get(key);
-  const fields = ['parameters', 'requestBody', 'responses', 'security'].filter(field =>
-    JSON.stringify(normalize(previous[field], baseline, new Set(), field === 'security')) !== JSON.stringify(normalize(current[field], candidate, new Set(), field === 'security')));
-  if (fields.length) changed.push({ operation: key, fields });
+  const fields = [];
+  const deltas = [];
+  for (const field of ['parameters', 'requestBody', 'responses', 'security']) {
+    const a = normalize(previous[field], baseline, new Set(), field === 'security');
+    const b = normalize(current[field], candidate, new Set(), field === 'security');
+    if (equal(a, b)) continue;
+    fields.push(field);
+    deltas.push(...collectDeltas(field, a, b));
+  }
+  if (fields.length) {
+    changed.push({ operation: key, fields });
+    operationDetails.push({ operation: key, deltas });
+  }
 }
 const fieldCounts = Object.fromEntries(
   ['parameters', 'requestBody', 'responses', 'security'].map(field => [
@@ -72,7 +129,11 @@ const reviewGroups = {
   requestContract: changed.filter(entry => entry.fields.some(field => field === 'parameters' || field === 'requestBody')).map(entry => entry.operation),
   responseContract: changed.filter(entry => entry.fields.includes('responses')).map(entry => entry.operation),
 };
-const report = { fieldCounts, reviewGroups, baselineOperations: before.size, candidateOperations: after.size, removed, added, changed, unresolvedBaselineRefs: [...unresolvedBaseline].sort() };
-writeFileSync(reportFile, JSON.stringify(report, null, 2) + '\n');
+const detailCounts = Object.create(null);
+for (const entry of operationDetails) for (const delta of entry.deltas) {
+  detailCounts[delta.kind] = (detailCounts[delta.kind] ?? 0) + 1;
+}
+const report = { fieldCounts, reviewGroups, detailCounts, baselineOperations: before.size, candidateOperations: after.size, removed, added, changed, unresolvedBaselineRefs: [...unresolvedBaseline].sort() };
+writeFileSync(reportFile, JSON.stringify({ ...report, operationDetails }, null, 2) + '\n');
 console.log(JSON.stringify(report, null, 2));
 assert.equal(removed.length, 0, 'Removed API operations require explicit review');

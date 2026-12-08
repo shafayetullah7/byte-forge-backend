@@ -92,3 +92,25 @@ test('groups structural differences for review without declaring compatibility',
   assert.deepEqual(result.report.reviewGroups.securityOnly, []);
   assert.deepEqual(result.report.reviewGroups.requestContract, []);
 });
+
+test('retains exact schema field changes, including required arrays and constraints', () => {
+  const before = document({ properties: { amount: { type: 'number', maximum: 100 } } });
+  const after = document({ properties: { amount: { type: 'number', maximum: 50 } }, required: ['amount'] });
+  const result = compare(before, after);
+  assert.equal(result.status, 0, result.stderr);
+  const deltas = result.report.operationDetails[0].deltas;
+  assert.ok(deltas.some(delta => delta.path.endsWith('/amount/maximum') && delta.before === 100 && delta.after === 50));
+  assert.ok(deltas.some(delta => delta.path.endsWith('/required') && delta.change === 'added'));
+});
+test('reviews query parameters by name, not incidental array positions', () => {
+  const before = document();
+  const after = document();
+  before.paths['/items'].get.parameters = [{ in: 'query', name: 'limit', schema: { maximum: 100 } }, { in: 'query', name: 'page' }];
+  after.paths['/items'].get.parameters = [{ in: 'query', name: 'page' }, { in: 'query', name: 'limit', schema: { maximum: 50 } }];
+  const result = compare(before, after);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.report.operationDetails[0].deltas, [{
+    field: 'parameters', path: '/by-name/query:limit/schema/maximum',
+    kind: 'request-constraint', change: 'modified', before: 100, after: 50,
+  }]);
+});

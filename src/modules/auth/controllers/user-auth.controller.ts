@@ -16,7 +16,10 @@ import {
 } from '@/libs/decorators/swagger.decorators';
 import { z } from 'zod';
 import { OidcUserResponseSchema } from './dto/auth-response.schemas';
-import { ApiErrorResponse, ApiUnauthorizedResponse } from '@/libs/decorators/api-error.decorator';
+import {
+  ApiErrorResponse,
+  ApiUnauthorizedResponse,
+} from '@/libs/decorators/api-error.decorator';
 
 @ApiTags('👤 User Auth')
 @Controller({ path: 'user/auth', version: '1' })

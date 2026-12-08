@@ -55,7 +55,11 @@ export class AdminPaymentMethodsController {
   ) {}
 
   @ApiOperation({ summary: 'List platform payment methods' })
-  @ApiSuccessSchema(200, z.array(PaymentMethodSchema), 'Payment methods retrieved')
+  @ApiSuccessSchema(
+    200,
+    z.array(PaymentMethodSchema),
+    'Payment methods retrieved',
+  )
   @Get()
   async findAll(
     @Query({ schema: ListPaymentMethodsQueryDtoSchema })
