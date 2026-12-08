@@ -8,7 +8,7 @@ import { paginate } from '@/libs/utils/pagination.util';
 export class GetPendingVerificationsQuery {
   constructor(private readonly db: DrizzleService) {}
 
-  async execute(query: PaginationParams) {
+  async execute(query: Partial<PaginationParams>) {
     const { limit = 20, page = 1 } = query;
     const offset = (page - 1) * limit;
 

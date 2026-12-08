@@ -58,7 +58,9 @@ export function documentGuardContracts(document: OpenAPIObject): void {
               },
             },
           },
-        };
+        } as NonNullable<
+          OpenAPIObject['paths'][string]['get']
+        >['responses'][string];
       }
     }
   }

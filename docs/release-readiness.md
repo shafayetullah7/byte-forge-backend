@@ -1,4 +1,4 @@
-# Release readiness and outstanding work
+| R1 | Client compatibility implementation and final storefront built-server smoke passed in [48028149905](https://github.com/shafayetullah7/byte-forge-frontend/actions/runs/48028149905). See [R1 client evidence](r1-client-compatibility.md). | Complete browser checks and real provider integration under R4. Do not weaken backend guards. |
 
 **Status: Phase 6.6 architecture review completed on the verified code snapshot; not approved for production.** Evidence inspected on 2026-12-08. This is the current release checklist, not a new implementation plan or permission to merge or deploy.
 
