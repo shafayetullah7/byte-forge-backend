@@ -29,6 +29,9 @@ export class OidcJwksClientService {
   }> {
     const expectedAudience = audience ?? this.appConfig.oidcDefaultResource;
     const { payload } = await this.verifySignedJwt(token, expectedAudience);
+    if (this.appConfig.oidcRequireOnlineTokenStatus) {
+      await this.assertOnlineTokenStatus(token);
+    }
     return { payload };
   }
 
@@ -74,6 +77,24 @@ export class OidcJwksClientService {
   invalidateCache(): void {
     this.cachedJwks = null;
     this.cacheExpiresAt = 0;
+  }
+
+  private async assertOnlineTokenStatus(token: string): Promise<void> {
+    let response: Response;
+    try {
+      response = await fetch(new URL('/api/v1/oauth/token/status', this.appConfig.oidcInternalIssuer), {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        redirect: 'error',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(this.appConfig.oidcHttpTimeoutMs ?? 10_000),
+      });
+    } catch {
+      throw new ServiceUnavailableException('OIDC access token status unavailable');
+    }
+    if (response.status === 204) return;
+    if (response.status === 401) throw new UnauthorizedException('Invalid or revoked access token');
+    throw new ServiceUnavailableException('OIDC access token status unavailable');
   }
 
   private async verifySignedJwt(

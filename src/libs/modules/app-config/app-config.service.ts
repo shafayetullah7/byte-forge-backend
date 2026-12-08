@@ -211,6 +211,10 @@ export class AppConfigService {
     return this.configService.getOrThrow('OIDC_POST_LOGOUT_REDIRECT_URI');
   }
 
+  get oidcRequireOnlineTokenStatus(): boolean {
+    return this.configService.get('OIDC_REQUIRE_ONLINE_TOKEN_STATUS') ?? false;
+  }
+
   get oidcHttpTimeoutMs(): number {
     return this.configService.get('OIDC_HTTP_TIMEOUT_MS') ?? 10_000;
   }

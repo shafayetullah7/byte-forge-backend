@@ -131,6 +131,7 @@ export const envSchema = z
     /** Must match Aponika client post_logout registration exactly (incl. trailing slash). */
     OIDC_POST_LOGOUT_REDIRECT_URI: z.string().url().optional(),
     OIDC_HTTP_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
+    OIDC_REQUIRE_ONLINE_TOKEN_STATUS: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
   })
   .superRefine((data, ctx) => {
     try {
