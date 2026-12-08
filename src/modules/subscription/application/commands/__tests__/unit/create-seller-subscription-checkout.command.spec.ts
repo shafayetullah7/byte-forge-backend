@@ -161,6 +161,8 @@ describe('CreateSellerSubscriptionCheckoutCommand', () => {
     const now = new Date();
     subscriptionInvoiceRepository.findPendingStripeCheckouts.mockResolvedValue([
       {
+        id: 'old',
+        shopId,
         externalId: 'cs_test_existing',
         planId,
         createdAt: new Date(now.getTime() - 60 * 60 * 1000),
@@ -169,6 +171,8 @@ describe('CreateSellerSubscriptionCheckoutCommand', () => {
     ]);
     stripeSubscriptionProvider.retrieveCheckoutSession.mockResolvedValue({
       id: 'cs_test_existing',
+      mode: 'subscription',
+      metadata: { domain: 'subscription', shopId, planId },
       status: 'open',
       url: 'https://checkout.stripe.com/c/pay/cs_test_existing',
     });
@@ -179,6 +183,65 @@ describe('CreateSellerSubscriptionCheckoutCommand', () => {
       stripeSubscriptionProvider.createSubscriptionCheckoutSession,
     ).not.toHaveBeenCalled();
     expect(result.sessionId).toBe('cs_test_existing');
+  });
+
+  it.each(['open', 'expired'])(
+    'rejects a %s checkout belonging to a different shop',
+    async (status) => {
+      subscriptionInvoiceRepository.findPendingStripeCheckouts.mockResolvedValue(
+        [
+          {
+            id: 'old',
+            shopId,
+            planId,
+            externalId: 'cs_old',
+            metadata: { stripePriceId: 'price_1' },
+          },
+        ],
+      );
+      stripeSubscriptionProvider.retrieveCheckoutSession.mockResolvedValue({
+        id: 'cs_old',
+        status,
+        mode: 'subscription',
+        metadata: { domain: 'subscription', shopId: 'foreign-shop', planId },
+        url: 'https://checkout.stripe.com/session',
+      });
+
+      await expect(
+        command.execute(shopId, userId, { planId }),
+      ).rejects.toThrow('Checkout attempt requires reconciliation');
+      expect(subscriptionInvoiceRepository.update).not.toHaveBeenCalled();
+      expect(subscriptionInvoiceRepository.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it('rejects a durable checkout with a mismatched attempt ID', async () => {
+    subscriptionInvoiceRepository.findPendingStripeCheckouts.mockResolvedValue([
+      {
+        id: 'old',
+        shopId,
+        planId,
+        externalId: 'cs_old',
+        metadata: { stripePriceId: 'price_1', inputHash: 'hash' },
+      },
+    ]);
+    stripeSubscriptionProvider.retrieveCheckoutSession.mockResolvedValue({
+      id: 'cs_old',
+      mode: 'subscription',
+      status: 'open',
+      metadata: {
+        domain: 'subscription',
+        shopId,
+        planId,
+        checkoutAttemptId: 'other-attempt',
+      },
+      url: 'https://checkout.stripe.com/session',
+    });
+
+    await expect(command.execute(shopId, userId, { planId })).rejects.toThrow(
+      'Checkout attempt requires reconciliation',
+    );
+    expect(subscriptionInvoiceRepository.create).not.toHaveBeenCalled();
   });
 
   it('rejects retired or unsynced plans', async () => {
@@ -212,9 +275,12 @@ describe('CreateSellerSubscriptionCheckoutCommand', () => {
 
   it('blocks complete sessions awaiting webhook reconciliation', async () => {
     subscriptionInvoiceRepository.findPendingStripeCheckouts.mockResolvedValue([
-      { id: 'old', externalId: 'cs_old', planId },
+      { id: 'old', shopId, externalId: 'cs_old', planId },
     ]);
     stripeSubscriptionProvider.retrieveCheckoutSession.mockResolvedValue({
+      id: 'cs_old',
+      mode: 'subscription',
+      metadata: { domain: 'subscription', shopId, planId },
       status: 'complete',
     });
     await expect(command.execute(shopId, userId, { planId })).rejects.toThrow(
@@ -227,9 +293,12 @@ describe('CreateSellerSubscriptionCheckoutCommand', () => {
 
   it('voids expired attempts before creating a new checkout', async () => {
     subscriptionInvoiceRepository.findPendingStripeCheckouts.mockResolvedValue([
-      { id: 'old', externalId: 'cs_old', planId },
+      { id: 'old', shopId, externalId: 'cs_old', planId },
     ]);
     stripeSubscriptionProvider.retrieveCheckoutSession.mockResolvedValue({
+      id: 'cs_old',
+      mode: 'subscription',
+      metadata: { domain: 'subscription', shopId, planId },
       status: 'expired',
     });
     await command.execute(shopId, userId, { planId });
@@ -281,22 +350,29 @@ describe('CreateSellerSubscriptionCheckoutCommand', () => {
     subscriptionInvoiceRepository.findPendingStripeCheckouts.mockResolvedValue([
       {
         id: 'first',
+        shopId,
         planId,
         externalId: 'cs_first',
         metadata: { stripePriceId: 'price_1' },
       },
       {
         id: 'second',
+        shopId,
         planId,
         externalId: 'cs_second',
         metadata: { stripePriceId: 'price_1' },
       },
     ]);
-    stripeSubscriptionProvider.retrieveCheckoutSession.mockResolvedValue({
-      status: 'open',
-      url: 'https://checkout.stripe.com/session',
-      id: 'cs_test',
-    });
+    stripeSubscriptionProvider.retrieveCheckoutSession.mockImplementation(
+      (id: string) =>
+        Promise.resolve({
+          id,
+          status: 'open',
+          mode: 'subscription',
+          metadata: { domain: 'subscription', shopId, planId },
+          url: 'https://checkout.stripe.com/session',
+        }),
+    );
     await expect(command.execute(shopId, userId, { planId })).rejects.toThrow(
       'Multiple Stripe checkouts require reconciliation',
     );

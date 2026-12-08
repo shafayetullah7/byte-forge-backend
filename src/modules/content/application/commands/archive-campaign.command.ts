@@ -23,12 +23,13 @@ export class ArchiveCampaignCommand {
       );
       if (!existing) throw new NotFoundException('Campaign not found');
 
-      const updated = await this.campaignRepository.updateSellerModerationStatus(
-        shopId,
-        campaignId,
-        ShopContentModerationStatusEnum.ARCHIVED,
-        tx,
-      );
+      const updated =
+        await this.campaignRepository.updateSellerModerationStatus(
+          shopId,
+          campaignId,
+          ShopContentModerationStatusEnum.ARCHIVED,
+          tx,
+        );
       if (!updated) throw new NotFoundException('Campaign not found');
 
       const campaign = await this.campaignRepository.findByIdForShop(

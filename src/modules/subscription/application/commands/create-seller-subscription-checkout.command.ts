@@ -238,12 +238,16 @@ export class CreateSellerSubscriptionCheckoutCommand {
       );
     let reusable: PreparedCheckout | null = null;
     for (const invoice of pending) {
+      if (invoice.shopId !== shopId) {
+        throw new ConflictException('Checkout attempt requires reconciliation');
+      }
       let candidate: PreparedCheckout;
       if (invoice.externalId) {
         const session =
           await this.stripeSubscriptionProvider.retrieveCheckoutSession(
             invoice.externalId,
           );
+        this.assertSessionIdentity(invoice, session);
         if (session.status === 'expired') {
           await this.subscriptionInvoiceRepository.update(
             invoice.id,
@@ -289,11 +293,34 @@ export class CreateSellerSubscriptionCheckoutCommand {
       await this.stripeSubscriptionProvider.retrieveCheckoutSession(
         invoice.externalId!,
       );
+    this.assertSessionIdentity(invoice, session);
     this.assertSessionReusable(invoice, plan, session);
     return toSellerSubscriptionCheckoutResponse({
       url: session.url!,
       sessionId: session.id,
     });
+  }
+
+  private assertSessionIdentity(
+    invoice: CheckoutInvoice,
+    session: Awaited<
+      ReturnType<StripeSubscriptionProvider['retrieveCheckoutSession']>
+    >,
+  ): void {
+    const metadata = session.metadata;
+    if (
+      session.id !== invoice.externalId ||
+      session.mode !== 'subscription' ||
+      metadata?.domain !== 'subscription' ||
+      metadata.shopId !== invoice.shopId ||
+      metadata.planId !== invoice.planId ||
+      (metadata.checkoutAttemptId !== undefined &&
+        metadata.checkoutAttemptId !== invoice.id) ||
+      (typeof invoice.metadata?.inputHash === 'string' &&
+        metadata.checkoutAttemptId !== invoice.id)
+    ) {
+      throw new ConflictException('Checkout attempt requires reconciliation');
+    }
   }
 
   private assertSessionReusable(
